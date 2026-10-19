@@ -24,7 +24,17 @@
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         { "type": "generic", "path": "src-tauri/Cargo.toml" },
-        { "type": "generic", "path": "crates/loggy-core/Cargo.toml" }
+        { "type": "generic", "path": "crates/loggy-core/Cargo.toml" },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value == 'loggy')].version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value == 'loggy-core')].version"
+        }
       ]
     }
   }

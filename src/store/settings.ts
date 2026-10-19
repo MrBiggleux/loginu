@@ -36,6 +36,8 @@ export interface SettingsState {
   zebra: boolean;
   showLineNumbers: boolean;
   animateNewLines: boolean;
+  /** Chronologie au-dessus de la grille. */
+  showTimeline: boolean;
   /** Intervalle de vérification des fichiers, en millisecondes. */
   pollInterval: number;
   /** Profils de format, dans l'ordre de détection. */
@@ -69,6 +71,7 @@ export const useSettings = create<SettingsState>()(
       zebra: true,
       showLineNumbers: true,
       animateNewLines: true,
+      showTimeline: true,
       pollInterval: 500,
       profiles: BUILTIN_PROFILES,
       rules: DEFAULT_RULES,

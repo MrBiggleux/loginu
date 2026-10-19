@@ -1,10 +1,9 @@
 import { useState, type PointerEvent } from 'react';
-import { useLocale, useT } from '../../i18n';
-import { formatCount } from '../../lib/text';
-import type { Bucket, Histogram } from '../../lib/types';
+import { useLocale, useT } from '../i18n';
+import { formatCount } from '../lib/text';
+import type { Bucket, Histogram } from '../lib/types';
 
-/** Hauteur de la zone des barres, marge du haut (libellé du maximum) et de l'axe (px). */
-const PLOT = 92;
+/** Marge du haut (libellé du maximum) et hauteur de l'axe (px). */
 const TOP = 14;
 const AXIS = 16;
 const DAY = 86_400_000;
@@ -15,13 +14,24 @@ interface Props {
   hasLevel: boolean;
   /** Période choisie par un clic ou un glisser : [from, to[. */
   onPick: (from: number, to: number) => void;
+  /** Hauteur de la zone des barres (px). */
+  plotHeight?: number;
+  /** Version réduite (au-dessus de la grille) : sans maximum ni légende, infobulle en dessous. */
+  compact?: boolean;
 }
 
 /**
  * Chronologie de la vue filtrée : une barre par intervalle, empilée (autres, avertissements,
  * erreurs). Survol : détail de l'intervalle. Clic ou glisser : filtre sur la période.
  */
-export function Timeline({ histogram, width, hasLevel, onPick }: Props) {
+export function Timeline({
+  histogram,
+  width,
+  hasLevel,
+  onPick,
+  plotHeight = 92,
+  compact = false,
+}: Props) {
   const t = useT();
   const locale = useLocale();
   const [hover, setHover] = useState<number | null>(null);
@@ -34,7 +44,10 @@ export function Timeline({ histogram, width, hasLevel, onPick }: Props) {
   const gap = slot >= 6 ? 2 : 1;
   const barWidth = Math.max(1, slot - gap);
   const max = Math.max(1, ...buckets.map((b) => b.total));
-  const baseline = TOP + PLOT;
+  const top = compact ? 2 : TOP;
+  const baseline = top + plotHeight;
+  // Repères de l'axe : un tous les ~180 px, le premier et le dernier aux extrémités.
+  const ticks = Math.max(2, Math.min(7, Math.floor(width / 180)));
 
   /** Début de l'intervalle `i` (ou fin du précédent). */
   const end = (i: number) => start + i * step;
@@ -82,17 +95,21 @@ export function Timeline({ histogram, width, hasLevel, onPick }: Props) {
         }}
         onPointerLeave={() => !drag && setHover(null)}
       >
-        <line className="grid" x1={0} x2={width} y1={TOP + 0.5} y2={TOP + 0.5} />
-        <text className="axis-label" x={0} y={TOP - 4}>
-          {formatCount(max)}
-        </text>
+        {!compact && (
+          <>
+            <line className="grid" x1={0} x2={width} y1={top + 0.5} y2={top + 0.5} />
+            <text className="axis-label" x={0} y={top - 4}>
+              {formatCount(max)}
+            </text>
+          </>
+        )}
         {range && (
           <rect
             className={drag ? 'selection' : 'hover-column'}
             x={range[0] * slot}
-            y={TOP}
+            y={top}
             width={(range[1] - range[0] + 1) * slot}
-            height={PLOT}
+            height={plotHeight}
           />
         )}
         <g className="bars">
@@ -102,24 +119,28 @@ export function Timeline({ histogram, width, hasLevel, onPick }: Props) {
               bucket={bucket}
               x={i * slot + gap / 2}
               width={barWidth}
-              scale={PLOT / max}
+              scale={plotHeight / max}
               baseline={baseline}
               hasLevel={hasLevel}
             />
           ))}
         </g>
         <line className="baseline" x1={0} x2={width} y1={baseline + 0.5} y2={baseline + 0.5} />
-        <text className="axis-label" x={0} y={baseline + AXIS - 3}>
-          {format(end(0))}
-        </text>
-        {width > 260 && (
-          <text className="axis-label" x={width / 2} y={baseline + AXIS - 3} textAnchor="middle">
-            {format(end(Math.round(n / 2)))}
-          </text>
-        )}
-        <text className="axis-label" x={width} y={baseline + AXIS - 3} textAnchor="end">
-          {format(end(n))}
-        </text>
+        {Array.from({ length: ticks }, (_, k) => {
+          const i = Math.round((k * n) / (ticks - 1));
+          const anchor = k === 0 ? 'start' : k === ticks - 1 ? 'end' : 'middle';
+          return (
+            <text
+              key={k}
+              className="axis-label"
+              x={(k * width) / (ticks - 1)}
+              y={baseline + AXIS - 3}
+              textAnchor={anchor}
+            >
+              {format(end(i))}
+            </text>
+          );
+        })}
       </svg>
 
       {range && (
@@ -128,25 +149,32 @@ export function Timeline({ histogram, width, hasLevel, onPick }: Props) {
           label={`${format(end(range[0]))} → ${format(end(range[1] + 1))}`}
           left={Math.max(80, Math.min(width - 80, ((range[0] + range[1] + 1) / 2) * slot))}
           hasLevel={hasLevel}
+          below={compact}
         />
       )}
 
-      {hasLevel && (
-        <div className="chart-legend">
-          <span>
-            <i style={{ background: 'var(--error)' }} />
-            {t('stats.errors')}
-          </span>
-          <span>
-            <i style={{ background: 'var(--warn)' }} />
-            {t('stats.warnings')}
-          </span>
-          <span>
-            <i style={{ background: 'var(--text-faint)' }} />
-            {t('stats.others')}
-          </span>
-        </div>
-      )}
+      {hasLevel && !compact && <ChartLegend />}
+    </div>
+  );
+}
+
+/** Légende des couleurs de la chronologie. */
+export function ChartLegend() {
+  const t = useT();
+  return (
+    <div className="chart-legend">
+      <span>
+        <i style={{ background: 'var(--error)' }} />
+        {t('stats.errors')}
+      </span>
+      <span>
+        <i style={{ background: 'var(--warn)' }} />
+        {t('stats.warnings')}
+      </span>
+      <span>
+        <i style={{ background: 'var(--text-faint)' }} />
+        {t('stats.others')}
+      </span>
     </div>
   );
 }
@@ -213,15 +241,17 @@ function Tooltip({
   label,
   left,
   hasLevel,
+  below,
 }: {
   bucket: Bucket;
   label: string;
   left: number;
   hasLevel: boolean;
+  below: boolean;
 }) {
   const t = useT();
   return (
-    <div className="chart-tooltip" style={{ left }}>
+    <div className={`chart-tooltip${below ? ' below' : ''}`} style={{ left }}>
       <strong>{label}</strong>
       <span>{t('common.events', { count: bucket.total })}</span>
       {hasLevel && bucket.errors > 0 && (

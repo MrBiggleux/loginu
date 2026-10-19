@@ -1,4 +1,5 @@
 import { useLayout } from '../store/layout';
+import { useSettings } from '../store/settings';
 import type { ViewTab } from '../store/views';
 import { ActivityBar } from './dock/ActivityBar';
 import { DockArea } from './dock/DockArea';
@@ -7,6 +8,7 @@ import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
 import { LogTable } from './LogTable';
 import { StatusBar } from './StatusBar';
+import { TimelineStrip } from './TimelineStrip';
 import { Toolbar } from './Toolbar';
 
 /**
@@ -16,6 +18,7 @@ import { Toolbar } from './Toolbar';
 export function Workspace({ tab }: { tab: ViewTab }) {
   const dragging = useLayout((s) => s.drag !== null);
   const empty = tab.sources.length === 0;
+  const showTimeline = useSettings((s) => s.showTimeline);
 
   return (
     <>
@@ -29,6 +32,7 @@ export function Workspace({ tab }: { tab: ViewTab }) {
             <>
               <Toolbar tab={tab} />
               <FilterBar tab={tab} />
+              {showTimeline && <TimelineStrip tab={tab} />}
               <LogTable tab={tab} />
             </>
           )}

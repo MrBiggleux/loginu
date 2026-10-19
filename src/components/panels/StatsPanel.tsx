@@ -17,7 +17,8 @@ import {
 } from '../../lib/types';
 import { toggleLevel } from '../../store/actions';
 import { useViews, type ViewTab } from '../../store/views';
-import { Timeline } from './Timeline';
+import { useWidth } from '../../hooks/useWidth';
+import { Timeline } from '../Timeline';
 
 interface Stats {
   histogram: Histogram;
@@ -338,16 +339,4 @@ function useStats(tab: ViewTab, buckets: number, column: string | null) {
   }, [tab.id, tab.generation, tab.dataVersion, buckets, column, hasLevel, merged]);
 
   return stats;
-}
-
-/** Largeur d'un élément, suivie au redimensionnement du panneau. */
-function useWidth(element: HTMLElement | null) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [element]);
-  return width;
 }

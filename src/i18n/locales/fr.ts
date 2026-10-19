@@ -220,6 +220,13 @@ export const fr = {
     fromFolder: 'Ajouté par le dossier suivi {path}',
   },
 
+  timeline: {
+    show: 'Afficher la chronologie',
+    hide: 'Masquer la chronologie',
+    hint: 'Glissez sur la chronologie pour filtrer une période.',
+    clear: 'Retirer le filtre de période (toute la période)',
+  },
+
   grouping: {
     button: 'Grouper',
     active: 'Par {column}',

@@ -1,5 +1,6 @@
 import {
   ArrowDownToLine,
+  ChartNoAxesColumn,
   Clock,
   ListCollapse,
   ListTree,
@@ -24,6 +25,7 @@ import {
 } from '../lib/types';
 import { matches } from '../lib/shortcuts';
 import { LEVELS_GROUP, toggleLevel } from '../store/actions';
+import { useSettings } from '../store/settings';
 import { useViews, type ViewTab } from '../store/views';
 import { Popover } from './Popover';
 import { Segmented } from './ui';
@@ -32,6 +34,7 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
   const { toggleLive, setFollow, reload } = useViews.getState();
   const t = useT();
   const { matched, total } = tab.stats;
+  const showTimeline = useSettings((s) => s.showTimeline);
   return (
     <div className="toolbar">
       <SearchBox tab={tab} />
@@ -47,6 +50,13 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
         )}
       </span>
       <GroupControl tab={tab} />
+      <button
+        className={`icon-btn${showTimeline ? ' active' : ''}`}
+        title={showTimeline ? t('timeline.hide') : t('timeline.show')}
+        onClick={() => useSettings.getState().set({ showTimeline: !showTimeline })}
+      >
+        <ChartNoAxesColumn size={16} />
+      </button>
       <JumpToTime tab={tab} />
       <button
         className={`icon-btn${tab.follow ? ' active' : ''}`}

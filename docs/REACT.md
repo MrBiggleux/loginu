@@ -51,6 +51,9 @@ Un hook est une fonction `useXxx` qui combine d'autres hooks : c'est la façon R
 partager de la logique entre composants (≈ un service avec un état par composant).
 [`useRows`](../src/hooks/useRows.ts) charge les lignes visibles par blocs ;
 [`useTheme`](../src/hooks/useTheme.ts) applique les réglages sous forme de variables CSS.
+Un même composant sert à deux endroits : [`Timeline.tsx`](../src/components/Timeline.tsx)
+(chronologie du panneau Statistiques et, en version `compact`, au-dessus de la grille), avec
+ses données chargées par [`useHistogram`](../src/hooks/useHistogram.ts).
 Dans [`StatsPanel.tsx`](../src/components/panels/StatsPanel.tsx), `useWidth` suit la largeur
 d'un élément avec un `ResizeObserver` (l'élément arrive par un _callback ref_ `ref={setChart}`,
 stocké dans l'état), et `useStats` recharge les données quand la vue change, avec un délai

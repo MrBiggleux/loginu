@@ -218,6 +218,13 @@ export const en: Messages = {
     fromFolder: 'Added by followed folder {path}',
   },
 
+  timeline: {
+    show: 'Show timeline',
+    hide: 'Hide timeline',
+    hint: 'Drag across the timeline to filter a period.',
+    clear: 'Remove the period filter (whole time span)',
+  },
+
   grouping: {
     button: 'Group',
     active: 'By {column}',

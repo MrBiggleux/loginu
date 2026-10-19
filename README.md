@@ -47,6 +47,9 @@
   avertissements, période), **chronologie** des évènements (un clic ou un glisser filtre la
   période), répartition par niveau, par source et valeurs les plus fréquentes d'une colonne.
 - **Évènements multi-lignes** : piles d'appels et messages longs rattachés à leur évènement.
+- **Chronologie au-dessus de la grille** : histogramme des évènements (erreurs et
+  avertissements en évidence) ; un glisser filtre la période et la chronologie se recentre
+  dessus. Masquable depuis la barre d'outils.
 - **Regroupement des entrées** selon une colonne (niveau, source, logger…) : groupes
   repliables avec leur nombre d'évènements, triés par nombre, valeur ou première apparition ;
   ils suivent les filtres et les nouvelles lignes.
