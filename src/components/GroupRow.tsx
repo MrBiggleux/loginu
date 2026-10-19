@@ -7,6 +7,7 @@ import { formatCount, formatPercent } from '../lib/text';
 import { SOURCE_COLUMN, type GroupInfo } from '../lib/types';
 import { isGroupOpen, useViews, type ViewTab } from '../store/views';
 import { Popover } from './Popover';
+import { MenuItem } from './ui';
 
 interface HeaderProps {
   tab: ViewTab;
@@ -95,7 +96,7 @@ export function GroupMenu({
   const { addFilters, toggleGroupFold, setAllGroupsOpen, setGrouping } = useViews.getState();
   const column = tab.grouping?.column ?? '';
   const single = group.values === 1;
-  const short = group.value.length > 32 ? `${group.value.slice(0, 32)}…` : group.value;
+  const short = group.value.split('\n')[0];
   const run = (action: () => void) => () => {
     action();
     onClose();
@@ -113,12 +114,16 @@ export function GroupMenu({
       <div className="menu">
         {single && (
           <>
-            <button className="btn ghost small" onClick={filter('equals')}>
-              <Filter size={13} /> {t('table.filterOn', { value: short || t('common.emptyValue') })}
-            </button>
-            <button className="btn ghost small" onClick={filter('notEquals')}>
-              <FilterX size={13} /> {t('table.exclude', { value: short || t('common.emptyValue') })}
-            </button>
+            <MenuItem
+              icon={<Filter size={13} />}
+              label={t('table.filterOn', { value: short || t('common.emptyValue') })}
+              onClick={filter('equals')}
+            />
+            <MenuItem
+              icon={<FilterX size={13} />}
+              label={t('table.exclude', { value: short || t('common.emptyValue') })}
+              onClick={filter('notEquals')}
+            />
           </>
         )}
         <button className="btn ghost small" onClick={run(() => toggleGroupFold(tab.id, group))}>

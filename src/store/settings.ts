@@ -97,6 +97,7 @@ export interface SettingsState {
   updateRule: (id: string, patch: Partial<FormatRule>) => void;
   setRules: (rules: FormatRule[]) => void;
   setColumnWidth: (column: string, width: number) => void;
+  resetColumnWidth: (column: string) => void;
   setColumnVisible: (column: string, visible: boolean) => void;
 }
 
@@ -134,6 +135,11 @@ export const useSettings = create<SettingsState>()(
       setRules: (rules) => set({ rules }),
       setColumnWidth: (column, width) =>
         set((s) => ({ columnWidths: { ...s.columnWidths, [column]: Math.round(width) } })),
+      resetColumnWidth: (column) =>
+        set((s) => {
+          const { [column]: _removed, ...columnWidths } = s.columnWidths;
+          return { columnWidths };
+        }),
       setColumnVisible: (column, visible) =>
         set((s) => ({
           hiddenColumns: visible

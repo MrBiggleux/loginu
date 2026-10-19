@@ -6,7 +6,12 @@ import {
   Filter,
   FilterX,
   ListTree,
+  Eye,
+  EyeOff,
+  MoveHorizontal,
+  RotateCcw,
   Timer,
+  Ungroup,
   Waypoints,
   X,
 } from 'lucide-react';
@@ -38,6 +43,7 @@ import { useLayout } from '../store/layout';
 import { isColumnVisible, useSettings } from '../store/settings';
 import { isGroupOpen, useViews, type ViewTab } from '../store/views';
 import { FilterEditor } from './FilterBar';
+import { MenuItem } from './ui';
 import { GroupHeaderRow, GroupMenu } from './GroupRow';
 import { Popover } from './Popover';
 
@@ -317,6 +323,20 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     choose(position, rowAt(position));
   };
 
+  /** Largeur ajustée aux valeurs des lignes affichées (et au titre de la colonne). */
+  const fitColumn = (column: VisibleColumn) => {
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return;
+    const cell = scroller.current?.querySelector('.tbody .row .cell:not(.line-no)');
+    context.font = cell ? getComputedStyle(cell).font : `${settings.fontSize}px monospace`;
+    const header = context.measureText(columnLabel(column.name, t)).width + 48;
+    const widest = items.reduce((max, item) => {
+      const text = rowAt(item.index)?.cells[column.index]?.split('\n')[0] ?? '';
+      return text ? Math.max(max, context.measureText(text.slice(0, 400)).width + 28) : max;
+    }, header);
+    useSettings.getState().setColumnWidth(column.name, Math.min(900, Math.max(60, widest)));
+  };
+
   const now = Date.now();
   const animateFrom =
     settings.animateNewLines && !grouped && tab.newFrom !== null && now - tab.newAt < 1500
@@ -333,6 +353,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
           template={template}
           minWidth={minWidth}
           flexIndex={flexIndex}
+          onFit={fitColumn}
         />
         <div className="tbody" style={{ height: virtualizer.getTotalSize(), minWidth }}>
           {items.map((item) => {
@@ -424,14 +445,22 @@ interface HeaderProps {
   template: string;
   minWidth: number;
   flexIndex: number;
+  /** Ajuste la largeur de la colonne aux valeurs affichées. */
+  onFit: (column: VisibleColumn) => void;
 }
 
-function Header({ tab, columns, template, minWidth, flexIndex }: HeaderProps) {
+function Header({ tab, columns, template, minWidth, flexIndex, onFit }: HeaderProps) {
   const showLines = useSettings((s) => s.showLineNumbers);
   const t = useT();
   const [filterColumn, setFilterColumn] = useState<{ name: string; anchor: HTMLElement } | null>(
     null,
   );
+  const [menu, setMenu] = useState<{
+    column: VisibleColumn;
+    x: number;
+    y: number;
+    th: HTMLElement;
+  } | null>(null);
   const filtered = new Set(tab.query.filters.filter((f) => f.enabled).map((f) => f.column));
 
   const startResize = (e: React.PointerEvent, column: string) => {
@@ -462,8 +491,12 @@ function Header({ tab, columns, template, minWidth, flexIndex }: HeaderProps) {
       {columns.map((c, i) => (
         <div
           key={c.name}
-          className="th"
-          title={c.kind === 'custom' ? t('columns.customHint') : c.name}
+          className={`th${menu?.column.name === c.name ? ' menu-open' : ''}`}
+          title={`${c.kind === 'custom' ? t('columns.customHint') : c.name}\n${t('columns.menuHint')}`}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ column: c, x: e.clientX, y: e.clientY, th: e.currentTarget });
+          }}
         >
           <span className="title">{columnLabel(c.name, t)}</span>
           {c.kind === 'custom' && <span className="custom-mark">ƒ</span>}
@@ -475,10 +508,25 @@ function Header({ tab, columns, template, minWidth, flexIndex }: HeaderProps) {
             <Filter size={12} />
           </button>
           {i !== flexIndex && (
-            <div className="resizer" onPointerDown={(e) => startResize(e, c.name)} />
+            <div
+              className="resizer"
+              title={t('columns.resizeHint')}
+              onPointerDown={(e) => startResize(e, c.name)}
+              onDoubleClick={() => onFit(c)}
+            />
           )}
         </div>
       ))}
+      {menu && (
+        <HeaderMenu
+          tab={tab}
+          column={menu.column}
+          anchor={{ x: menu.x, y: menu.y + 4 }}
+          onFilter={() => setFilterColumn({ name: menu.column.name, anchor: menu.th })}
+          onFit={() => onFit(menu.column)}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {filterColumn && (
         <FilterEditor
           tab={tab}
@@ -581,87 +629,180 @@ export function Highlighted({ text, ranges }: { text: string; ranges?: Range16[]
 function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClose: () => void }) {
   const value = menu.row.cells[menu.column.index] ?? '';
   const { addFilters } = useViews.getState();
-  const filter = (op: 'equals' | 'notEquals') => {
-    void addFilters(tab.id, [
-      { column: menu.column.name, op, value, values: [], caseSensitive: true, enabled: true },
-    ]);
+  const t = useT();
+  const run = (action: () => unknown) => () => {
+    void action();
     onClose();
   };
+  const filter = (op: 'equals' | 'notEquals') =>
+    run(() =>
+      addFilters(tab.id, [
+        { column: menu.column.name, op, value, values: [], caseSensitive: true, enabled: true },
+      ]),
+    );
   const ts = menu.row.ts;
-  const short = value.length > 32 ? `${value.slice(0, 32)}…` : value;
-  const t = useT();
+  // Une ligne : le libellé est tronqué par « … » (texte complet en infobulle).
+  const short = value.split('\n')[0];
   // Clic droit dans la sélection : on copie toutes les lignes sélectionnées.
   const inMarks = isMarked(tab.marked, menu.position);
   const copyCount = inMarks ? markedCount(tab) : 1;
 
   return (
-    <Popover anchor={{ x: menu.x, y: menu.y - 6 }} onClose={onClose} width={280}>
+    <Popover anchor={{ x: menu.x, y: menu.y - 6 }} onClose={onClose} width={300}>
       <h4>{columnLabel(menu.column.name, t)}</h4>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <button className="btn ghost small" onClick={() => filter('equals')}>
-          <Filter size={13} /> {t('table.filterOn', { value: short })}
-        </button>
-        <button className="btn ghost small" onClick={() => filter('notEquals')}>
-          <FilterX size={13} /> {t('table.exclude', { value: short })}
-        </button>
+      <div className="menu">
+        <MenuItem
+          icon={<Filter size={13} />}
+          label={t('table.filterOn', { value: short })}
+          onClick={filter('equals')}
+        />
+        <MenuItem
+          icon={<FilterX size={13} />}
+          label={t('table.exclude', { value: short })}
+          onClick={filter('notEquals')}
+        />
         {ts !== null &&
           [5, 30, 120].map((seconds) => (
-            <button
+            <MenuItem
               key={seconds}
-              className="btn ghost small"
-              onClick={() => {
-                void addFilters(tab.id, timeWindow(ts, seconds), TIME_GROUP).then(() =>
+              icon={<Timer size={13} />}
+              label={t('table.windowAround', { window: durationLabel(seconds, t) })}
+              onClick={run(() =>
+                addFilters(tab.id, timeWindow(ts, seconds), TIME_GROUP).then(() =>
                   useViews.getState().revealSelected(tab.id),
-                );
-                onClose();
-              }}
-            >
-              <Timer size={13} /> {t('table.windowAround', { window: durationLabel(seconds, t) })}
-            </button>
+                ),
+              )}
+            />
           ))}
         {value.trim() && (
-          <button
-            className="btn ghost small"
-            onClick={() => {
-              void followId(tab, value.trim());
-              onClose();
-            }}
-          >
-            <Waypoints size={13} /> {t('table.followId')}
-          </button>
+          <MenuItem
+            icon={<Waypoints size={13} />}
+            label={t('table.followId')}
+            onClick={run(() => followId(tab, value.trim()))}
+          />
         )}
-        <button
-          className="btn ghost small"
-          onClick={() => {
-            void navigator.clipboard.writeText(value);
-            onClose();
-          }}
-        >
-          <Copy size={13} /> {t('table.copyValue')}
-        </button>
-        <button
-          className="btn ghost small"
-          onClick={() => {
-            void copyMarked(tab, inMarks ? tab.marked : [[menu.position, menu.position]]);
-            onClose();
-          }}
-        >
-          <ClipboardCopy size={13} /> {t('selection.copy', { count: copyCount })}
-        </button>
+        <MenuItem
+          icon={<Copy size={13} />}
+          label={t('table.copyValue')}
+          onClick={run(() => navigator.clipboard.writeText(value))}
+        />
+        <MenuItem
+          icon={<ClipboardCopy size={13} />}
+          label={t('selection.copy', { count: copyCount })}
+          onClick={run(() =>
+            copyMarked(tab, inMarks ? tab.marked : [[menu.position, menu.position]]),
+          )}
+        />
         {tab.grouping?.column !== menu.column.name && (
-          <button
-            className="btn ghost small"
-            onClick={() => {
-              void useViews.getState().setGrouping(tab.id, {
+          <MenuItem
+            icon={<ListTree size={13} />}
+            label={t('grouping.groupBy', { column: columnLabel(menu.column.name, t) })}
+            onClick={run(() =>
+              useViews.getState().setGrouping(tab.id, {
                 column: menu.column.name,
                 order: tab.grouping?.order ?? 'count',
-              });
-              onClose();
-            }}
-          >
-            <ListTree size={13} />{' '}
-            {t('grouping.groupBy', { column: columnLabel(menu.column.name, t) })}
-          </button>
+              }),
+            )}
+          />
+        )}
+      </div>
+    </Popover>
+  );
+}
+
+/**
+ * Menu contextuel d'un en-tête de colonne : filtrer, grouper, ajuster ou réinitialiser la
+ * largeur, masquer la colonne, ou réafficher une colonne masquée.
+ */
+function HeaderMenu({
+  tab,
+  column,
+  anchor,
+  onFilter,
+  onFit,
+  onClose,
+}: {
+  tab: ViewTab;
+  column: VisibleColumn;
+  anchor: { x: number; y: number };
+  onFilter: () => void;
+  onFit: () => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const settings = useSettings();
+  const { setGrouping } = useViews.getState();
+  const label = columnLabel(column.name, t);
+  const grouped = tab.grouping?.column === column.name;
+  const hidden = tab.columns.filter((c) => !isColumnVisible(settings, c.name, c.kind));
+  const run = (action: () => unknown) => () => {
+    void action();
+    onClose();
+  };
+
+  return (
+    <Popover anchor={anchor} onClose={onClose} width={280}>
+      <h4>{label}</h4>
+      <div className="menu">
+        <MenuItem
+          icon={<Filter size={13} />}
+          label={t('columns.filterColumnMenu')}
+          onClick={() => {
+            onClose();
+            onFilter();
+          }}
+        />
+        {grouped ? (
+          <MenuItem
+            icon={<Ungroup size={13} />}
+            label={t('grouping.stop')}
+            onClick={run(() => setGrouping(tab.id, null))}
+          />
+        ) : (
+          <MenuItem
+            icon={<ListTree size={13} />}
+            label={t('grouping.groupBy', { column: label })}
+            onClick={run(() =>
+              setGrouping(tab.id, {
+                column: column.name,
+                order: tab.grouping?.order ?? 'count',
+              }),
+            )}
+          />
+        )}
+        <div className="menu-separator" />
+        <MenuItem
+          icon={<MoveHorizontal size={13} />}
+          label={t('columns.fit')}
+          onClick={run(onFit)}
+        />
+        {settings.columnWidths[column.name] !== undefined && (
+          <MenuItem
+            icon={<RotateCcw size={13} />}
+            label={t('columns.resetWidth')}
+            onClick={run(() => settings.resetColumnWidth(column.name))}
+          />
+        )}
+        <MenuItem
+          icon={<EyeOff size={13} />}
+          label={t('columns.hide')}
+          onClick={run(() => settings.setColumnVisible(column.name, false))}
+        />
+        {hidden.length > 0 && (
+          <>
+            <div className="menu-separator" />
+            <div className="menu-label">{t('columns.hidden')}</div>
+            <div className="menu hidden-columns">
+              {hidden.map((c) => (
+                <MenuItem
+                  key={c.name}
+                  icon={<Eye size={13} />}
+                  label={t('columns.show', { column: columnLabel(c.name, t) })}
+                  onClick={run(() => settings.setColumnVisible(c.name, true))}
+                />
+              ))}
+            </div>
+          </>
         )}
       </div>
     </Popover>

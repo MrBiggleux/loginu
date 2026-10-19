@@ -75,6 +75,9 @@
   les fichiers, dossiers et espaces de travail récents.
 - **Filtres** par colonne (contient, égal, regex, liste de valeurs, comparaisons…), recherche
   plein texte ou regex avec surlignage, puces de niveau avec compteurs.
+- **Menus contextuels** sur les cellules (filtrer, exclure, fenêtre de temps, suivre un
+  identifiant, copier, grouper) et sur les en-têtes de colonnes (filtrer, grouper, ajuster la
+  largeur au contenu — aussi par double-clic sur le bord —, masquer ou réafficher une colonne).
 - **Colonnes regex** : extrayez une valeur (utilisateur, durée, identifiant…) de l'évènement
   complet ou d'une autre colonne, puis filtrez dessus.
 - **Mise en forme conditionnelle** : couleur, fond, barre latérale, gras, italique, barré,

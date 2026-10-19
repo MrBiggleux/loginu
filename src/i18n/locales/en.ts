@@ -213,6 +213,14 @@ export const en: Messages = {
     text: 'Full text (properties included)',
     customHint: 'Custom column (regex)',
     filterColumn: 'Filter this column',
+    filterColumnMenu: 'Filter this column…',
+    fit: 'Fit width to content',
+    resetWidth: 'Default width',
+    hide: 'Hide column',
+    hidden: 'Hidden columns',
+    show: 'Show “{column}”',
+    resizeHint: 'Drag to resize, double-click to fit the content',
+    menuHint: 'Right-click: column options',
   },
 
   table: {

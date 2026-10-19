@@ -63,3 +63,31 @@ export function Setting({
     </div>
   );
 }
+
+/**
+ * Entrée d'un menu (contextuel ou non) : icône, libellé tronqué par « … » s'il est trop long
+ * (le texte complet en infobulle), raccourci éventuel.
+ */
+export function MenuItem({
+  icon,
+  label,
+  shortcut,
+  disabled,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  shortcut?: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button className="btn ghost small menu-item" disabled={disabled} onClick={onClick}>
+      {icon}
+      <span className="label" title={label}>
+        {label}
+      </span>
+      {shortcut && <span className="shortcut">{shortcut}</span>}
+    </button>
+  );
+}

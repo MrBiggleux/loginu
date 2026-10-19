@@ -218,6 +218,14 @@ export const fr = {
     text: 'Texte complet (propriétés comprises)',
     customHint: 'Colonne personnalisée (regex)',
     filterColumn: 'Filtrer cette colonne',
+    filterColumnMenu: 'Filtrer cette colonne…',
+    fit: 'Ajuster la largeur au contenu',
+    resetWidth: 'Largeur par défaut',
+    hide: 'Masquer la colonne',
+    hidden: 'Colonnes masquées',
+    show: 'Afficher « {column} »',
+    resizeHint: 'Glisser pour redimensionner, double-clic pour ajuster au contenu',
+    menuHint: 'Clic droit : options de la colonne',
   },
 
   table: {
