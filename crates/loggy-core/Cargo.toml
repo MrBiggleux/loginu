@@ -1,6 +1,6 @@
 [package]
 name = "loggy-core"
-version = "0.0.0" # x-release-please-version
+version = "0.1.0" # x-release-please-version
 description = "Moteur de lecture, de parsing et de filtrage de logs de Loggy"
 edition.workspace = true
 license.workspace = true
