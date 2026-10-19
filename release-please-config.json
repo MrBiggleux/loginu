@@ -25,6 +25,8 @@
       "extra-files": [
         { "type": "generic", "path": "src-tauri/Cargo.toml" },
         { "type": "generic", "path": "crates/loggy-core/Cargo.toml" },
+        { "type": "generic", "path": "crates/loggy-ingest/Cargo.toml" },
+        { "type": "generic", "path": "crates/loggy-server/Cargo.toml" },
         {
           "type": "toml",
           "path": "Cargo.lock",
@@ -34,6 +36,16 @@
           "type": "toml",
           "path": "Cargo.lock",
           "jsonpath": "$.package[?(@.name.value == 'loggy-core')].version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value == 'loggy-ingest')].version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value == 'loggy-server')].version"
         }
       ]
     }

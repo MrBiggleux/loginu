@@ -1,5 +1,8 @@
 import type {
   EntryDetail,
+  ExportFormat,
+  SaveKind,
+  Span,
   FolderSpec,
   GroupInfo,
   GroupPosition,
@@ -8,7 +11,11 @@ import type {
   Profile,
   LogRow,
   ParserConfig,
+  IngestConfig,
+  IngestStatus,
   Query,
+  Related,
+  StreamInfo,
   SourceSpec,
   UpdateEvent,
   ValueCount,
@@ -17,14 +24,40 @@ import type {
 } from '../types';
 
 /**
- * Contrat entre l'interface et le moteur. Deux implémentations :
- * - `tauri` : le vrai moteur Rust, dans l'application de bureau ;
- * - `demo`  : une simulation en mémoire, pour développer l'interface dans un navigateur.
+ * Contrat entre l'interface et le moteur. Trois implémentations :
+ * - `tauri`  : le vrai moteur Rust, dans l'application de bureau ;
+ * - `server` : le moteur Rust du serveur Loggy (`loggy-server`), depuis un navigateur ;
+ * - `demo`   : une simulation en mémoire, pour développer l'interface dans un navigateur.
  */
 export interface Backend {
-  readonly kind: 'tauri' | 'demo';
+  readonly kind: 'tauri' | 'demo' | 'server';
   pickFiles(): Promise<string[]>;
   pickFolder(): Promise<string | null>;
+  /** Chemin d'enregistrement choisi par l'utilisateur (`null` : annulé). */
+  pickSavePath(defaultName: string, kind: SaveKind): Promise<string | null>;
+  /** Espace de travail à ouvrir (`.loggy.json`), ou `null`. */
+  pickWorkspace(): Promise<string | null>;
+  readWorkspace(path: string): Promise<string>;
+  writeWorkspace(path: string, content: string): Promise<void>;
+  /** Écrit les évènements (toute la vue filtrée, ou `spans`) ; renvoie leur nombre. */
+  exportView(
+    id: number,
+    path: string,
+    format: ExportFormat,
+    columns: string[],
+    headers: string[],
+    spans: Span[] | null,
+  ): Promise<number>;
+  /** Texte complet des évènements désignés, pour le presse-papiers. */
+  selectionText(id: number, spans: Span[]): Promise<string>;
+  /**
+   * Réception de logs par le réseau (HTTP, UDP) : (re)démarre l'écoute ; chaque flux reçu
+   * est gardé en mémoire (`maxMb` au plus) et s'ouvre comme un fichier (`stream://nom`).
+   */
+  startIngest(config: IngestConfig, maxMb: number): Promise<IngestStatus>;
+  stopIngest(): Promise<void>;
+  listStreams(): Promise<StreamInfo[]>;
+  removeStream(name: string): Promise<boolean>;
   /** Pour chaque chemin, `true` s'il s'agit d'un dossier. */
   classifyPaths(paths: string[]): Promise<boolean[]>;
   /** Index du profil le plus adapté au fichier, ou `null`. */
@@ -42,6 +75,13 @@ export interface Backend {
   setQuery(id: number, query: Query): Promise<ViewStats>;
   getRows(id: number, start: number, count: number): Promise<LogRow[]>;
   getEntry(id: number, source: number, index: number): Promise<EntryDetail>;
+  /**
+   * Colonnes de corrélation équivalentes (`correlationId`, `X-Correlation-Id`…), réunies
+   * dans la colonne `@correlation` de toutes les vues ; renvoie les vues modifiées.
+   */
+  setCorrelation(names: string[]): Promise<ViewInfo[]>;
+  /** Évènements de la vue portant le même identifiant de corrélation (`null` : aucun). */
+  related(id: number, source: number, index: number, limit: number): Promise<Related | null>;
   /** Valeurs les plus fréquentes d'une colonne, sur toute la vue ou la vue filtrée. */
   distinctValues(
     id: number,
@@ -67,7 +107,23 @@ export interface Backend {
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
+/** Interface servie par `loggy-server` : il répond à `/api/info` (le serveur de Vite non). */
+async function serverInfo() {
+  if (isTauri || typeof window === 'undefined') return null;
+  try {
+    const response = await fetch('/api/info');
+    const info = (await response.json()) as import('./http').ServerInfo;
+    return response.ok && info?.server ? info : null;
+  } catch {
+    return null;
+  }
+}
+
+const server = await serverInfo();
+
 // Import dynamique : le code Tauri n'est pas chargé dans le navigateur, et inversement.
 export const backend: Backend = isTauri
   ? (await import('./tauri')).tauriBackend
-  : (await import('./demo')).demoBackend;
+  : server
+    ? (await import('./http')).httpBackend(server)
+    : (await import('./demo')).demoBackend;

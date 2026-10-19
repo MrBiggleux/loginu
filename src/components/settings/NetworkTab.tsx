@@ -1,0 +1,128 @@
+import { useT } from '../../i18n';
+import { backend } from '../../lib/backend';
+import { useSettings, type IngestSettings } from '../../store/settings';
+import { ingestConfig, useStreams } from '../../store/streams';
+import { Setting, Switch } from '../ui';
+
+const BUFFERS = [8, 32, 128, 512];
+
+/** Réception de logs par le réseau : ports, accès distant, mémoire, exemples d'envoi. */
+export function NetworkTab() {
+  const ingest = useSettings((s) => s.ingest);
+  const set = useSettings((s) => s.set);
+  const status = useStreams((s) => s.status);
+  const t = useT();
+  const update = (patch: Partial<IngestSettings>) => set({ ingest: { ...ingest, ...patch } });
+  const addresses = [status?.http && `HTTP ${status.http}`, status?.udp && `UDP ${status.udp}`]
+    .filter(Boolean)
+    .join(' · ');
+  const config = ingestConfig(ingest);
+  const http = `http://${(config.http ?? '127.0.0.1:5341').replace('0.0.0.0', 'localhost')}`;
+  const udpPort = ingest.udpPort;
+
+  if (backend.kind === 'server') {
+    const origin = window.location.origin;
+    return (
+      <section className="section">
+        <h3>{t('ingest.title')}</h3>
+        <p className="hint">{t('ingest.hint')}</p>
+        <p className="hint">
+          {t('ingest.server', {
+            http: `${origin}/ingest`,
+            udp: status?.udp ?? t('ingest.serverNoUdp'),
+          })}
+        </p>
+        <pre className="code-sample">{`curl -X POST "${origin}/ingest?source=mon-api" \\
+  -H "Authorization: Bearer <jeton>" \\
+  -d '{"@t":"2026-10-19T09:41:02Z","@l":"Warning","@m":"Stock faible"}'
+
+// Serilog (Serilog.Sinks.Seq)
+.WriteTo.Seq("${origin}", apiKey: "<jeton>")`}</pre>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <section className="section">
+        <h3>{t('ingest.title')}</h3>
+        <p className="hint">{t('ingest.hint')}</p>
+        <Setting title={t('ingest.enable')} desc={t('ingest.enableHint')}>
+          <Switch on={ingest.enabled} onChange={(enabled) => update({ enabled })} />
+        </Setting>
+        <p className={`ingest-status${status ? ' on' : ''}`}>
+          <span className="live-dot live" />
+          {status ? t('ingest.listening', { addresses: addresses || '—' }) : t('ingest.stopped')}
+        </p>
+      </section>
+
+      <section className="section">
+        <Setting title={t('ingest.http')} desc={t('ingest.httpHint')}>
+          <div className="setting-controls">
+            <PortInput value={ingest.httpPort} onChange={(httpPort) => update({ httpPort })} />
+            <Switch on={ingest.http} onChange={(http) => update({ http })} />
+          </div>
+        </Setting>
+        <Setting title={t('ingest.udp')} desc={t('ingest.udpHint')}>
+          <div className="setting-controls">
+            <PortInput value={ingest.udpPort} onChange={(udpPort) => update({ udpPort })} />
+            <Switch on={ingest.udp} onChange={(udp) => update({ udp })} />
+          </div>
+        </Setting>
+        <Setting title={t('ingest.remote')} desc={t('ingest.remoteHint')}>
+          <Switch on={ingest.remote} onChange={(remote) => update({ remote })} />
+        </Setting>
+        <Setting title={t('ingest.buffer')} desc={t('ingest.bufferHint')}>
+          <select
+            className="select"
+            value={ingest.maxMb}
+            onChange={(e) => update({ maxMb: Number(e.target.value) })}
+          >
+            {BUFFERS.map((mb) => (
+              <option key={mb} value={mb}>
+                {mb} Mo
+              </option>
+            ))}
+          </select>
+        </Setting>
+      </section>
+
+      <section className="section">
+        <h3>{t('ingest.examples')}</h3>
+        <pre className="code-sample">{`# curl
+curl -X POST "${http}/ingest?source=mon-api" \\
+  -d '{"@t":"2026-10-19T09:41:02Z","@l":"Warning","@m":"Stock faible"}'
+
+// Serilog (Serilog.Sinks.Seq)
+.WriteTo.Seq("${http}")
+
+<!-- log4net -->
+<appender name="Loggy" type="log4net.Appender.UdpAppender">
+  <remoteAddress value="127.0.0.1" />
+  <remotePort value="${udpPort}" />
+  <layout type="log4net.Layout.XmlLayoutSchemaLog4j" />
+</appender>`}</pre>
+      </section>
+    </>
+  );
+}
+
+/** Port validé à la sortie du champ (1 à 65 535). */
+function PortInput({ value, onChange }: { value: number; onChange: (port: number) => void }) {
+  return (
+    <input
+      key={value}
+      className="input port-input"
+      type="number"
+      min={1}
+      max={65535}
+      defaultValue={value}
+      onBlur={(e) => {
+        const port = Math.round(Number(e.target.value));
+        if (port >= 1 && port <= 65535 && port !== value) onChange(port);
+        else e.target.value = String(value);
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
+  );
+}

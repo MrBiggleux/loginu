@@ -1,0 +1,18 @@
+[package]
+name = "loggy-ingest"
+version = "0.1.0" # x-release-please-version
+description = "Réception de logs par le réseau (HTTP, UDP) pour Loggy"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+loggy-core = { path = "../loggy-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+tokio = { version = "1", features = ["net", "rt", "sync", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["net", "rt", "sync", "macros", "rt-multi-thread", "io-util", "time"] }

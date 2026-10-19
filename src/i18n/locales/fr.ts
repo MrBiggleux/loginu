@@ -95,6 +95,77 @@ export const fr = {
     demo: 'Mode démonstration (navigateur) : des logs fictifs sont générés. Lancez {command} pour ouvrir vos vrais fichiers.',
   },
 
+  /** Espaces de travail (`.loggy.json`) et éléments récents. */
+  workspace: {
+    button: 'Espace de travail',
+    title: 'Espace de travail',
+    current: 'Enregistré dans {path}',
+    unsaved: 'Les onglets ouverts ne sont pas encore enregistrés dans un espace de travail.',
+    open: 'Ouvrir un espace de travail…',
+    save: 'Enregistrer',
+    saveAs: 'Enregistrer sous…',
+    close: 'Fermer l’espace de travail',
+    hint: 'Onglets, groupes, sources, formats, décalages, filtres et regroupements. Les chemins sont relatifs au fichier : il se partage avec l’équipe.',
+    saved: 'Espace de travail enregistré : {name}',
+    invalid: '{name} n’est pas un espace de travail Loggy',
+    missing: { one: 'Introuvable : {paths}', other: '{count} chemins introuvables : {paths}' },
+    recent: 'Récents',
+    clearRecent: 'Effacer la liste',
+    removeRecent: 'Retirer de la liste',
+    kinds: { file: 'Fichier', folder: 'Dossier suivi', workspace: 'Espace de travail' },
+  },
+
+  /** Réception de logs par le réseau (HTTP, UDP). */
+  ingest: {
+    tab: 'Réception réseau',
+    title: 'Recevoir des logs par le réseau',
+    hint: 'Les applications envoient leurs logs à Loggy, sans fichier : chaque émetteur devient un flux, à ouvrir dans une vue comme un fichier (et à fusionner avec des fichiers locaux).',
+    enable: 'Activer la réception',
+    enableHint: 'Écoute tant que Loggy est ouvert.',
+    http: 'HTTP',
+    httpHint:
+      'POST /ingest (JSON, lignes JSON, tableaux) et /api/events/raw, compatible avec le sink Seq de Serilog.',
+    udp: 'UDP',
+    udpHint: 'Un évènement log4j XML par datagramme : log4net UdpAppender, NLog.',
+    port: 'Port',
+    remote: 'Accepter les autres machines',
+    remoteHint:
+      'Écoute sur toutes les interfaces réseau (0.0.0.0) au lieu de cette machine seulement. Aucun contrôle d’accès : à réserver à un réseau de confiance.',
+    buffer: 'Mémoire par flux',
+    bufferHint: 'Au-delà, les évènements les plus anciens du flux sont oubliés.',
+    listening: 'À l’écoute : {addresses}',
+    stopped: 'Réception désactivée',
+    examples: 'Exemples',
+    streams: 'Flux reçus',
+    waiting: 'En attente de logs sur {address}…',
+    events: { one: '{count} évènement', other: '{count} évènements' },
+    lastSeen: 'Dernier envoi {time}',
+    open: 'Ouvrir dans un nouvel onglet',
+    addToView: 'Ajouter à la vue',
+    remove: 'Oublier ce flux',
+    live: 'reçoit des évènements',
+    server: 'La réception est assurée par le serveur Loggy : HTTP sur {http}, UDP {udp}.',
+    serverNoUdp: 'non activé (option --udp)',
+  },
+
+  /** Navigateur de fichiers du serveur Loggy (mode serveur). */
+  browser: {
+    files: 'Ouvrir des fichiers du serveur',
+    folder: 'Suivre un dossier du serveur',
+    workspace: 'Ouvrir un espace de travail',
+    save: 'Enregistrer l’espace de travail sur le serveur',
+    roots: 'Dossiers autorisés',
+    up: 'Dossier parent',
+    empty: 'Dossier vide',
+    confirm: {
+      files: 'Ouvrir',
+      folder: 'Suivre ce dossier',
+      workspace: 'Ouvrir',
+      save: 'Enregistrer',
+    },
+    server: 'Serveur Loggy {version}',
+  },
+
   toolbar: {
     search: 'Rechercher dans les évènements…',
     caseSensitive: 'Respecter la casse',
@@ -118,6 +189,7 @@ export const fr = {
     hiddenParsers: 'Formats masqués : {values}',
     timeWindow: '±{window} autour de {time}',
     timeRange: 'De {from} à {to}',
+    correlation: 'Identifiant « {value} »',
     seconds: '{count} s',
     minutes: '{count} min',
     ops: {
@@ -142,6 +214,8 @@ export const fr = {
     source: 'Source',
     time: 'Heure',
     parser: 'Format',
+    correlation: 'Corrélation',
+    text: 'Texte complet (propriétés comprises)',
     customHint: 'Colonne personnalisée (regex)',
     filterColumn: 'Filtrer cette colonne',
   },
@@ -153,7 +227,32 @@ export const fr = {
     filterOn: 'Filtrer sur « {value} »',
     exclude: 'Exclure « {value} »',
     windowAround: 'Fenêtre ±{window} autour',
+    followId: 'Suivre cet identifiant',
     copyValue: 'Copier la valeur',
+  },
+
+  /** Lignes sélectionnées (Maj / Ctrl + clic) et export. */
+  selection: {
+    copy: { one: 'Copier {count} évènement', other: 'Copier {count} évènements' },
+    copied: { one: '{count} évènement copié', other: '{count} évènements copiés' },
+    marked: { one: '{count} sélectionné', other: '{count} sélectionnés' },
+    clear: 'Effacer la sélection',
+    hint: 'Maj + clic : sélectionner une plage. {ctrl} + clic : ajouter ou retirer une ligne.',
+  },
+
+  export: {
+    button: 'Exporter',
+    title: 'Exporter la vue',
+    format: 'Format',
+    text: 'Texte brut',
+    csv: 'CSV',
+    textHint: 'Les évènements tels qu’écrits dans les fichiers, lignes de suite comprises.',
+    csvHint: 'Les colonnes affichées, pour un tableur (Excel, LibreOffice…).',
+    scope: 'Évènements',
+    scopeAll: 'Vue filtrée ({events})',
+    scopeSelection: 'Lignes sélectionnées ({events})',
+    action: 'Exporter…',
+    done: { one: '{count} évènement exporté', other: '{count} évènements exportés' },
   },
 
   detail: {
@@ -163,6 +262,12 @@ export const fr = {
     reveal: 'Afficher dans la liste',
     copy: 'Copier le texte',
     deselect: 'Désélectionner (Échap)',
+    related: 'Même identifiant',
+    relatedCount: { one: '{count} évènement', other: '{count} évènements' },
+    relatedMore: '… et {count} de plus',
+    relatedHidden: 'Masqué par les filtres',
+    relatedFollow: 'Filtrer sur cet identifiant',
+    relatedSelf: 'cet évènement',
   },
 
   status: {
@@ -324,6 +429,12 @@ export const fr = {
       label: 'Vérification des fichiers',
       hint: 'Seuls les octets ajoutés sont relus.',
     },
+    session: {
+      title: 'Démarrage',
+      restore: 'Rouvrir les onglets',
+      restoreHint:
+        'Au démarrage, rouvre les onglets de la dernière session : sources, formats, filtres et regroupements.',
+    },
     columns: {
       noTab: 'Ouvrez un fichier pour choisir les colonnes affichées.',
       title: 'Colonnes de la vue « {title} »',
@@ -335,6 +446,12 @@ export const fr = {
         property: 'propriété',
         source: 'source',
       },
+    },
+    correlation: {
+      title: 'Colonnes de corrélation',
+      hint: 'Colonnes qui portent le même identifiant d’une application à l’autre. Elles sont réunies dans la colonne « Corrélation », et le détail d’un évènement liste les autres évènements de même identifiant. Un nom reconnaît aussi les propriétés qui se terminent par « :nom » (ex. request:headers:X-Correlation-Id).',
+      add: 'Ajouter une colonne…',
+      reset: 'Valeurs par défaut',
     },
     rules: {
       title: 'Mise en forme conditionnelle',
@@ -392,12 +509,14 @@ export const fr = {
     regex: 'Texte (regex)',
     log4jXml: 'log4j / log4net XML',
     w3c: 'W3C (IIS)',
+    json: 'JSON (un évènement par ligne)',
   },
 
   /** Noms des profils de format intégrés (tant qu'ils n'ont pas été renommés). */
   profiles: {
     'log4j-xml': 'log4j / log4net XML',
     iis: 'IIS (W3C étendu)',
+    json: 'JSON (Serilog CLEF, pino, flux reçus…)',
     'exception-management': 'Exception Management (.NET)',
     generic: 'Générique (log4j, logback, Python, console…)',
     serilog: 'Serilog (fichier)',
@@ -431,6 +550,11 @@ export const fr = {
     tooManySources: 'Trop de sources',
     viewNotFound: 'Vue introuvable',
     entryNotFound: 'Évènement introuvable',
+    writeFailed: 'Impossible d’écrire {subject}',
+    unknownCommand: 'Commande inconnue du serveur : {subject}',
+    invalidArguments: 'Requête invalide',
+    accessDenied: 'Accès refusé : {subject} est hors des dossiers autorisés',
+    unauthorized: 'Jeton d’accès absent ou incorrect',
     unknown: 'Erreur inattendue',
     withDetail: '{message} : {detail}',
   },

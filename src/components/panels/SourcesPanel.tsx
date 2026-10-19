@@ -17,6 +17,7 @@ import { formatBytes, formatCount } from '../../lib/text';
 import { PARSER_COLUMN, SOURCE_COLUMN, type FolderInfo, type SourceInfo } from '../../lib/types';
 import { openFiles, openFolder } from '../../store/actions';
 import { useSettings } from '../../store/settings';
+import { StreamList } from '../StreamList';
 import { useViews, type FolderSettings, type ViewTab } from '../../store/views';
 
 /** Groupes de filtres pilotés par ce panneau. */
@@ -127,6 +128,8 @@ export function SourcesPanel({ tab }: { tab: ViewTab }) {
           ))}
         </div>
       )}
+
+      <StreamList tab={tab} />
 
       {tab.sources.length === 0 && tab.folders.length === 0 && (
         <p className="panel-empty">{t('sources.none')}</p>

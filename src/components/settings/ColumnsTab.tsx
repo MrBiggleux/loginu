@@ -1,17 +1,27 @@
+import { RotateCcw, X } from 'lucide-react';
+import { useState } from 'react';
 import { useT } from '../../i18n';
 import { columnLabel } from '../../lib/labels';
-import { isColumnVisible, useSettings } from '../../store/settings';
+import { DEFAULT_CORRELATION_COLUMNS, isColumnVisible, useSettings } from '../../store/settings';
 import { tabTitle, useActiveTab } from '../../store/views';
 import { Switch } from '../ui';
 
 export function ColumnsTab() {
   const tab = useActiveTab();
-  const settings = useSettings();
   const t = useT();
 
-  if (!tab) {
-    return <p className="hint">{t('settings.columns.noTab')}</p>;
-  }
+  return (
+    <>
+      {tab ? <VisibleColumns /> : <p className="hint">{t('settings.columns.noTab')}</p>}
+      <CorrelationColumns />
+    </>
+  );
+}
+
+function VisibleColumns() {
+  const tab = useActiveTab()!;
+  const settings = useSettings();
+  const t = useT();
 
   return (
     <section className="section">
@@ -31,6 +41,59 @@ export function ColumnsTab() {
       <div className="form-actions">
         <button className="btn small" onClick={() => settings.set({ columnWidths: {} })}>
           {t('settings.columns.resetWidths')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Colonnes de corrélation équivalentes : une puce par nom, ajout par Entrée. */
+function CorrelationColumns() {
+  const names = useSettings((s) => s.correlationColumns);
+  const set = useSettings((s) => s.set);
+  const [draft, setDraft] = useState('');
+  const t = useT();
+  const add = () => {
+    const name = draft.trim();
+    if (name && !names.some((n) => n.toLowerCase() === name.toLowerCase())) {
+      set({ correlationColumns: [...names, name] });
+    }
+    setDraft('');
+  };
+
+  return (
+    <section className="section">
+      <h3>{t('settings.correlation.title')}</h3>
+      <p className="hint">{t('settings.correlation.hint')}</p>
+      <div className="name-chips">
+        {names.map((name) => (
+          <span key={name} className="chip on">
+            {name}
+            <button
+              className="remove"
+              aria-label={t('common.remove')}
+              onClick={() => set({ correlationColumns: names.filter((n) => n !== name) })}
+            >
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <input
+          className="input small"
+          placeholder={t('settings.correlation.add')}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+          onBlur={add}
+          spellCheck={false}
+        />
+      </div>
+      <div className="form-actions">
+        <button
+          className="btn small"
+          onClick={() => set({ correlationColumns: DEFAULT_CORRELATION_COLUMNS })}
+        >
+          <RotateCcw size={13} /> {t('settings.correlation.reset')}
         </button>
       </div>
     </section>

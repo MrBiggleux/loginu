@@ -22,6 +22,14 @@ pub enum ErrorCode {
     TooManySources,
     ViewNotFound,
     EntryNotFound,
+    WriteFailed,
+    /// Serveur : commande inconnue ou arguments invalides.
+    UnknownCommand,
+    InvalidArguments,
+    /// Serveur : chemin hors des dossiers autorisés.
+    AccessDenied,
+    /// Serveur : jeton d'accès absent ou incorrect.
+    Unauthorized,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -82,6 +90,11 @@ impl fmt::Display for Error {
             ErrorCode::TooManySources => "too many sources",
             ErrorCode::ViewNotFound => "view not found",
             ErrorCode::EntryNotFound => "event not found",
+            ErrorCode::WriteFailed => "cannot write file",
+            ErrorCode::UnknownCommand => "unknown command",
+            ErrorCode::InvalidArguments => "invalid arguments",
+            ErrorCode::AccessDenied => "access denied",
+            ErrorCode::Unauthorized => "invalid or missing access token",
         };
         f.write_str(message)?;
         if let Some(subject) = &self.subject {

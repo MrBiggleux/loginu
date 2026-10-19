@@ -1,4 +1,5 @@
-//! Une source : un fichier lu de façon incrémentale et découpé en évènements.
+//! Une source : un fichier (ou un flux reçu par le réseau, voir `stream.rs`) lu de façon
+//! incrémentale et découpé en évènements.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -7,10 +8,13 @@ use std::path::{Path, PathBuf};
 use rayon::prelude::*;
 
 use crate::error::Result;
-use crate::formats::{Decoded, Log4jDecoder, W3cDecoder, LOG4J_COLUMNS, W3C_COLUMNS};
+use crate::formats::{
+    decode_json_line, Decoded, Log4jDecoder, W3cDecoder, JSON_COLUMNS, LOG4J_COLUMNS, W3C_COLUMNS,
+};
 use crate::parser::{
     Column, ColumnKind, Columns, CustomColumns, FormatKind, LinePattern, ParserConfig, Span, EMPTY,
 };
+use crate::stream;
 use crate::time::parse_timestamp;
 
 /// Taille maximale lue d'un coup, pour limiter le pic mémoire sur les gros fichiers.
@@ -87,6 +91,7 @@ enum Decoder {
     Lines(LinePattern),
     W3c(W3cDecoder),
     Log4j(Log4jDecoder),
+    Json,
 }
 
 /// Ce qui a changé lors d'une lecture.
@@ -117,6 +122,8 @@ pub struct Source {
     pending: Vec<u8>,
     /// La dernière ligne lue est `pending`, affichée provisoirement.
     provisional: bool,
+    /// Flux réseau : génération du tampon lu (voir `stream::read`).
+    stream_generation: u64,
 }
 
 impl Source {
@@ -137,6 +144,12 @@ impl Source {
                     columns.ensure(name, ColumnKind::Pattern);
                 }
                 Decoder::W3c(W3cDecoder::default())
+            }
+            FormatKind::Json => {
+                for name in JSON_COLUMNS {
+                    columns.ensure(name, ColumnKind::Pattern);
+                }
+                Decoder::Json
             }
         };
         if !config.default_level.trim().is_empty() {
@@ -160,6 +173,7 @@ impl Source {
             size: 0,
             pending: Vec::new(),
             provisional: false,
+            stream_generation: 0,
         })
     }
 
@@ -195,8 +209,12 @@ impl Source {
         self.size
     }
 
-    /// Lit ce qui a été ajouté au fichier depuis le dernier appel.
+    /// Lit ce qui a été ajouté au fichier (ou au flux) depuis le dernier appel.
     pub fn poll(&mut self) -> io::Result<Option<SourceChange>> {
+        if let Some(name) = self.path.to_str().and_then(stream::stream_name) {
+            let name = name.to_owned();
+            return self.poll_stream(&name);
+        }
         let mut file = File::open(&self.path)?;
         let len = file.metadata()?.len();
         let mut reset = false;
@@ -237,26 +255,10 @@ impl Source {
                 _ => &buffer[..],
             };
             self.offset += read as u64;
-            let changed = match &mut self.decoder {
-                Decoder::Log4j(decoder) => {
-                    let decoded = decoder.feed(data);
-                    self.lines = decoder.lines();
-                    self.push_decoded(decoded)
-                }
-                _ => {
-                    let lines = split_lines(&mut self.pending, data);
-                    self.push_lines(lines)
-                }
-            };
-            first_changed = first_changed.min(changed);
+            let data = data.to_vec();
+            first_changed = first_changed.min(self.feed(&data));
         }
-
-        // Dernière ligne sans `\n` : affichée tout de suite, relue quand elle sera complète.
-        if matches!(self.decoder, Decoder::Lines(_)) && !self.pending.is_empty() {
-            let line = decode_line(&self.pending);
-            first_changed = first_changed.min(self.push_lines(vec![line]));
-            self.provisional = true;
-        }
+        first_changed = first_changed.min(self.show_pending());
 
         let changed = first_changed < self.entries.len() || self.entries.len() != old_len;
         Ok((changed || reset).then_some(SourceChange {
@@ -265,6 +267,68 @@ impl Source {
             reset,
             columns_changed: reset || self.columns.list().len() != columns_before,
         }))
+    }
+
+    /// Lit ce qui a été ajouté à un flux réseau ; repart de zéro si son début a été oublié.
+    fn poll_stream(&mut self, name: &str) -> io::Result<Option<SourceChange>> {
+        let read = stream::read(name, self.stream_generation, self.offset as usize)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
+        let mut reset = false;
+        if read.generation != self.stream_generation {
+            self.clear()?;
+            self.stream_generation = read.generation;
+            reset = true;
+        }
+        self.size = read.len as u64;
+        let old_len = self.entries.len();
+        let columns_before = self.columns.list().len();
+        if read.data.is_empty() {
+            return Ok(reset.then_some(SourceChange {
+                first_changed: 0,
+                old_len: 0,
+                reset,
+                columns_changed: true,
+            }));
+        }
+        let mut first_changed = old_len;
+        if self.provisional {
+            first_changed = self.pop_last_line();
+            self.provisional = false;
+        }
+        self.offset += read.data.len() as u64;
+        first_changed = first_changed.min(self.feed(&read.data));
+        first_changed = first_changed.min(self.show_pending());
+        Ok(Some(SourceChange {
+            first_changed: if reset { 0 } else { first_changed },
+            old_len: if reset { 0 } else { old_len },
+            reset,
+            columns_changed: reset || self.columns.list().len() != columns_before,
+        }))
+    }
+
+    /// Décode des octets lus ; retourne le premier évènement modifié.
+    fn feed(&mut self, data: &[u8]) -> usize {
+        match &mut self.decoder {
+            Decoder::Log4j(decoder) => {
+                let decoded = decoder.feed(data);
+                self.lines = decoder.lines();
+                self.push_decoded(decoded)
+            }
+            _ => {
+                let lines = split_lines(&mut self.pending, data);
+                self.push_lines(lines)
+            }
+        }
+    }
+
+    /// Dernière ligne sans `\n` : affichée tout de suite, relue quand elle sera complète.
+    fn show_pending(&mut self) -> usize {
+        if matches!(self.decoder, Decoder::Lines(_)) && !self.pending.is_empty() {
+            let line = decode_line(&self.pending);
+            self.provisional = true;
+            return self.push_lines(vec![line]);
+        }
+        self.entries.len()
     }
 
     /// Change de format et relit le fichier.
@@ -322,6 +386,16 @@ impl Source {
                     self.lines += 1;
                     decoded.extend(decoder.decode_line(&line, self.lines));
                 }
+                return self.push_decoded(decoded);
+            }
+            Decoder::Json => {
+                let first = self.lines + 1;
+                self.lines += lines.len() as u32;
+                let decoded: Vec<Decoded> = lines
+                    .par_iter()
+                    .enumerate()
+                    .filter_map(|(i, line)| decode_json_line(line, first + i as u32))
+                    .collect();
                 return self.push_decoded(decoded);
             }
             Decoder::Log4j(_) => unreachable!("log4j est lu par blocs"),

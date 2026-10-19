@@ -4,6 +4,7 @@ import { useT, type MessageKey } from '../../i18n';
 import { AppearanceTab } from './AppearanceTab';
 import { ColumnsTab } from './ColumnsTab';
 import { FormatsTab } from './FormatsTab';
+import { NetworkTab } from './NetworkTab';
 import { RulesTab } from './RulesTab';
 
 const TABS: { id: string; label: MessageKey; Component: () => React.JSX.Element }[] = [
@@ -11,6 +12,7 @@ const TABS: { id: string; label: MessageKey; Component: () => React.JSX.Element 
   { id: 'rules', label: 'settings.tabs.rules', Component: RulesTab },
   { id: 'formats', label: 'settings.tabs.formats', Component: FormatsTab },
   { id: 'columns', label: 'settings.tabs.columns', Component: ColumnsTab },
+  { id: 'network', label: 'ingest.tab', Component: NetworkTab },
 ];
 
 export function SettingsDrawer({ onClose }: { onClose: () => void }) {

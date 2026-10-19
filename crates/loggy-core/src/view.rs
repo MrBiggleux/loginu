@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::detect::detect_format;
 use crate::error::{Error, ErrorCode, Result};
+use crate::export::{csv_field, ExportFormat, Span};
 use crate::folder::{scan, NamePattern};
 use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
@@ -23,6 +24,8 @@ use crate::time::format_local;
 pub const SOURCE_COLUMN: &str = "@source";
 /// Colonne du format (parser) de la source d'origine, dans une vue multi-sources.
 pub const PARSER_COLUMN: &str = "@parser";
+/// Colonne unifiée des identifiants de corrélation (voir `View::set_correlation`).
+pub const CORRELATION_COLUMN: &str = "@correlation";
 /// Longueur maximale d'une cellule envoyée à l'interface (le détail reste complet).
 const MAX_CELL_CHARS: usize = 2_000;
 /// Intervalle minimal entre deux explorations des dossiers suivis.
@@ -150,6 +153,30 @@ pub struct EntryDetail {
     pub position: Option<usize>,
 }
 
+/// Évènement portant le même identifiant de corrélation que l'évènement choisi.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelatedEvent {
+    pub source: u16,
+    pub index: u32,
+    pub ts: Option<i64>,
+    pub level: String,
+    pub message: String,
+    /// Position dans la vue filtrée, si l'évènement y figure.
+    pub position: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Related {
+    /// Identifiant de l'évènement choisi.
+    pub value: String,
+    /// Nombre total d'évènements portant cet identifiant (lui compris).
+    pub total: usize,
+    /// Les premiers, dans l'ordre de la vue.
+    pub events: Vec<RelatedEvent>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValueCount {
     pub value: String,
@@ -169,6 +196,8 @@ enum Special {
     Parser,
     /// Horodatage recalculé : les formats diffèrent d'une source à l'autre.
     Time,
+    /// Première valeur non vide des colonnes de corrélation de la source (`alts`).
+    Correlation,
 }
 
 #[derive(Debug)]
@@ -177,6 +206,9 @@ struct ViewColumn {
     special: Special,
     /// Index de la colonne dans chaque source.
     map: Vec<Option<usize>>,
+    /// Colonne de corrélation : index des colonnes équivalentes dans chaque source, par
+    /// ordre de préférence.
+    alts: Vec<Vec<usize>>,
 }
 
 struct Slot {
@@ -213,6 +245,8 @@ pub struct View {
     scan_interval: Duration,
     /// Regroupement de la vue filtrée selon une colonne, s'il est demandé.
     groups: Option<Groups>,
+    /// Noms des colonnes de corrélation équivalentes (en minuscules).
+    correlation: Vec<String>,
 }
 
 struct Ctx<'a> {
@@ -261,6 +295,7 @@ impl View {
             compiled: CompiledQuery::default(),
             filtered: Vec::new(),
             groups: None,
+            correlation: Vec::new(),
             folders: Vec::new(),
             last_scan: None,
             scan_interval: FOLDER_SCAN_INTERVAL,
@@ -364,6 +399,71 @@ impl View {
         slot.offset_minutes = minutes;
         slot.offset_ms = i64::from(minutes) * 60_000;
         self.rebuild()
+    }
+
+    /// Colonnes de corrélation équivalentes (`correlationId`, `X-Correlation-Id`…) : la
+    /// colonne `@correlation` affiche la première valeur non vide. Un nom reconnaît aussi
+    /// les propriétés qui se terminent par `:nom` ou `.nom` (sans tenir compte de la casse).
+    pub fn set_correlation(&mut self, names: &[String]) -> Result<()> {
+        let names: Vec<String> = names
+            .iter()
+            .map(|n| n.trim().to_lowercase())
+            .filter(|n| !n.is_empty())
+            .collect();
+        if names == self.correlation {
+            return Ok(());
+        }
+        self.correlation = names;
+        self.rebuild()
+    }
+
+    /// Évènements de toute la vue (filtres ignorés) portant le même identifiant de
+    /// corrélation que l'évènement `index` de la source `source` ; `None` sans identifiant.
+    pub fn related(&self, source: usize, index: usize, limit: usize) -> Option<Related> {
+        let column = self
+            .columns
+            .iter()
+            .position(|c| c.special == Special::Correlation)?;
+        let entry = self.slots.get(source)?.source.entries().get(index)?;
+        let value = self.cell(column, source, entry).into_owned();
+        if value.is_empty() {
+            return None;
+        }
+        let matching: Vec<usize> = (0..self.order.len())
+            .into_par_iter()
+            .filter(|&pos| {
+                let r = self.order[pos];
+                self.cell(column, usize::from(r.src), self.entry(r)) == value.as_str()
+            })
+            .collect();
+        let level = self.column_index("level");
+        let message = self.column_index("message");
+        let events = matching
+            .iter()
+            .take(limit)
+            .map(|&pos| {
+                let r = self.order[pos];
+                let src = usize::from(r.src);
+                let entry = self.entry(r);
+                let text = |c: Option<usize>| c.map(|c| self.cell(c, src, entry).into_owned());
+                let message = text(message)
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or_else(|| entry.text().lines().next().unwrap_or("").to_owned());
+                RelatedEvent {
+                    source: r.src,
+                    index: r.idx,
+                    ts: entry.ts.map(|t| t + self.slots[src].offset_ms),
+                    level: text(level).unwrap_or_default(),
+                    message: truncate_to(&message, 300),
+                    position: self.filtered.binary_search(&(pos as u32)).ok(),
+                }
+            })
+            .collect();
+        Some(Related {
+            value,
+            total: matching.len(),
+            events,
+        })
     }
 
     pub fn set_query(&mut self, query: Query) -> Result<()> {
@@ -697,6 +797,7 @@ impl View {
                 },
                 special: Special::Source,
                 map: vec![None; count],
+                alts: Vec::new(),
             });
             columns.push(ViewColumn {
                 column: Column {
@@ -705,6 +806,38 @@ impl View {
                 },
                 special: Special::Parser,
                 map: vec![None; count],
+                alts: Vec::new(),
+            });
+        }
+        // Colonne unifiée, si une source a l'une des colonnes de corrélation.
+        let alts: Vec<Vec<usize>> = self
+            .slots
+            .iter()
+            .map(|s| {
+                let mut found = Vec::new();
+                for wanted in &self.correlation {
+                    for c in s.source.columns() {
+                        if is_correlation(&c.name, wanted) {
+                            if let Some(i) = s.source.column_index(&c.name) {
+                                if !found.contains(&i) {
+                                    found.push(i);
+                                }
+                            }
+                        }
+                    }
+                }
+                found
+            })
+            .collect();
+        if alts.iter().any(|a| !a.is_empty()) {
+            columns.push(ViewColumn {
+                column: Column {
+                    name: CORRELATION_COLUMN.into(),
+                    kind: ColumnKind::Source,
+                },
+                special: Special::Correlation,
+                map: vec![None; count],
+                alts,
             });
         }
         for (name, kind) in names {
@@ -722,6 +855,7 @@ impl View {
                 column: Column { name, kind },
                 special,
                 map,
+                alts: Vec::new(),
             });
         }
         self.columns = columns;
@@ -813,6 +947,11 @@ impl View {
                 Some(ts) => Cow::Owned(format_local(ts + self.slots[src].offset_ms)),
                 None => Cow::Borrowed(""),
             },
+            Special::Correlation => c.alts[src]
+                .iter()
+                .map(|&i| entry.field(i))
+                .find(|v| !v.is_empty())
+                .map_or(Cow::Borrowed(""), Cow::Borrowed),
             Special::None => match c.map[src] {
                 Some(i) => Cow::Borrowed(entry.field(i)),
                 None => Cow::Borrowed(""),
@@ -851,6 +990,97 @@ impl View {
             cells,
             highlights,
         }
+    }
+
+    // --- Export et copie ---------------------------------------------------------------
+
+    /// Positions (dans `order`) des lignes désignées : toute la vue filtrée, ou des plages
+    /// de lignes affichées (vue filtrée ou groupes).
+    fn positions(&self, spans: Option<&[Span]>) -> Vec<u32> {
+        let Some(spans) = spans else {
+            return self.filtered.clone();
+        };
+        let mut positions = Vec::new();
+        for span in spans {
+            let indices: &[u32] = match span.group {
+                None => self
+                    .filtered
+                    .get(span.start..span.end.min(self.filtered.len()))
+                    .unwrap_or_default(),
+                Some(g) => {
+                    let Some(members) = self.groups.as_ref().and_then(|groups| groups.members(g))
+                    else {
+                        continue;
+                    };
+                    let members = members
+                        .get(span.start..span.end.min(members.len()))
+                        .unwrap_or_default();
+                    positions.extend(members.iter().map(|&i| self.filtered[i as usize]));
+                    continue;
+                }
+            };
+            positions.extend_from_slice(indices);
+        }
+        positions
+    }
+
+    /// Texte des évènements désignés (évènements complets, un par ligne ou bloc).
+    pub fn selection_text(&self, spans: &[Span]) -> String {
+        self.positions(Some(spans))
+            .iter()
+            .map(|&pos| self.entry(self.order[pos as usize]).raw())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Écrit les évènements désignés (toute la vue filtrée si `spans` est `None`) dans
+    /// `path`. En CSV, `columns` donne les colonnes et `headers` leurs libellés. Renvoie le
+    /// nombre d'évènements écrits.
+    pub fn export(
+        &self,
+        path: &Path,
+        format: ExportFormat,
+        columns: &[String],
+        headers: &[String],
+        spans: Option<&[Span]>,
+    ) -> Result<usize> {
+        use std::io::Write;
+        let failed = |e: io::Error| {
+            Error::new(ErrorCode::WriteFailed)
+                .subject(path.display().to_string())
+                .detail(e)
+        };
+        let file = std::fs::File::create(path).map_err(failed)?;
+        let mut out = io::BufWriter::new(file);
+        let positions = self.positions(spans);
+        match format {
+            ExportFormat::Text => {
+                for &pos in &positions {
+                    let raw = self.entry(self.order[pos as usize]).raw();
+                    writeln!(out, "{raw}").map_err(failed)?;
+                }
+            }
+            ExportFormat::Csv => {
+                let indices: Vec<Option<usize>> =
+                    columns.iter().map(|c| self.column_index(c)).collect();
+                let header: Vec<String> = headers.iter().map(|h| csv_field(h)).collect();
+                write!(out, "\u{feff}{}\r\n", header.join(",")).map_err(failed)?;
+                for &pos in &positions {
+                    let r = self.order[pos as usize];
+                    let entry = self.entry(r);
+                    let line: Vec<String> = indices
+                        .iter()
+                        .map(|c| match c {
+                            Some(c) => csv_field(&self.cell(*c, usize::from(r.src), entry)),
+                            None => String::new(),
+                        })
+                        .collect();
+                    write!(out, "{}\r\n", line.join(",")).map_err(failed)?;
+                }
+            }
+        }
+        out.flush().map_err(failed)?;
+        Ok(positions.len())
     }
 
     // --- Regroupement -----------------------------------------------------------------
@@ -1103,10 +1333,24 @@ fn folder_profile(spec: &FolderSpec, path: &Path) -> Option<Profile> {
 }
 
 fn truncate(text: &str) -> String {
-    match text.char_indices().nth(MAX_CELL_CHARS) {
+    truncate_to(text, MAX_CELL_CHARS)
+}
+
+fn truncate_to(text: &str, max: usize) -> String {
+    match text.char_indices().nth(max) {
         Some((cut, _)) => format!("{}…", &text[..cut]),
         None => text.to_owned(),
     }
+}
+
+/// La colonne `name` est-elle la colonne de corrélation `wanted` (en minuscules) ? Égalité,
+/// ou propriété hiérarchique qui se termine par `:wanted` ou `.wanted`.
+fn is_correlation(name: &str, wanted: &str) -> bool {
+    let name = name.to_lowercase();
+    name == wanted
+        || name
+            .strip_suffix(wanted)
+            .is_some_and(|rest| rest.ends_with(':') || rest.ends_with('.'))
 }
 
 #[cfg(test)]
@@ -1321,6 +1565,164 @@ mod tests {
 
         view.set_grouping(None);
         assert!(view.groups().is_empty());
+    }
+
+    #[test]
+    fn unifies_correlation_columns_and_finds_related_events() {
+        let dir = tempfile::tempdir().unwrap();
+        let event = |ts: u64, level: &str, message: &str, property: &str, id: &str| {
+            format!(
+                r#"<log4j:event logger="L" timestamp="{ts}" level="{level}" thread="1"><log4j:message>{message}</log4j:message><log4j:properties><log4j:data name="{property}" value="{id}" /></log4j:properties></log4j:event>"#
+            ) + "\n"
+        };
+        let api = write(
+            dir.path(),
+            "api.xml",
+            &[
+                event(1_000, "INFO", "début", "service:logs:correlationId", "c-1"),
+                event(3_000, "INFO", "autre", "service:logs:correlationId", "c-2"),
+            ]
+            .concat(),
+        );
+        let gateway = write(
+            dir.path(),
+            "gateway.xml",
+            &[
+                event(
+                    2_000,
+                    "ERROR",
+                    "échec",
+                    "request:headers:X-Correlation-Id",
+                    "c-1",
+                ),
+                event(2_500, "INFO", "sans", "request:headers:X-Other", "c-1"),
+            ]
+            .concat(),
+        );
+        let mut view = View::open(&[
+            spec(&api, FormatKind::Log4jXml),
+            spec(&gateway, FormatKind::Log4jXml),
+        ])
+        .unwrap();
+        assert!(view.related(0, 0, 10).is_none());
+
+        view.set_correlation(&["correlationId".into(), "x-correlation-id".into()])
+            .unwrap();
+        assert_eq!(column(&view, CORRELATION_COLUMN), ["c-1", "c-1", "", "c-2"]);
+        // « X-Other » ne fait pas partie des colonnes de corrélation.
+        let related = view.related(0, 0, 10).unwrap();
+        assert_eq!((related.value.as_str(), related.total), ("c-1", 2));
+        assert_eq!(related.events[1].level, "ERROR");
+        assert_eq!(related.events[1].message, "échec");
+        assert_eq!(related.events[1].ts, Some(2_000));
+
+        // Filtre sur la colonne unifiée : l'évènement lié hors de la vue filtrée n'a pas de position.
+        let mut query = Query::default();
+        query
+            .filters
+            .push(filter(CORRELATION_COLUMN, FilterOp::Equals, "c-2"));
+        view.set_query(query).unwrap();
+        let related = view.related(1, 0, 10).unwrap();
+        assert_eq!(related.events[0].position, None);
+        assert_eq!(view.related(0, 1, 10).unwrap().events[0].position, Some(0));
+    }
+
+    #[test]
+    fn reads_network_streams_like_files() {
+        use crate::stream;
+        let name = "test-vue-flux";
+        let event = |t: &str, m: &str| format!(r#"{{"@t":"{t}","@l":"Warning","@m":"{m}"}}"#);
+        stream::append(
+            name,
+            FormatKind::Json,
+            "http",
+            "test",
+            event("2024-06-16T09:00:00Z", "a").as_bytes(),
+            1,
+        );
+        let mut view =
+            View::open(&[spec(Path::new("stream://test-vue-flux"), FormatKind::Json)]).unwrap();
+        assert_eq!(view.sources()[0].name, "test-vue-flux");
+        assert_eq!(column(&view, "message"), ["a"]);
+
+        stream::append(
+            name,
+            FormatKind::Json,
+            "http",
+            "test",
+            event("2024-06-16T09:00:01Z", "b").as_bytes(),
+            1,
+        );
+        let change = view.poll().unwrap();
+        assert!(change.changed && !change.reset);
+        assert_eq!(column(&view, "message"), ["a", "b"]);
+        assert_eq!(column(&view, "level"), ["Warning", "Warning"]);
+
+        // Tampon plein : le début est oublié, la vue repart de ce qui reste.
+        stream::set_max_bytes(0);
+        let big = event("2024-06-16T09:00:02Z", &"c".repeat(70 * 1024));
+        stream::append(name, FormatKind::Json, "http", "test", big.as_bytes(), 1);
+        stream::set_max_bytes(stream::DEFAULT_MAX_BYTES);
+        assert!(view.poll().unwrap().reset);
+        assert_eq!(view.stats().total, 1);
+        stream::remove(name);
+    }
+
+    #[test]
+    fn exports_and_copies_selected_events() {
+        use crate::export::{ExportFormat, Span};
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:00Z INFO a\n2024-01-01T10:00:01Z ERROR b, \"c\"\n  at X\n2024-01-01T10:00:02Z INFO d\n",
+        );
+        let view = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+
+        let span = |start, end| Span {
+            group: None,
+            start,
+            end,
+        };
+        assert_eq!(
+            view.selection_text(&[span(1, 2), span(0, 1)]),
+            "2024-01-01T10:00:01Z ERROR b, \"c\"\n  at X\n2024-01-01T10:00:00Z INFO a"
+        );
+
+        let csv = dir.path().join("out.csv");
+        let columns = ["level".to_string(), "message".to_string()];
+        let written = view
+            .export(
+                &csv,
+                ExportFormat::Csv,
+                &columns,
+                &["Niveau".into(), "Message".into()],
+                None,
+            )
+            .unwrap();
+        assert_eq!(written, 3);
+        let text = std::fs::read_to_string(&csv).unwrap();
+        assert_eq!(
+            text,
+            "\u{feff}Niveau,Message\r\nINFO,a\r\nERROR,\"b, \"\"c\"\"\"\r\nINFO,d\r\n"
+        );
+
+        let txt = dir.path().join("out.log");
+        view.export(&txt, ExportFormat::Text, &[], &[], Some(&[span(2, 3)]))
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&txt).unwrap(),
+            "2024-01-01T10:00:02Z INFO d\n"
+        );
+
+        let denied = view.export(
+            Path::new("/nonexistent/dir/x.csv"),
+            ExportFormat::Csv,
+            &[],
+            &[],
+            None,
+        );
+        assert_eq!(denied.unwrap_err().code, ErrorCode::WriteFailed);
     }
 
     #[test]

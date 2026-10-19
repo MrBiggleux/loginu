@@ -26,19 +26,22 @@ taille du fichier ne change donc rien au coût de l'affichage.
 
 ## Moteur (`crates/loggy-core`)
 
-| Module       | Rôle                                                                                                                                                                                                           |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parser.rs`  | Configuration d'un format (`ParserConfig`), motif regex ligne à ligne, colonnes regex personnalisées.                                                                                                          |
-| `formats.rs` | Décodeurs structurés : log4j XML (évènements complets uniquement, propriétés découvertes à la volée) et W3C/IIS.                                                                                               |
-| `source.rs`  | Un fichier : lecture incrémentale depuis le dernier offset, découpage en évènements (multi-lignes), ligne finale incomplète affichée provisoirement, détection de rotation/troncature.                         |
-| `time.rs`    | Horodatages → millisecondes UTC (ISO, accès HTTP, syslog, dates .NET `M/d/yyyy h:mm:ss tt` et `dd/MM/yyyy`, epoch). Sans fuseau : heure locale.                                                                |
-| `view.rs`    | Une vue : union des colonnes, fusion de plusieurs sources triées par heure (+ décalage par source), vue filtrée incrémentale, lignes, détail, valeurs distinctes.                                              |
-| `group.rs`   | Regroupement de la vue filtrée selon une colonne : positions par groupe, mises à jour par la fin au fil des ajouts, 1 000 groupes au plus (les valeurs rares sont réunies).                                    |
-| `stats.rs`   | Statistiques : histogramme de la vue filtrée (intervalles « ronds » alignés sur l'heure locale, erreurs et avertissements par intervalle).                                                                     |
-| `folder.rs`  | Dossiers suivis : motifs de noms (`*.log;*.txt`, sans casse), parcours éventuellement récursif, 200 fichiers au plus (les plus récents). La vue les reparcourt toutes les 2 s et ajoute les nouveaux fichiers. |
-| `error.rs`   | Erreurs structurées (code, sujet, détail), traduites par l'interface.                                                                                                                                          |
-| `query.rs`   | Recherche plein texte et filtres compilés une fois (regex), dont la fenêtre de temps `@time`.                                                                                                                  |
-| `detect.rs`  | Choix automatique du format d'un fichier parmi les profils fournis par l'interface.                                                                                                                            |
+| Module                  | Rôle                                                                                                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parser.rs`             | Configuration d'un format (`ParserConfig`), motif regex ligne à ligne, colonnes regex personnalisées.                                                                                                                                   |
+| `formats.rs`            | Décodeurs structurés : log4j XML (évènements complets uniquement, propriétés découvertes à la volée), W3C/IIS et lignes JSON (Serilog CLEF, objets JSON aplatis).                                                                       |
+| `source.rs`             | Un fichier : lecture incrémentale depuis le dernier offset, découpage en évènements (multi-lignes), ligne finale incomplète affichée provisoirement, détection de rotation/troncature.                                                  |
+| `time.rs`               | Horodatages → millisecondes UTC (ISO, accès HTTP, syslog, dates .NET `M/d/yyyy h:mm:ss tt` et `dd/MM/yyyy`, epoch). Sans fuseau : heure locale.                                                                                         |
+| `view.rs`               | Une vue : union des colonnes, fusion de plusieurs sources triées par heure (+ décalage par source), vue filtrée incrémentale, lignes, détail, valeurs distinctes.                                                                       |
+| `view.rs` (corrélation) | Colonne unifiée `@correlation` : première valeur non vide des colonnes équivalentes réglées (nom exact, ou propriété en `…:nom`) ; `related()` cherche les évènements de même identifiant dans toute la vue.                            |
+| `group.rs`              | Regroupement de la vue filtrée selon une colonne : positions par groupe, mises à jour par la fin au fil des ajouts, 1 000 groupes au plus (les valeurs rares sont réunies).                                                             |
+| `stats.rs`              | Statistiques : histogramme de la vue filtrée (intervalles « ronds » alignés sur l'heure locale, erreurs et avertissements par intervalle).                                                                                              |
+| `export.rs`             | Export de la vue filtrée ou de plages de lignes (`Span`, par groupe dans une vue groupée) : texte brut, ou CSV (BOM UTF-8, séparateur virgule) des colonnes affichées. Écrit par le moteur, sans passer par l'interface.                |
+| `stream.rs`             | Flux reçus par le réseau : tampons en mémoire bornés, lus par les sources comme des fichiers (`stream://nom`) ; au-delà de la taille maximale, la première moitié est oubliée et les vues repartent de zéro (comme après une rotation). |
+| `folder.rs`             | Dossiers suivis : motifs de noms (`*.log;*.txt`, sans casse), parcours éventuellement récursif, 200 fichiers au plus (les plus récents). La vue les reparcourt toutes les 2 s et ajoute les nouveaux fichiers.                          |
+| `error.rs`              | Erreurs structurées (code, sujet, détail), traduites par l'interface.                                                                                                                                                                   |
+| `query.rs`              | Recherche plein texte et filtres compilés une fois (regex), dont la fenêtre de temps `@time`.                                                                                                                                           |
+| `detect.rs`             | Choix automatique du format d'un fichier parmi les profils fournis par l'interface.                                                                                                                                                     |
 
 Choix techniques :
 
@@ -52,25 +55,46 @@ Choix techniques :
 - **Fusion** : les nouveaux évènements sont ajoutés en fin de vue s'ils sont plus récents ;
   sinon (source en retard), l'ordre est recalculé et l'interface recharge l'écran.
 
+## Réception réseau (`crates/loggy-ingest`)
+
+Serveur axum + tokio, sans dépendance à Tauri (réutilisable par un serveur Loggy) :
+`POST /ingest[/{source}]` et `POST /api/events/raw` (API d'ingestion de Seq) normalisent les
+envois JSON en une ligne par évènement ; l'écoute UDP range chaque datagramme log4j XML
+dans le flux de son application (`log4japp`) ou de son adresse. L'application de bureau
+démarre l'écoute selon les réglages (`start_ingest`, `list_streams`…).
+
+## Serveur Loggy (`crates/loggy-server`)
+
+Binaire axum sans fenêtre : sert le build de l'interface (`dist/`), l'API `POST /api/{commande}`
+(les commandes de l'application de bureau, via `Engine::dispatch` de `loggy-core`), les mises à
+jour en Server-Sent Events (`GET /api/updates`), un navigateur de fichiers (`/api/list_dir`),
+l'export téléchargé (`/api/export`) et la réception de `loggy-ingest`. Les chemins des
+arguments sont vérifiés (dossiers `--root`), un jeton protège tout sauf `/api/info`, et une
+vue que plus aucun navigateur ne maintient (`/api/keepalive`) est fermée après 3 minutes.
+HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente le contrat
+`Backend` (choisi quand `/api/info` répond) ; `commands.ts` partage la liste des commandes avec
+`tauri.ts`.
+
 ## Couche Tauri (`src-tauri`)
 
-`lib.rs` expose les commandes (`open_view`, `set_query`, `get_rows`, `get_entry`,
-`position_at`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
+`lib.rs` expose les commandes (implémentées par `Engine`, `crates/loggy-core/src/engine.rs`) (`open_view`, `set_query`, `get_rows`, `get_entry`,
+`position_at`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`, `export_view`, `selection_text`, `read_workspace`, `set_correlation`, `related`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
 active et émet l'évènement `view-updated`.
 
 ## Interface (`src`)
 
-| Dossier              | Rôle                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `lib/backend/`       | Contrat `Backend` ; implémentation Tauri, et moteur de démonstration TypeScript pour le navigateur.     |
-| `store/`             | État global (zustand) : réglages persistés (`settings.ts`) et vues ouvertes (`views.ts`).               |
-| `hooks/useRows.ts`   | Chargement des lignes visibles par blocs, avec cache.                                                   |
-| `components/`        | Barre de titre, outils, sources, filtres, table virtualisée, détail, réglages.                          |
-| `lib/rules.ts`       | Mise en forme conditionnelle, évaluée sur les seules lignes visibles.                                   |
-| `store/tabGroups.ts` | Groupes d'onglets (façon Chromium) : fonctions pures de déplacement et de regroupement, testées seules. |
-| `store/layout.ts`    | Disposition des panneaux (zones gauche/droite/bas, tailles, panneau actif), persistée.                  |
-| `components/dock/`   | Docking : barre d'activité, zones d'ancrage, glisser-déposer des panneaux, registre `panels.tsx`.       |
-| `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques.              |
+| Dossier              | Rôle                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/backend/`       | Contrat `Backend` ; implémentation Tauri, et moteur de démonstration TypeScript pour le navigateur.                                                                            |
+| `store/`             | État global (zustand) : réglages persistés (`settings.ts`) et vues ouvertes (`views.ts`).                                                                                      |
+| `hooks/useRows.ts`   | Chargement des lignes visibles par blocs, avec cache.                                                                                                                          |
+| `components/`        | Barre de titre, outils, sources, filtres, table virtualisée, détail, réglages.                                                                                                 |
+| `lib/rules.ts`       | Mise en forme conditionnelle, évaluée sur les seules lignes visibles.                                                                                                          |
+| `store/tabGroups.ts` | Groupes d'onglets (façon Chromium) : fonctions pures de déplacement et de regroupement, testées seules.                                                                        |
+| `store/workspace.ts` | Espaces de travail : session rouverte au démarrage, fichiers `.loggy.json` (format et chemins relatifs dans `lib/workspaceFile.ts`) ; éléments récents dans `store/recent.ts`. |
+| `store/layout.ts`    | Disposition des panneaux (zones gauche/droite/bas, tailles, panneau actif), persistée.                                                                                         |
+| `components/dock/`   | Docking : barre d'activité, zones d'ancrage, glisser-déposer des panneaux, registre `panels.tsx`.                                                                              |
+| `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques.                                                                                     |
 
 ### Colonnes spéciales des vues multi-sources
 

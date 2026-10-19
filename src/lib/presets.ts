@@ -12,13 +12,14 @@ export interface ParserProfile extends ParserConfig {
 
 export const RAW_PROFILE_ID = 'raw';
 
-export const FORMAT_KINDS: FormatKind[] = ['regex', 'log4jXml', 'w3c'];
+export const FORMAT_KINDS: FormatKind[] = ['regex', 'log4jXml', 'w3c', 'json'];
 
 export const formatLabel = (kind: FormatKind, t: Translate) => t(`formats.${kind}`);
 
 const BUILTIN_PROFILE_IDS = new Set<string>([
   'log4j-xml',
   'iis',
+  'json',
   'exception-management',
   'generic',
   'serilog',
@@ -70,6 +71,11 @@ export const BUILTIN_PROFILES: ParserProfile[] = [
     id: 'iis',
     format: 'w3c',
     sample: '#Fields: date time s-ip cs-method cs-uri-stem sc-status time-taken',
+  }),
+  profile({
+    id: 'json',
+    format: 'json',
+    sample: '{"@t":"2026-10-19T09:41:02.123Z","@mt":"Commande {OrderId} créée","OrderId":4242}',
   }),
   profile({
     id: 'exception-management',

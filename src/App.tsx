@@ -5,11 +5,13 @@ import { useTheme } from './hooks/useTheme';
 import { useSettings } from './store/settings';
 import { openFiles } from './store/actions';
 import { useActiveTab, useViews } from './store/views';
+import { isWorkspacePath, openWorkspace, saveWorkspace, startSession } from './store/workspace';
 import { TitleBar } from './components/TitleBar';
 import { EmptyState } from './components/EmptyState';
 import { Workspace } from './components/Workspace';
 import { SettingsDrawer } from './components/settings/SettingsDrawer';
 import { Toasts } from './components/Toasts';
+import { ServerFileBrowser } from './components/ServerFileBrowser';
 
 export function App() {
   const theme = useTheme();
@@ -24,6 +26,9 @@ export function App() {
     const unsubscribe = [
       backend.onUpdate((event) => useViews.getState().handleUpdate(event)),
       backend.onFileDrop((paths) => {
+        // Un espace de travail déposé remplace les onglets.
+        const workspace = paths.find(isWorkspacePath);
+        if (workspace) return void openWorkspace(workspace);
         const { activeId, openPaths } = useViews.getState();
         // Maj enfoncée pendant le dépôt : ajout à la vue courante (voir EmptyState).
         void openPaths(paths, dropIntoActive ? (activeId ?? undefined) : undefined);
@@ -31,6 +36,9 @@ export function App() {
     ];
     return () => unsubscribe.forEach((p) => p.then((off) => off()));
   }, []);
+
+  // Onglets de la session précédente.
+  useEffect(() => void startSession(), []);
 
   useEffect(() => {
     void backend.setPollInterval(pollInterval);
@@ -45,6 +53,9 @@ export function App() {
       } else if (matches(e, 'newTab')) {
         e.preventDefault();
         void useViews.getState().newTab();
+      } else if (matches(e, 'saveWorkspace') || matches(e, 'saveWorkspaceAs')) {
+        e.preventDefault();
+        void saveWorkspace(e.shiftKey);
       } else if (matches(e, 'settings')) {
         e.preventDefault();
         setSettingsOpen((v) => !v);
@@ -66,6 +77,7 @@ export function App() {
       {tab ? <Workspace key={tab.id} tab={tab} /> : <EmptyState />}
       {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
       <Toasts />
+      {backend.kind === 'server' && <ServerFileBrowser />}
     </div>
   );
 }

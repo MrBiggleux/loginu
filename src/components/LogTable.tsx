@@ -1,5 +1,15 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDownToLine, Copy, Filter, FilterX, ListTree, Timer } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ClipboardCopy,
+  Copy,
+  Filter,
+  FilterX,
+  ListTree,
+  Timer,
+  Waypoints,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useGroupRows, type GroupRange } from '../hooks/useGroupRows';
 import { useRows } from '../hooks/useRows';
@@ -11,8 +21,12 @@ import { sourceColor } from '../lib/presets';
 import { compileRules, levelTone, styleToCss, type RowFormat } from '../lib/rules';
 import { splitHighlights } from '../lib/text';
 import { durationLabel, timeWindow, TIME_GROUP } from '../lib/timeWindow';
+import { groupLayout, itemAt } from '../lib/groupLayout';
+import { isMarked, normalize, toggleMark } from '../lib/marks';
 import { isModKey } from '../lib/shortcuts';
+import { copyMarked, followId, markedCount } from '../store/actions';
 import {
+  CORRELATION_COLUMN,
   PARSER_COLUMN,
   SOURCE_COLUMN,
   type Column,
@@ -30,8 +44,9 @@ import { Popover } from './Popover';
 const DEFAULT_WIDTHS: Record<string, number> = {
   [SOURCE_COLUMN]: 170,
   [PARSER_COLUMN]: 150,
+  [CORRELATION_COLUMN]: 130,
   timestamp: 215,
-  level: 84,
+  level: 112,
   thread: 110,
   logger: 200,
 };
@@ -46,46 +61,14 @@ interface MenuState {
   x: number;
   y: number;
   row: LogRow;
+  position: number;
   column: VisibleColumn;
-}
-
-/** Liste « à plat » d'une vue groupée : un en-tête par groupe, suivi de ses lignes s'il est déplié. */
-interface GroupLayout {
-  /** Position de l'en-tête de chaque groupe. */
-  starts: number[];
-  open: boolean[];
-  count: number;
-}
-
-function groupLayout(tab: ViewTab): GroupLayout {
-  const starts: number[] = [];
-  const open: boolean[] = [];
-  let count = 0;
-  for (const group of tab.groups) {
-    const isOpen = isGroupOpen(tab, group);
-    starts.push(count);
-    open.push(isOpen);
-    count += 1 + (isOpen ? group.count : 0);
-  }
-  return { starts, open, count };
-}
-
-/** Groupe et rang (-1 : l'en-tête) de la position `flat`. */
-function itemAt(layout: GroupLayout, flat: number) {
-  let lo = 0;
-  let hi = layout.starts.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (layout.starts[mid] <= flat) lo = mid;
-    else hi = mid - 1;
-  }
-  return { group: lo, index: flat - layout.starts[lo] - 1 };
 }
 
 export function LogTable({ tab }: { tab: ViewTab }) {
   const settings = useSettings();
   const t = useT();
-  const { select, setFollow } = useViews.getState();
+  const { select, setFollow, setMarks } = useViews.getState();
   const scroller = useRef<HTMLDivElement>(null);
   const [selectedPos, setSelectedPos] = useState<number | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -110,15 +93,19 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   const messageIndex = columns.findIndex((c) => c.name === 'message');
   const flexIndex = messageIndex >= 0 ? messageIndex : columns.length - 1;
 
+  const widths = columns.map((c, i) => {
+    const width = settings.columnWidths[c.name] ?? DEFAULT_WIDTHS[c.name] ?? 150;
+    return i === flexIndex ? Math.max(width, 280) : width;
+  });
   const template = [
     settings.showLineNumbers ? `${LINE_WIDTH}px` : '',
-    ...columns.map((c, i) => {
-      const width = settings.columnWidths[c.name] ?? DEFAULT_WIDTHS[c.name] ?? 150;
-      return i === flexIndex ? `minmax(${Math.max(width, 280)}px, 1fr)` : `${width}px`;
-    }),
+    ...widths.map((width, i) => (i === flexIndex ? `minmax(${width}px, 1fr)` : `${width}px`)),
   ]
     .filter(Boolean)
     .join(' ');
+  // Largeur minimale des colonnes : l'en-tête et les lignes (fond alterné, sélection) la
+  // couvrent entière quand la grille est plus étroite (panneaux latéraux ouverts).
+  const minWidth = widths.reduce((sum, w) => sum + w, settings.showLineNumbers ? LINE_WIDTH : 0);
 
   const applyRules = useMemo(
     () => compileRules(settings.rules, tab.columns),
@@ -227,12 +214,64 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     [select, tab.id, hadSelection],
   );
 
+  /**
+   * Clic sur une ligne. Maj : sélectionne la plage depuis l'ancre (avec ⌘ / Ctrl, l'ajoute
+   * à la sélection) ; ⌘ / Ctrl : ajoute ou retire la ligne ; sinon, efface la sélection.
+   * Le clic droit ne la modifie pas, pour pouvoir copier les lignes sélectionnées.
+   */
+  const pick = (e: React.MouseEvent, position: number, row: LogRow | undefined) => {
+    if (e.button === 0) {
+      const mod = isModKey(e);
+      if (e.shiftKey || mod) {
+        // Pas de sélection de texte, mais la grille garde le focus clavier.
+        e.preventDefault();
+        scroller.current?.focus();
+      }
+      if (e.shiftKey) {
+        const anchor = tab.markAnchor ?? selectedPos ?? position;
+        const range: [number, number] = [Math.min(anchor, position), Math.max(anchor, position)];
+        setMarks(tab.id, mod ? normalize([...tab.marked, range]) : [range], anchor);
+      } else if (mod) {
+        const base: [number, number][] =
+          tab.marked.length === 0 && selectedPos !== null && selectedPos !== position
+            ? [[selectedPos, selectedPos]]
+            : tab.marked;
+        setMarks(tab.id, toggleMark(base, position), position);
+      } else if (tab.marked.length > 0 || tab.markAnchor !== null) {
+        setMarks(tab.id, [], null);
+      }
+    }
+    choose(position, row);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
+    const count = layout ? layout.count : matched;
     if (e.key === 'Escape') {
-      select(tab.id, null);
+      // Échap ferme d'abord un menu ouvert (géré par le menu lui-même).
+      if (document.querySelector('.popover')) return;
+      if (tab.marked.length > 0) setMarks(tab.id, [], null);
+      else select(tab.id, null);
       return;
     }
-    const count = layout ? layout.count : matched;
+    if (isModKey(e) && !e.shiftKey && e.key.toLowerCase() === 'a' && count > 0) {
+      e.preventDefault();
+      setMarks(tab.id, [[0, count - 1]], 0);
+      return;
+    }
+    // ⌘C / Ctrl+C : les lignes sélectionnées, ou la ligne courante (sauf texte sélectionné).
+    if (isModKey(e) && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+      const ranges: [number, number][] =
+        tab.marked.length > 0
+          ? tab.marked
+          : selectedPos !== null
+            ? [[selectedPos, selectedPos]]
+            : [];
+      if (ranges.length > 0) {
+        e.preventDefault();
+        void copyMarked(tab, ranges);
+      }
+      return;
+    }
     // Vue groupée : Entrée, → et ← déplient ou replient le groupe de la ligne courante.
     if (layout && selectedPos !== null && ['Enter', 'ArrowRight', 'ArrowLeft'].includes(e.key)) {
       const { group, index } = itemAt(layout, selectedPos);
@@ -267,6 +306,13 @@ export function LogTable({ tab }: { tab: ViewTab }) {
       End: count - 1,
     }[key]!;
     const position = Math.max(0, Math.min(count - 1, next));
+    // Maj + flèches : étend la sélection depuis l'ancre.
+    if (e.shiftKey) {
+      const anchor = tab.markAnchor ?? selectedPos ?? position;
+      setMarks(tab.id, [[Math.min(anchor, position), Math.max(anchor, position)]], anchor);
+    } else if (tab.marked.length > 0 || tab.markAnchor !== null) {
+      setMarks(tab.id, [], null);
+    }
     virtualizer.scrollToIndex(position);
     choose(position, rowAt(position));
   };
@@ -281,8 +327,14 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     // Le conteneur ne défile pas : le bouton « Suivre » reste fixe par rapport à l'interface.
     <div className="table-wrap" style={{ '--row-height': `${height}px` } as CSSProperties}>
       <div ref={scroller} className="table" tabIndex={0} onScroll={onScroll} onKeyDown={onKeyDown}>
-        <Header tab={tab} columns={columns} template={template} flexIndex={flexIndex} />
-        <div className="tbody" style={{ height: virtualizer.getTotalSize() }}>
+        <Header
+          tab={tab}
+          columns={columns}
+          template={template}
+          minWidth={minWidth}
+          flexIndex={flexIndex}
+        />
+        <div className="tbody" style={{ height: virtualizer.getTotalSize(), minWidth }}>
           {items.map((item) => {
             const at = layout ? itemAt(layout, item.index) : null;
             if (layout && at && at.index < 0) {
@@ -325,14 +377,15 @@ export function LogTable({ tab }: { tab: ViewTab }) {
                 zebra={settings.zebra && zebraIndex % 2 === 1}
                 lineNumbers={settings.showLineNumbers}
                 selected={selected}
+                marked={tab.marked.length > 0 && isMarked(tab.marked, item.index)}
                 inGroup={!!at}
                 isNew={item.index >= animateFrom}
-                onSelect={choose}
+                onSelect={pick}
                 onMenu={(e, column) => {
                   if (!row) return;
                   e.preventDefault();
                   choose(item.index, row);
-                  setMenu({ x: e.clientX, y: e.clientY, row, column });
+                  setMenu({ x: e.clientX, y: e.clientY, row, position: item.index, column });
                 }}
               />
             );
@@ -344,11 +397,14 @@ export function LogTable({ tab }: { tab: ViewTab }) {
           {tab.stats.total === 0 ? t('table.emptyFile') : t('table.noResults')}
         </div>
       )}
-      {!tab.follow && !grouped && tab.live && matched > 0 && (
-        <button className="btn primary follow-fab" onClick={() => setFollow(tab.id, true)}>
-          <ArrowDownToLine size={14} /> {t('table.follow')}
-        </button>
-      )}
+      <div className="table-floats">
+        <SelectionBar tab={tab} />
+        {!tab.follow && !grouped && tab.live && matched > 0 && (
+          <button className="btn primary follow-fab" onClick={() => setFollow(tab.id, true)}>
+            <ArrowDownToLine size={14} /> {t('table.follow')}
+          </button>
+        )}
+      </div>
       {menu && <CellMenu tab={tab} menu={menu} onClose={() => setMenu(null)} />}
       {groupMenu && (
         <GroupMenu
@@ -366,10 +422,11 @@ interface HeaderProps {
   tab: ViewTab;
   columns: VisibleColumn[];
   template: string;
+  minWidth: number;
   flexIndex: number;
 }
 
-function Header({ tab, columns, template, flexIndex }: HeaderProps) {
+function Header({ tab, columns, template, minWidth, flexIndex }: HeaderProps) {
   const showLines = useSettings((s) => s.showLineNumbers);
   const t = useT();
   const [filterColumn, setFilterColumn] = useState<{ name: string; anchor: HTMLElement } | null>(
@@ -396,7 +453,7 @@ function Header({ tab, columns, template, flexIndex }: HeaderProps) {
   };
 
   return (
-    <div className="thead" style={{ gridTemplateColumns: template }}>
+    <div className="thead" style={{ gridTemplateColumns: template, minWidth }}>
       {showLines && (
         <div className="th" style={{ justifyContent: 'flex-end' }}>
           #
@@ -445,10 +502,12 @@ interface RowProps {
   zebra: boolean;
   lineNumbers: boolean;
   selected: boolean;
+  /** Ligne de la sélection multiple (Maj / Ctrl + clic). */
+  marked: boolean;
   /** Ligne d'un groupe déplié (légère indentation). */
   inGroup?: boolean;
   isNew: boolean;
-  onSelect: (position: number, row: LogRow | undefined) => void;
+  onSelect: (e: React.MouseEvent, position: number, row: LogRow | undefined) => void;
   onMenu: (e: React.MouseEvent, column: VisibleColumn) => void;
 }
 
@@ -458,6 +517,7 @@ function Row(props: RowProps) {
     'row',
     zebra && 'zebra',
     props.selected && 'selected',
+    props.marked && 'marked',
     props.isNew && 'new',
     props.inGroup && 'in-group',
     !row && 'placeholder',
@@ -469,7 +529,7 @@ function Row(props: RowProps) {
     <div
       className={className}
       style={{ ...styleToCss(format?.row), top, gridTemplateColumns: template }}
-      onMouseDown={() => props.onSelect(position, row)}
+      onMouseDown={(e) => props.onSelect(e, position, row)}
     >
       {lineNumbers && <div className="cell line-no">{row?.line ?? ''}</div>}
       {columns.map((c, i) => (
@@ -530,6 +590,9 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
   const ts = menu.row.ts;
   const short = value.length > 32 ? `${value.slice(0, 32)}…` : value;
   const t = useT();
+  // Clic droit dans la sélection : on copie toutes les lignes sélectionnées.
+  const inMarks = isMarked(tab.marked, menu.position);
+  const copyCount = inMarks ? markedCount(tab) : 1;
 
   return (
     <Popover anchor={{ x: menu.x, y: menu.y - 6 }} onClose={onClose} width={280}>
@@ -556,6 +619,17 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
               <Timer size={13} /> {t('table.windowAround', { window: durationLabel(seconds, t) })}
             </button>
           ))}
+        {value.trim() && (
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              void followId(tab, value.trim());
+              onClose();
+            }}
+          >
+            <Waypoints size={13} /> {t('table.followId')}
+          </button>
+        )}
         <button
           className="btn ghost small"
           onClick={() => {
@@ -564,6 +638,15 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
           }}
         >
           <Copy size={13} /> {t('table.copyValue')}
+        </button>
+        <button
+          className="btn ghost small"
+          onClick={() => {
+            void copyMarked(tab, inMarks ? tab.marked : [[menu.position, menu.position]]);
+            onClose();
+          }}
+        >
+          <ClipboardCopy size={13} /> {t('selection.copy', { count: copyCount })}
         </button>
         {tab.grouping?.column !== menu.column.name && (
           <button
@@ -582,5 +665,27 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
         )}
       </div>
     </Popover>
+  );
+}
+
+/** Nombre de lignes sélectionnées, avec Copier et Effacer (en bas de la grille). */
+function SelectionBar({ tab }: { tab: ViewTab }) {
+  const t = useT();
+  const count = markedCount(tab);
+  if (count === 0) return null;
+  return (
+    <div className="selection-bar" role="status">
+      <span className="count">{t('selection.marked', { count })}</span>
+      <button className="btn ghost small" onClick={() => void copyMarked(tab)}>
+        <ClipboardCopy size={13} /> {t('selection.copy', { count })}
+      </button>
+      <button
+        className="icon-btn small"
+        title={t('selection.clear')}
+        onClick={() => useViews.getState().setMarks(tab.id, [], null)}
+      >
+        <X size={13} />
+      </button>
+    </div>
   );
 }

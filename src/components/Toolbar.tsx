@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ChartNoAxesColumn,
   Clock,
+  FileDown,
   ListCollapse,
   ListTree,
   Pause,
@@ -20,11 +21,12 @@ import {
   LINE_COLUMN,
   RAW_COLUMN,
   TIME_COLUMN,
+  type ExportFormat,
   type GroupOrder,
   type ValueCount,
 } from '../lib/types';
-import { matches } from '../lib/shortcuts';
-import { LEVELS_GROUP, toggleLevel } from '../store/actions';
+import { matches, modLabel } from '../lib/shortcuts';
+import { exportView, LEVELS_GROUP, markedCount, toggleLevel } from '../store/actions';
 import { useSettings } from '../store/settings';
 import { useViews, type ViewTab } from '../store/views';
 import { Popover } from './Popover';
@@ -50,6 +52,7 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
         )}
       </span>
       <GroupControl tab={tab} />
+      <ExportControl tab={tab} />
       <button
         className={`icon-btn${showTimeline ? ' active' : ''}`}
         title={showTimeline ? t('timeline.hide') : t('timeline.show')}
@@ -306,6 +309,85 @@ function GroupControl({ tab }: { tab: ViewTab }) {
               </div>
             </>
           )}
+        </Popover>
+      )}
+    </>
+  );
+}
+
+/** Export de la vue filtrée, ou des lignes sélectionnées : texte brut ou CSV. */
+function ExportControl({ tab }: { tab: ViewTab }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [format, setFormat] = useState<ExportFormat>('text');
+  const marked = markedCount(tab);
+  const [onlyMarked, setOnlyMarked] = useState(false);
+  const t = useT();
+  const scope = onlyMarked && marked > 0 ? 'selection' : 'all';
+
+  return (
+    <>
+      <button
+        className={`icon-btn${anchor ? ' active' : ''}`}
+        title={t('export.title')}
+        disabled={tab.stats.matched === 0}
+        onClick={(e) => {
+          setOnlyMarked(marked > 0);
+          setAnchor(anchor ? null : e.currentTarget);
+        }}
+      >
+        <FileDown size={16} />
+      </button>
+      {anchor && (
+        <Popover anchor={anchor} onClose={() => setAnchor(null)} width={320}>
+          <h4>{t('export.title')}</h4>
+          <div className="form-row">
+            <label>{t('export.format')}</label>
+            <Segmented<ExportFormat>
+              value={format}
+              options={[
+                { value: 'text', label: t('export.text') },
+                { value: 'csv', label: t('export.csv') },
+              ]}
+              onChange={setFormat}
+            />
+            <p className="hint">{format === 'csv' ? t('export.csvHint') : t('export.textHint')}</p>
+          </div>
+          <div className="form-row">
+            <label>{t('export.scope')}</label>
+            <div className="radio-list">
+              <label className="radio">
+                <input
+                  type="radio"
+                  checked={scope === 'all'}
+                  onChange={() => setOnlyMarked(false)}
+                />
+                {t('export.scopeAll', {
+                  events: t('common.events', { count: tab.stats.matched }),
+                })}
+              </label>
+              <label className={`radio${marked === 0 ? ' disabled' : ''}`}>
+                <input
+                  type="radio"
+                  disabled={marked === 0}
+                  checked={scope === 'selection'}
+                  onChange={() => setOnlyMarked(true)}
+                />
+                {t('export.scopeSelection', { events: t('common.events', { count: marked }) })}
+              </label>
+            </div>
+            {marked === 0 && <p className="hint">{t('selection.hint', { ctrl: modLabel(t) })}</p>}
+          </div>
+          <div className="form-actions">
+            <button
+              className="btn primary small"
+              onClick={() => {
+                setAnchor(null);
+                void exportView(tab, format, scope === 'selection');
+              }}
+            >
+              <FileDown size={13} /> {t('export.action')}
+            </button>
+          </div>
         </Popover>
       )}
     </>

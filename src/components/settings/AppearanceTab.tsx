@@ -135,6 +135,13 @@ export function AppearanceTab() {
           </select>
         </Setting>
       </section>
+
+      <section className="section">
+        <h3>{t('settings.session.title')}</h3>
+        <Setting title={t('settings.session.restore')} desc={t('settings.session.restoreHint')}>
+          <Switch on={s.restoreSession} onChange={(restoreSession) => s.set({ restoreSession })} />
+        </Setting>
+      </section>
     </>
   );
 }

@@ -54,6 +54,8 @@ function describe(filter: ColumnFilter, all: ColumnFilter[], t: Translate, local
       return t('filters.hiddenSources', { values });
     case 'parsers':
       return t('filters.hiddenParsers', { values });
+    case 'correlation':
+      return t('filters.correlation', { value: filter.value });
   }
   const value = ['in', 'notIn'].includes(filter.op)
     ? values

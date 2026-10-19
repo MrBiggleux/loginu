@@ -23,7 +23,9 @@ import type {
   ViewInfo,
   ViewStats,
 } from '../lib/types';
-import { emptyQuery } from '../lib/types';
+import { emptyQuery, isStreamPath } from '../lib/types';
+import type { WorkspaceFile, WorkspaceTab } from '../lib/workspaceFile';
+import { useRecent } from './recent';
 import { useSettings } from './settings';
 import {
   afterGroup,
@@ -82,6 +84,10 @@ export interface ViewTab {
   groupsVersion: number;
   /** Groupes dépliés : tous (`open`) ou aucun, sauf ceux de `except` (voir `groupKey`). */
   groupFold: { open: boolean; except: string[] };
+  /** Lignes sélectionnées (Maj / Ctrl + clic) : plages de positions affichées, bornes incluses. */
+  marked: [number, number][];
+  /** Point de départ des sélections par plage (Maj + clic). */
+  markAnchor: number | null;
 }
 
 /** Clé d'un groupe d'entrées (le groupe « autres valeurs » a une clé à part). */
@@ -118,6 +124,13 @@ interface ViewsState {
    * dans l'onglet actif s'il est vide.
    */
   openPaths: (paths: string[], into?: number) => Promise<void>;
+  /**
+   * Rouvre les onglets d'un espace de travail (ou de la session précédente), après les
+   * onglets existants ; renvoie les chemins introuvables.
+   */
+  restoreTabs: (file: WorkspaceFile) => Promise<string[]>;
+  /** Colonnes de corrélation équivalentes, pour toutes les vues. */
+  applyCorrelation: (names: string[]) => Promise<void>;
   /** Suit un dossier dans la vue `id`. */
   followFolder: (id: number, path: string, settings?: Partial<FolderSettings>) => Promise<void>;
   updateFolder: (id: number, index: number, settings: Partial<FolderSettings>) => Promise<void>;
@@ -142,6 +155,7 @@ interface ViewsState {
   setGrouping: (id: number, grouping: GroupSpec | null) => Promise<void>;
   toggleGroupFold: (id: number, group: GroupInfo) => void;
   setAllGroupsOpen: (id: number, open: boolean) => void;
+  setMarks: (id: number, marked: [number, number][], anchor: number | null) => void;
   setQuery: (id: number, patch: Partial<Query>) => Promise<void>;
   addFilters: (
     id: number,
@@ -201,6 +215,8 @@ const newTabState = (info: ViewInfo): ViewTab => ({
   groups: [],
   groupsVersion: 0,
   groupFold: { open: false, except: [] },
+  marked: [],
+  markAnchor: null,
 });
 
 /** Choisit le profil de chaque fichier : détection automatique parmi les profils. */
@@ -276,6 +292,8 @@ export const useViews = create<ViewsState>()((set, get) => {
         queryError: null,
         generation: x.generation + 1,
         groupsVersion: x.groupsVersion + 1,
+        marked: [],
+        markAnchor: null,
       }));
     } catch (error) {
       if (querySeq.get(id) === seq) patchTab(id, { queryError: error });
@@ -310,7 +328,13 @@ export const useViews = create<ViewsState>()((set, get) => {
         // Un dossier déposé ou choisi est suivi ; un fichier est ouvert.
         const isDir = await backend.classifyPaths(paths);
         const folders = paths.filter((_, i) => isDir[i]);
-        const specs = await Promise.all(paths.filter((_, i) => !isDir[i]).map(specFor));
+        const files = paths.filter((_, i) => !isDir[i]);
+        const specs = await Promise.all(files.map(specFor));
+        useRecent.getState().add('folder', folders);
+        useRecent.getState().add(
+          'file',
+          files.filter((p) => !isStreamPath(p)),
+        );
 
         const active = get().activeId !== null ? tab(get().activeId!) : undefined;
         let target =
@@ -335,6 +359,55 @@ export const useViews = create<ViewsState>()((set, get) => {
         get().toast(error);
       } finally {
         set({ busy: false });
+      }
+    },
+
+    async restoreTabs(file) {
+      set({ busy: true });
+      const missing: string[] = [];
+      const created: ViewTab[] = [];
+      try {
+        for (const saved of file.tabs) {
+          const view = await openSaved(saved, missing);
+          created.push({
+            ...newTabState(view.info),
+            customTitle: saved.title || undefined,
+            groupId: saved.groupId,
+            query: { ...emptyQuery(), ...saved.query },
+            grouping: view.grouping,
+            live: !saved.paused,
+          });
+        }
+        // Nouveaux identifiants de groupes d'onglets : pas de collision avec les groupes ouverts.
+        const ids = new Map(file.tabGroups.map((g) => [g.id, uid()]));
+        for (const tab of created) if (tab.groupId) tab.groupId = ids.get(tab.groupId);
+        const tabGroups = file.tabGroups.map((g) => ({ ...g, id: ids.get(g.id)! }));
+        set((s) => {
+          const tabs = [...s.tabs, ...created];
+          return {
+            tabs,
+            tabGroups: pruneGroups([...s.tabGroups, ...tabGroups], tabs),
+            activeId: created[file.active]?.id ?? created[0]?.id ?? s.activeId,
+          };
+        });
+        for (const tab of created) await sendQuery(tab.id);
+      } catch (error) {
+        get().toast(error);
+      } finally {
+        set({ busy: false });
+      }
+      return missing;
+    },
+
+    async applyCorrelation(names) {
+      try {
+        const infos = await backend.setCorrelation(names);
+        for (const info of infos) {
+          applyInfo(info);
+          await sendQuery(info.id);
+        }
+      } catch (error) {
+        get().toast(error);
       }
     },
 
@@ -475,6 +548,8 @@ export const useViews = create<ViewsState>()((set, get) => {
           groups,
           groupsVersion: x.groupsVersion + 1,
           generation: x.generation + 1,
+          marked: [],
+          markAnchor: null,
           // Même colonne (changement d'ordre) : les groupes dépliés le restent.
           groupFold:
             grouping && x.grouping?.column === grouping.column
@@ -492,10 +567,13 @@ export const useViews = create<ViewsState>()((set, get) => {
         const except = x.groupFold.except.includes(key)
           ? x.groupFold.except.filter((k) => k !== key)
           : [...x.groupFold.except, key];
-        return { groupFold: { open: x.groupFold.open, except } };
+        return { groupFold: { open: x.groupFold.open, except }, marked: [], markAnchor: null };
       }),
 
-    setAllGroupsOpen: (id, open) => patchTab(id, { groupFold: { open, except: [] } }),
+    setAllGroupsOpen: (id, open) =>
+      patchTab(id, { groupFold: { open, except: [] }, marked: [], markAnchor: null }),
+
+    setMarks: (id, marked, markAnchor) => patchTab(id, { marked, markAnchor }),
 
     async setQuery(id, patch) {
       patchTab(id, (t) => ({ query: { ...t.query, ...patch } }));
@@ -665,6 +743,8 @@ export const useViews = create<ViewsState>()((set, get) => {
           generation: x.generation + 1,
           newFrom: null,
           updatedAt: Date.now(),
+          marked: [],
+          markAnchor: null,
         }));
         void refreshGroups(event.id);
         return;
@@ -691,6 +771,58 @@ export const useViews = create<ViewsState>()((set, get) => {
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   };
 });
+
+/**
+ * Ouvre la vue d'un onglet enregistré : ses fichiers (un à un si l'un d'eux manque), ses
+ * dossiers suivis, la pause et le regroupement. Les chemins introuvables vont dans `missing`.
+ */
+async function openSaved(saved: WorkspaceTab, missing: string[]) {
+  const profiles = useSettings.getState().profiles;
+  const specs = await Promise.all(
+    saved.sources.map(async (source): Promise<SourceSpec> => {
+      const profile = profiles.find((p) => p.id === source.profileId);
+      if (!profile) return { ...(await specFor(source.path)), offsetMinutes: source.offsetMinutes };
+      return {
+        path: source.path,
+        profile: toProfile(profile, t),
+        offsetMinutes: source.offsetMinutes,
+      };
+    }),
+  );
+  let info: ViewInfo;
+  try {
+    info = await backend.openView(specs);
+  } catch {
+    info = await backend.openView([]);
+    for (const spec of specs) {
+      try {
+        info = await backend.addSource(info.id, spec);
+      } catch {
+        // Un flux réseau n'existe qu'une fois reçu : il n'est pas signalé.
+        if (!isStreamPath(spec.path)) missing.push(spec.path);
+      }
+    }
+  }
+  for (const folder of saved.folders) {
+    try {
+      info = await backend.addFolder(info.id, folderSpec(folder.path, folder));
+    } catch {
+      missing.push(folder.path);
+    }
+  }
+  if (saved.paused) await backend.setLive(info.id, false);
+  // Le regroupement est calculé par la première requête (`sendQuery`).
+  let grouping: GroupSpec | null = null;
+  if (saved.grouping) {
+    try {
+      await backend.setGrouping(info.id, saved.grouping);
+      grouping = saved.grouping;
+    } catch {
+      // Colonne disparue (format modifié) : l'onglet s'ouvre sans regroupement.
+    }
+  }
+  return { info, grouping };
+}
 
 /** Onglet suivant (`null` : dernier). */
 const nextOf = (tabs: ViewTab[], id: number) =>

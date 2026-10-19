@@ -5,6 +5,39 @@ import type { FormatRule } from '../lib/rules';
 import { systemLanguage, type Language } from '../i18n/languages';
 import { fr } from '../i18n/locales/fr';
 
+/** Noms usuels des identifiants de corrélation (log4net, ASP.NET, OpenTelemetry…). */
+export const DEFAULT_CORRELATION_COLUMNS = [
+  'correlationId',
+  'X-Correlation-Id',
+  'traceId',
+  'requestId',
+  'X-Request-Id',
+];
+
+/** Réception de logs par le réseau (voir `store/streams.ts`). */
+export interface IngestSettings {
+  enabled: boolean;
+  http: boolean;
+  httpPort: number;
+  udp: boolean;
+  udpPort: number;
+  /** Écoute sur toutes les interfaces (0.0.0.0) plutôt que sur 127.0.0.1. */
+  remote: boolean;
+  /** Mémoire maximale par flux, en Mo. */
+  maxMb: number;
+}
+
+/** 5341 : le port de Seq (le sink Seq de Serilog l'utilise par défaut) ; 7071 : log4net. */
+export const DEFAULT_INGEST: IngestSettings = {
+  enabled: false,
+  http: true,
+  httpPort: 5341,
+  udp: true,
+  udpPort: 7071,
+  remote: false,
+  maxMb: 32,
+};
+
 export type Theme = 'system' | 'dark' | 'light';
 export type Density = 'compact' | 'normal' | 'comfortable';
 
@@ -38,6 +71,14 @@ export interface SettingsState {
   animateNewLines: boolean;
   /** Chronologie au-dessus de la grille. */
   showTimeline: boolean;
+  /**
+   * Colonnes de corrélation équivalentes, réunies dans la colonne « Corrélation »
+   * (`@correlation`). Un nom reconnaît aussi les propriétés en `…:nom` ou `….nom`.
+   */
+  correlationColumns: string[];
+  ingest: IngestSettings;
+  /** Rouvrir les onglets de la dernière session au démarrage. */
+  restoreSession: boolean;
   /** Intervalle de vérification des fichiers, en millisecondes. */
   pollInterval: number;
   /** Profils de format, dans l'ordre de détection. */
@@ -73,6 +114,9 @@ export const useSettings = create<SettingsState>()(
       animateNewLines: true,
       showTimeline: true,
       pollInterval: 500,
+      restoreSession: true,
+      ingest: DEFAULT_INGEST,
+      correlationColumns: DEFAULT_CORRELATION_COLUMNS,
       profiles: BUILTIN_PROFILES,
       rules: DEFAULT_RULES,
       columnWidths: {},
@@ -102,7 +146,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'loggy-settings',
-      version: 3,
+      version: 4,
       // Profils intégrés ajoutés depuis : on ajoute ceux qui manquent. Les polices sont
       // désormais désignées par un identifiant plutôt que par leur libellé.
       migrate: (state) => {

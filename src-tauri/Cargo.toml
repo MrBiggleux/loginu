@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 loggy-core = { path = "../crates/loggy-core" }
+loggy-ingest = { path = "../crates/loggy-ingest" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tauri = { version = "2", features = [] }

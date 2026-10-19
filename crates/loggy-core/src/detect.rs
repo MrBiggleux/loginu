@@ -20,6 +20,19 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
             let w3c = start.starts_with('#') && lines.iter().any(|l| l.starts_with("#Fields:"));
             f64::from(u8::from(w3c))
         }
+        FormatKind::Json => {
+            if lines.is_empty() {
+                return 0.0;
+            }
+            let objects = lines
+                .iter()
+                .filter(|l| {
+                    l.trim_start().starts_with('{')
+                        && serde_json::from_str::<serde_json::Value>(l).is_ok_and(|v| v.is_object())
+                })
+                .count();
+            objects as f64 / lines.len() as f64
+        }
         FormatKind::Regex => {
             // Un profil sans motif reconnaît tout : il ne sert que de repli.
             if config.pattern.trim().is_empty() || lines.is_empty() {
@@ -45,9 +58,19 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
 /// (l'appelant utilise alors un profil « texte brut »).
 pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Option<usize>> {
     let mut bytes = Vec::new();
-    File::open(path)?
-        .take(SAMPLE_BYTES)
-        .read_to_end(&mut bytes)?;
+    match path.to_str().and_then(crate::stream::stream_name) {
+        Some(name) => {
+            let read = crate::stream::read(name, u64::MAX, 0)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
+            bytes = read.data;
+            bytes.truncate(SAMPLE_BYTES as usize);
+        }
+        None => {
+            File::open(path)?
+                .take(SAMPLE_BYTES)
+                .read_to_end(&mut bytes)?;
+        }
+    }
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
     let text = String::from_utf8_lossy(bytes);
     let lines: Vec<&str> = text

@@ -25,6 +25,8 @@ pub enum FormatKind {
     Log4jXml,
     /// Format W3C étendu (IIS) : en-tête `#Fields:` puis valeurs séparées par des espaces.
     W3c,
+    /// Un objet JSON par ligne (Serilog CLEF, Serilog.Sinks.Http, pino, bunyan…).
+    Json,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -17,6 +17,8 @@ export const SHORTCUTS = {
   newTab: { key: 'T' },
   search: { key: 'F' },
   settings: { key: ',' },
+  saveWorkspace: { key: 'S' },
+  saveWorkspaceAs: { key: 'S', shift: true },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
@@ -52,3 +54,6 @@ export function shortcutKeys(id: ShortcutId, t: Translate, mac = isMac): string[
 /** Libellé compact, pour une infobulle : « ⌘O » ou « Ctrl+O ». */
 export const shortcutLabel = (id: ShortcutId, t: Translate, mac = isMac) =>
   shortcutKeys(id, t, mac).join(mac ? '' : '+');
+
+/** Touche de commande seule, pour un texte d'aide : « ⌘ » ou « Ctrl ». */
+export const modLabel = (t: Translate, mac = isMac) => (mac ? '⌘' : t('keys.ctrl'));

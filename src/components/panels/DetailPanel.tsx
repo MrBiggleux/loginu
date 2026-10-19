@@ -1,4 +1,4 @@
-import { Copy, Crosshair, MousePointerClick, Timer, X } from 'lucide-react';
+import { Copy, Crosshair, EyeOff, MousePointerClick, Timer, Waypoints, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { backend } from '../../lib/backend';
 import { useLocale, useT } from '../../i18n';
@@ -6,7 +6,9 @@ import { columnLabel } from '../../lib/labels';
 import { sourceColor } from '../../lib/presets';
 import { levelTone } from '../../lib/rules';
 import { durationLabel, timeWindow, TIME_GROUP } from '../../lib/timeWindow';
-import { SOURCE_COLUMN, type EntryDetail } from '../../lib/types';
+import { formatCount, formatOffset } from '../../lib/text';
+import { CORRELATION_COLUMN, SOURCE_COLUMN, type EntryDetail, type Related } from '../../lib/types';
+import { followId } from '../../store/actions';
 import { useViews, type ViewTab } from '../../store/views';
 import { Highlighted } from '../LogTable';
 
@@ -124,10 +126,100 @@ function Detail({
             </div>
           ))}
         </div>
-        <pre className="detail-raw">
-          <Highlighted text={detail.raw} ranges={detail.highlights} />
-        </pre>
+        <div className="detail-main">
+          <pre className="detail-raw">
+            <Highlighted text={detail.raw} ranges={detail.highlights} />
+          </pre>
+          <RelatedEvents tab={tab} detail={detail} />
+        </div>
       </div>
+    </section>
+  );
+}
+
+/** Nombre d'évènements liés affichés (le moteur compte tous les autres). */
+const RELATED_LIMIT = 100;
+
+/**
+ * Évènements de toutes les sources portant le même identifiant de corrélation, avec leur
+ * décalage par rapport à l'évènement affiché.
+ */
+function RelatedEvents({ tab, detail }: { tab: ViewTab; detail: EntryDetail }) {
+  const [related, setRelated] = useState<Related | null>(null);
+  const { select, scrollToPosition } = useViews.getState();
+  const t = useT();
+  const locale = useLocale();
+  const hasColumn = tab.columns.some((c) => c.name === CORRELATION_COLUMN);
+
+  useEffect(() => {
+    if (!hasColumn) return;
+    let cancelled = false;
+    backend
+      .related(tab.id, detail.source, detail.index, RELATED_LIMIT)
+      .then((r) => !cancelled && setRelated(r))
+      .catch(() => !cancelled && setRelated(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [tab.id, detail.source, detail.index, hasColumn, tab.generation]);
+
+  if (!hasColumn || !related) return null;
+  const multi = tab.sources.length > 1;
+
+  return (
+    <section className="related">
+      <header>
+        <Waypoints size={13} />
+        <span className="title">{t('detail.related')}</span>
+        <code className="value" title={related.value}>
+          {related.value}
+        </code>
+        <span className="count">{t('detail.relatedCount', { count: related.total })}</span>
+        <div className="spacer" />
+        <button className="btn ghost small" onClick={() => void followId(tab, related.value)}>
+          {t('detail.relatedFollow')}
+        </button>
+      </header>
+      <ul>
+        {related.events.map((ev) => {
+          const self = ev.source === detail.source && ev.index === detail.index;
+          const hidden = ev.position === null;
+          const offset =
+            ev.ts !== null && detail.ts !== null ? formatOffset(ev.ts - detail.ts, locale) : '';
+          return (
+            <li key={`${ev.source}:${ev.index}`}>
+              <button
+                className={`related-item${self ? ' self' : ''}${hidden ? ' hidden' : ''}`}
+                title={hidden ? t('detail.relatedHidden') : undefined}
+                disabled={self}
+                onClick={() => {
+                  select(tab.id, { source: ev.source, index: ev.index });
+                  if (ev.position !== null) scrollToPosition(tab.id, ev.position);
+                }}
+              >
+                <span className="offset">{self ? t('detail.relatedSelf') : offset}</span>
+                {multi && (
+                  <span
+                    className="dot"
+                    style={{ color: sourceColor(ev.source) }}
+                    title={tab.sources[ev.source]?.name}
+                  />
+                )}
+                {ev.level && (
+                  <span className={`level-badge ${levelTone(ev.level) ?? ''}`}>{ev.level}</span>
+                )}
+                <span className="message">{ev.message}</span>
+                {hidden && <EyeOff size={12} className="hidden-icon" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {related.total > related.events.length && (
+        <p className="more">
+          {t('detail.relatedMore', { count: formatCount(related.total - related.events.length) })}
+        </p>
+      )}
     </section>
   );
 }

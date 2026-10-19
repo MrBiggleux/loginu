@@ -4,6 +4,7 @@ import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
 import { shortcutLabel } from '../lib/shortcuts';
 import { TabStrip } from './TabStrip';
+import { WorkspaceMenu } from './WorkspaceMenu';
 
 export function TitleBar({
   isDark,
@@ -23,6 +24,7 @@ export function TitleBar({
       </div>
       <TabStrip />
       <div className="actions">
+        <WorkspaceMenu />
         <button
           className="btn primary"
           onClick={() => openFiles()}

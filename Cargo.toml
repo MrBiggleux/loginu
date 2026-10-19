@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/loggy-core", "src-tauri"]
+members = ["crates/loggy-core", "crates/loggy-ingest", "crates/loggy-server", "src-tauri"]
 resolver = "2"
 
 [workspace.package]

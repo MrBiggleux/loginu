@@ -1,5 +1,13 @@
 import { backend } from '../lib/backend';
-import { useViews, type ViewTab } from './views';
+import { t } from '../i18n';
+import { columnLabel } from '../lib/labels';
+import { spanCount, toSpans } from '../lib/groupLayout';
+import { TEXT_COLUMN, type ExportFormat } from '../lib/types';
+import { isColumnVisible, useSettings } from './settings';
+import { tabTitle, useViews, type ViewTab } from './views';
+
+/** Groupe du filtre « Suivre cet identifiant » (un seul à la fois). */
+export const CORRELATION_GROUP = 'correlation';
 
 /** Groupe des filtres de niveau (puces de la barre d'outils, panneau Statistiques). */
 export const LEVELS_GROUP = 'levels';
@@ -17,6 +25,29 @@ export async function openFolder(addToActive = false) {
   if (!path) return;
   const { activeId, openPaths } = useViews.getState();
   await openPaths([path], addToActive ? (activeId ?? undefined) : undefined);
+}
+
+/**
+ * Suit un identifiant (de corrélation, de commande…) à travers toutes les sources : les
+ * évènements qui le contiennent, propriétés comprises.
+ */
+export async function followId(tab: ViewTab, value: string) {
+  await useViews.getState().addFilters(
+    tab.id,
+    [
+      {
+        column: TEXT_COLUMN,
+        op: 'contains',
+        value,
+        values: [],
+        caseSensitive: true,
+        enabled: true,
+        group: CORRELATION_GROUP,
+      },
+    ],
+    CORRELATION_GROUP,
+  );
+  await useViews.getState().revealSelected(tab.id);
 }
 
 /** Ajoute ou retire un niveau du filtre de niveaux de la vue. */
@@ -41,4 +72,49 @@ export function toggleLevel(tab: ViewTab, level: string) {
         ],
     LEVELS_GROUP,
   );
+}
+
+/** Nombre d'évènements des lignes sélectionnées (Maj / Ctrl + clic). */
+export const markedCount = (tab: ViewTab) => spanCount(toSpans(tab, tab.marked));
+
+/**
+ * Copie dans le presse-papiers le texte complet des évènements des lignes sélectionnées
+ * (ou des plages `ranges` de positions affichées).
+ */
+export async function copyMarked(tab: ViewTab, ranges: [number, number][] = tab.marked) {
+  const spans = toSpans(tab, ranges);
+  if (spans.length === 0) return;
+  const { toast } = useViews.getState();
+  try {
+    await navigator.clipboard.writeText(await backend.selectionText(tab.id, spans));
+    toast(t('selection.copied', { count: spanCount(spans) }), 'info');
+  } catch (error) {
+    toast(error);
+  }
+}
+
+/**
+ * Exporte la vue filtrée (ou les lignes sélectionnées) : texte brut, ou CSV des colonnes
+ * affichées. Le moteur écrit le fichier lui-même.
+ */
+export async function exportView(tab: ViewTab, format: ExportFormat, onlyMarked: boolean) {
+  const { toast } = useViews.getState();
+  const name = tabTitle(tab, t).replace(/[\\/:*?"<>|]+/g, '_');
+  const path = await backend.pickSavePath(`${name}.${format === 'csv' ? 'csv' : 'log'}`, format);
+  if (!path) return;
+  const settings = useSettings.getState();
+  const columns = tab.columns.filter((c) => isColumnVisible(settings, c.name, c.kind));
+  try {
+    const count = await backend.exportView(
+      tab.id,
+      path,
+      format,
+      columns.map((c) => c.name),
+      columns.map((c) => columnLabel(c.name, t)),
+      onlyMarked ? toSpans(tab, tab.marked) : null,
+    );
+    toast(t('export.done', { count }), 'info');
+  } catch (error) {
+    toast(error);
+  }
 }

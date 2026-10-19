@@ -10,6 +10,7 @@ import type {
   FolderSpec,
   GroupInfo,
   GroupSpec,
+  Span,
   Histogram,
   Profile,
   EntryDetail,
@@ -17,12 +18,24 @@ import type {
   ParserConfig,
   Query,
   Range16,
+  IngestStatus,
+  Related,
+  StreamInfo,
   SourceInfo,
   SourceSpec,
   UpdateEvent,
   ViewInfo,
 } from '../types';
-import { LINE_COLUMN, PARSER_COLUMN, RAW_COLUMN, SOURCE_COLUMN, TIME_COLUMN } from '../types';
+import {
+  CORRELATION_COLUMN,
+  isStreamPath,
+  LINE_COLUMN,
+  PARSER_COLUMN,
+  RAW_COLUMN,
+  SOURCE_COLUMN,
+  TEXT_COLUMN,
+  TIME_COLUMN,
+} from '../types';
 import { levelTone } from '../rules';
 
 interface Entry {
@@ -65,6 +78,8 @@ interface View {
   search: RegExp | null;
   live: boolean;
   grouping: GroupSpec | null;
+  /** Colonnes de corrélation de chaque source, par ordre de préférence. */
+  alts: string[][];
 }
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -90,6 +105,7 @@ function formatLocal(ms: number) {
 /** Découpe les lignes d'une source selon son profil (format texte uniquement). */
 function parse(source: Source) {
   const config: ParserConfig = source.spec.profile.parser;
+  if (config.format === 'json') return parseJson(source);
   const usable = config.format === 'regex' && config.pattern.trim();
   const names = usable ? groupNames(config.pattern) : ['message'];
   const main = usable ? jsRegex(config.pattern) : null;
@@ -117,6 +133,11 @@ function parse(source: Source) {
     entries.push({ line: i + 1, lineCount: 1, raw: text, fields, ts: null });
   });
 
+  // Propriétés de corrélation simulées (comme log4net) : les évènements proches dans le
+  // temps partagent un identifiant, d'une source à l'autre.
+  const property = kindOf(source.spec.path) === 'gateway' ? GATEWAY_PROPERTY : APP_PROPERTY;
+  columns.push({ name: property, kind: 'property' });
+
   let previous: number | null = null;
   for (const e of entries) {
     for (const c of custom) {
@@ -127,9 +148,68 @@ function parse(source: Source) {
     if (config.defaultLevel && !e.fields.get('level')) e.fields.set('level', config.defaultLevel);
     e.ts = parseTs(e.fields.get('timestamp')) ?? previous;
     previous = e.ts;
+    e.fields.set(property, e.ts === null ? '' : correlationId(e.ts, e.raw));
   }
   source.columns = columns;
   source.entries = entries;
+}
+
+const APP_PROPERTY = 'service:logs:correlationId';
+const GATEWAY_PROPERTY = 'request:headers:X-Correlation-Id';
+
+function correlationId(ts: number, raw: string) {
+  const variant = [...raw].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 3;
+  return `req-${(Math.floor(ts / 4000) % 0xffff).toString(16).padStart(4, '0')}${'abc'[variant]}`;
+}
+
+/** Colonnes de corrélation équivalentes (en minuscules), communes à toutes les vues. */
+let correlationNames: string[] = [];
+
+/** Même règle que le moteur : égalité, ou propriété qui se termine par `:nom` ou `.nom`. */
+function isCorrelation(name: string, wanted: string) {
+  const lower = name.toLowerCase();
+  if (lower === wanted) return true;
+  const rest = lower.endsWith(wanted) ? lower.slice(0, -wanted.length) : null;
+  return !!rest && (rest.endsWith(':') || rest.endsWith('.'));
+}
+
+/** Lignes JSON (format compact de Serilog) : version simplifiée du décodeur du moteur. */
+function parseJson(source: Source) {
+  const columns = new Map<string, Column>(
+    ['timestamp', 'level', 'logger', 'message'].map((name) => [name, { name, kind: 'pattern' }]),
+  );
+  source.entries = source.lines.flatMap((line, i): Entry[] => {
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      return [];
+    }
+    const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+    const props = Object.entries(data).filter(([k]) => !k.startsWith('@'));
+    const template = str(data['@mt']);
+    const message =
+      str(data['@m']) || template.replace(/\{(\w+)\}/g, (m, k: string) => str(data[k]) || m);
+    const ts = Date.parse(str(data['@t'])) || null;
+    const fields = new Map<string, string>([
+      ['timestamp', ts === null ? '' : formatLocal(ts)],
+      ['level', str(data['@l']) || 'Information'],
+      ['logger', str(data.SourceContext)],
+      ['message', message],
+    ]);
+    for (const [k, v] of props) {
+      if (k === 'SourceContext') continue;
+      fields.set(k, str(v));
+      if (!columns.has(k)) columns.set(k, { name: k, kind: 'property' });
+    }
+    if (data['@x']) fields.set('exception', str(data['@x']));
+    const raw = data['@x'] ? `${message}\n${str(data['@x'])}` : message;
+    return [{ line: i + 1, lineCount: 1, raw, fields, ts }];
+  });
+  if (source.entries.some((e) => e.fields.has('exception'))) {
+    columns.set('exception', { name: 'exception', kind: 'property' });
+  }
+  source.columns = [...columns.values()];
 }
 
 function compileQuery(query: Query, view: View) {
@@ -142,11 +222,12 @@ function compileQuery(query: Query, view: View) {
 
   const tests: ((r: Ref) => boolean)[] = [];
   for (const f of query.filters.filter((x) => x.enabled)) {
-    const special = [RAW_COLUMN, LINE_COLUMN, TIME_COLUMN].includes(f.column);
+    const special = [RAW_COLUMN, TEXT_COLUMN, LINE_COLUMN, TIME_COLUMN].includes(f.column);
     if (!special && !known.has(f.column)) continue;
     const get = (r: Ref) => {
       const e = view.sources[r.src].entries[r.idx];
       if (f.column === RAW_COLUMN) return e.raw;
+      if (f.column === TEXT_COLUMN) return [e.raw, ...e.fields.values()].join('\n');
       if (f.column === LINE_COLUMN) return String(e.line);
       if (f.column === TIME_COLUMN) return String(entryTs(view, r) ?? '');
       return cell(view, f.column, r);
@@ -216,6 +297,14 @@ function cell(view: View, column: string, r: Ref) {
   const source = view.sources[r.src];
   if (column === SOURCE_COLUMN) return source.name;
   if (column === PARSER_COLUMN) return source.spec.profile.name;
+  if (column === CORRELATION_COLUMN) {
+    const fields = source.entries[r.idx].fields;
+    for (const name of view.alts[r.src] ?? []) {
+      const value = fields.get(name);
+      if (value) return value;
+    }
+    return '';
+  }
   if (column === 'timestamp' && view.sources.length > 1) {
     const ts = entryTs(view, r);
     return ts === null ? '' : formatLocal(ts);
@@ -240,12 +329,22 @@ function rebuild(view: View) {
   for (const c of all) if (c.name !== 'message' && !names.has(c.name)) names.set(c.name, c);
   const message = all.find((x) => x.name === 'message');
   if (message) names.set('message', message);
+  view.alts = view.sources.map((s) => [
+    ...new Set(
+      correlationNames.flatMap((wanted) =>
+        s.columns.filter((c) => isCorrelation(c.name, wanted)).map((c) => c.name),
+      ),
+    ),
+  ]);
   view.columns = [
     ...(merged
       ? [
           { name: SOURCE_COLUMN, kind: 'source' as const },
           { name: PARSER_COLUMN, kind: 'source' as const },
         ]
+      : []),
+    ...(view.alts.some((a) => a.length > 0)
+      ? [{ name: CORRELATION_COLUMN, kind: 'source' as const }]
       : []),
     ...names.values(),
   ];
@@ -259,6 +358,15 @@ function rebuild(view: View) {
   const { search, test } = compileQuery(view.query, view);
   view.search = search;
   view.filtered = view.order.flatMap((r, pos) => (test(r) ? [pos] : []));
+}
+
+const DEMO_FILES = 'loggy-demo-workspaces';
+function demoFiles(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(DEMO_FILES) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
 }
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
@@ -301,6 +409,7 @@ function stamp(ms: number) {
 }
 
 function generate(kind: string, count: number, from: number) {
+  if (kind === 'stream') return generateClef(count, from);
   const app = APPS[kind] ?? APPS.application;
   const lines: string[] = [];
   let time = from;
@@ -329,6 +438,37 @@ function generate(kind: string, count: number, from: number) {
         '   at Acme.Orders.OrderService.Process(Int32 id) in OrderService.cs:line 88',
       );
     }
+  }
+  return { lines, time };
+}
+
+/** Évènements Serilog (CLEF) d'une API, comme reçus par `POST /api/events/raw`. */
+function generateClef(count: number, from: number) {
+  const lines: string[] = [];
+  let time = from;
+  const levels = ['Information', 'Information', 'Information', 'Debug', 'Warning', 'Error'];
+  for (let i = 0; i < count; i++) {
+    time += Math.floor(Math.random() * 900);
+    const level = pick(levels);
+    const event: Record<string, unknown> = {
+      '@t': new Date(time).toISOString(),
+      '@mt':
+        level === 'Error'
+          ? 'Paiement {PaymentId} refusé pour {User}'
+          : 'HTTP {Method} {Path} répondu {StatusCode} en {Elapsed} ms',
+      ...(level === 'Information' ? {} : { '@l': level }),
+      Method: pick(['GET', 'POST']),
+      Path: pick(['/api/orders', '/api/payments', '/api/cart']),
+      StatusCode: level === 'Error' ? 500 : 200,
+      Elapsed: Math.floor(Math.random() * (level === 'Warning' ? 3000 : 150)),
+      PaymentId: 1000 + Math.floor(Math.random() * 9000),
+      User: pick(USERS),
+      SourceContext: 'Shop.Api.RequestLogging',
+      RequestId: `req-${(Math.floor(time / 4000) % 0xffff).toString(16).padStart(4, '0')}a`,
+    };
+    if (level === 'Error')
+      event['@x'] = 'System.TimeoutException: délai dépassé\n   at Shop.Payments.Gateway.Charge()';
+    lines.push(JSON.stringify(event));
   }
   return { lines, time };
 }
@@ -388,6 +528,19 @@ function toRow(view: View, pos: number): LogRow {
   };
 }
 
+/** Évènements désignés par des plages de lignes affichées (toute la vue si `null`). */
+function spanRefs(view: View, spans: Span[] | null): Ref[] {
+  if (!spans) return view.filtered.map((pos) => view.order[pos]);
+  const groups = spans.some((s) => s.group !== undefined) ? computeGroups(view).members : [];
+  return spans.flatMap((s) => {
+    const indices =
+      s.group === undefined
+        ? view.filtered.slice(s.start, s.end)
+        : (groups[s.group] ?? []).slice(s.start, s.end).map((i) => view.filtered[i]);
+    return indices.map((pos) => view.order[pos]);
+  });
+}
+
 /** Groupes de la vue filtrée (même ordre que le moteur Rust, sans limite de nombre). */
 function computeGroups(view: View): { infos: GroupInfo[]; members: number[][] } {
   if (!view.grouping || !view.columns.some((c) => c.name === view.grouping!.column)) {
@@ -432,7 +585,12 @@ let nextId = 0;
 let pollMs = 1000;
 let timer: ReturnType<typeof setInterval> | undefined;
 
-const kindOf = (path: string) => (path.includes('gateway') ? 'gateway' : 'application');
+const kindOf = (path: string) =>
+  isStreamPath(path) ? 'stream' : path.includes('gateway') ? 'gateway' : 'application';
+
+/** Réception simulée : deux flux apparaissent quand l'écoute démarre. */
+let ingest: IngestStatus | null = null;
+const demoStreams = new Map<string, StreamInfo>();
 
 function makeSource(spec: SourceSpec, folder: number | null = null, count = 2500): Source {
   const name = baseName(spec.path);
@@ -570,11 +728,139 @@ export const demoBackend: Backend = {
 
   pickFolder: async () => `demo://logs-${nextId + 1}`,
 
-  classifyPaths: async (paths) => paths.map((p) => !/\.\w+$/.test(p)),
+  // Dans le navigateur, l'export est un téléchargement : le nom suffit.
+  pickSavePath: async (defaultName, kind) =>
+    kind === 'workspace' ? `demo://${defaultName}` : defaultName,
+
+  // Espaces de travail de démonstration : gardés dans le stockage du navigateur.
+  pickWorkspace: async () => Object.keys(demoFiles()).pop() ?? null,
+
+  async readWorkspace(path) {
+    const content = demoFiles()[path];
+    if (content === undefined) throw { code: 'fileNotFound', subject: path };
+    return content;
+  },
+
+  async writeWorkspace(path, content) {
+    localStorage.setItem(DEMO_FILES, JSON.stringify({ ...demoFiles(), [path]: content }));
+  },
+
+  async exportView(id, path, format, columns, headers, spans) {
+    const view = get(id);
+    const refs = spanRefs(view, spans);
+    const csv = (v: string) => (/[,";\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const text =
+      format === 'text'
+        ? refs.map((r) => view.sources[r.src].entries[r.idx].raw + '\n').join('')
+        : '\ufeff' +
+          [
+            headers.map(csv).join(','),
+            ...refs.map((r) => columns.map((c) => csv(cell(view, c, r))).join(',')),
+          ]
+            .map((line) => line + '\r\n')
+            .join('');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(
+      new Blob([text], { type: format === 'csv' ? 'text/csv' : 'text/plain' }),
+    );
+    link.download = path;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    return refs.length;
+  },
+
+  async selectionText(id, spans) {
+    const view = get(id);
+    return spanRefs(view, spans)
+      .map((r) => view.sources[r.src].entries[r.idx].raw)
+      .join('\n');
+  },
+
+  async setCorrelation(names) {
+    correlationNames = names.map((n) => n.trim().toLowerCase()).filter(Boolean);
+    return [...views.values()].map((view) => {
+      rebuild(view);
+      return info(view);
+    });
+  },
+
+  async related(id, source, index, limit): Promise<Related | null> {
+    const view = get(id);
+    if (!view.columns.some((c) => c.name === CORRELATION_COLUMN)) return null;
+    const position = view.sources[source]?.entries[index] ? { src: source, idx: index } : null;
+    const value = position ? cell(view, CORRELATION_COLUMN, position) : '';
+    if (!value) return null;
+    const filtered = new Map(view.filtered.map((pos, i) => [pos, i]));
+    const matching = view.order.flatMap((r, pos) =>
+      cell(view, CORRELATION_COLUMN, r) === value ? [pos] : [],
+    );
+    return {
+      value,
+      total: matching.length,
+      events: matching.slice(0, limit).map((pos) => {
+        const r = view.order[pos];
+        const e = view.sources[r.src].entries[r.idx];
+        return {
+          source: r.src,
+          index: r.idx,
+          ts: entryTs(view, r),
+          level: cell(view, 'level', r),
+          message: (cell(view, 'message', r) || e.raw.split('\n')[0]).slice(0, 300),
+          position: filtered.get(pos) ?? null,
+        };
+      }),
+    };
+  },
+
+  async startIngest(config) {
+    ingest = { http: config.http, udp: config.udp, error: null };
+    const now = Date.now();
+    const stream = (name: string, protocol: 'http' | 'udp', remote: string): StreamInfo => ({
+      name,
+      path: `stream://${name}`,
+      format: 'json',
+      protocol,
+      remote,
+      events: 0,
+      bytes: 0,
+      firstSeen: now,
+      lastSeen: now,
+    });
+    if (config.http) demoStreams.set('shop-api', stream('shop-api', 'http', '10.0.4.21:51234'));
+    if (config.udp)
+      demoStreams.set('Billing.Worker', stream('Billing.Worker', 'udp', '10.0.4.35:61000'));
+    return ingest;
+  },
+
+  async stopIngest() {
+    ingest = null;
+  },
+
+  async listStreams() {
+    const now = Date.now();
+    for (const s of demoStreams.values()) {
+      if (ingest) {
+        s.events += 1 + Math.floor(Math.random() * 6);
+        s.bytes = s.events * 310;
+        s.lastSeen = now;
+      }
+    }
+    return [...demoStreams.values()];
+  },
+
+  async removeStream(name) {
+    return demoStreams.delete(name);
+  },
+
+  classifyPaths: async (paths) => paths.map((p) => !isStreamPath(p) && !/\.\w+$/.test(p)),
 
   async detect(path, candidates) {
     // Comme le moteur : le profil dont le motif reconnaît le plus de lignes d'exemple.
     const sample = generate(kindOf(path), 20, Date.now()).lines;
+    if (isStreamPath(path)) {
+      const json = candidates.findIndex((c) => c.format === 'json');
+      return json >= 0 ? json : null;
+    }
     let best: { index: number; score: number } | null = null;
     candidates.forEach((c, index) => {
       if (c.format !== 'regex' || !c.pattern.trim()) return;
@@ -601,6 +887,7 @@ export const demoBackend: Backend = {
       search: null,
       live: true,
       grouping: null,
+      alts: [],
     };
     rebuild(view);
     views.set(view.id, view);

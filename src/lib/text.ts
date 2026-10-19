@@ -56,6 +56,24 @@ export function formatDuration(ms: number) {
   return parts.filter(Boolean).join(' ');
 }
 
+/**
+ * Décalage signé entre deux évènements : « +350 ms », « −2,4 s », « +3 min 5 s »
+ * (au-delà d'une minute, comme `formatDuration`).
+ */
+export function formatOffset(ms: number, locale = currentLocale()) {
+  if (ms === 0) return '0';
+  const sign = ms > 0 ? '+' : '−';
+  const abs = Math.abs(ms);
+  if (abs < 1_000) return `${sign}${abs.toLocaleString(locale)} ms`;
+  if (abs < 60_000) {
+    const seconds = (abs / 1000).toLocaleString(locale, {
+      maximumFractionDigits: abs < 10_000 ? 2 : 1,
+    });
+    return `${sign}${seconds} s`;
+  }
+  return `${sign}${formatDuration(abs)}`;
+}
+
 /** Part d'un total, en pourcentage : « 12,5 % ». */
 export const formatPercent = (part: number, total: number) =>
   (total > 0 ? part / total : 0).toLocaleString(currentLocale(), {

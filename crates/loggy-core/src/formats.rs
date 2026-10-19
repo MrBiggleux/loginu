@@ -1,4 +1,4 @@
-//! Décodeurs des formats structurés : log4j XML et W3C (IIS).
+//! Décodeurs des formats structurés : log4j XML, W3C (IIS) et lignes JSON (Serilog CLEF…).
 //!
 //! Ils produisent des [`Decoded`] : le texte de l'évènement, les plages de ses
 //! colonnes fixes et de ses colonnes découvertes (propriétés, champs W3C).
@@ -295,6 +295,168 @@ fn parse_event(xml: &str, line: u32, line_count: u32) -> Decoded {
     d
 }
 
+// --- Lignes JSON (Serilog CLEF, objets JSON) -----------------------------------
+
+pub(crate) const JSON_COLUMNS: [&str; 4] = ["timestamp", "level", "logger", "message"];
+
+const JSON_TIME: [&str; 7] = [
+    "@t",
+    "timestamp",
+    "@timestamp",
+    "time",
+    "ts",
+    "date",
+    "datetime",
+];
+const JSON_LEVEL: [&str; 6] = ["@l", "level", "lvl", "severity", "loglevel", "log.level"];
+const JSON_MESSAGE: [&str; 5] = ["@m", "message", "msg", "renderedmessage", "text"];
+const JSON_TEMPLATE: [&str; 2] = ["@mt", "messagetemplate"];
+const JSON_LOGGER: [&str; 4] = ["sourcecontext", "logger", "logger_name", "category"];
+const JSON_EXCEPTION: [&str; 5] = ["@x", "exception", "error", "stack", "stack_trace"];
+/// Clés techniques de Serilog, sans intérêt à l'affichage.
+const JSON_SKIPPED: [&str; 3] = ["@r", "@i", "@tr"];
+
+/// Un évènement par ligne : objet JSON (format compact de Serilog « CLEF », Serilog.Sinks.Http,
+/// pino, bunyan, structlog…). Les clés usuelles donnent l'horodatage, le niveau, le logger
+/// et le message ; les autres deviennent des propriétés (objets aplatis en `a:b`).
+pub(crate) fn decode_json_line(line: &str, line_no: u32) -> Option<Decoded> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let object = match serde_json::from_str::<serde_json::Value>(trimmed) {
+        Ok(serde_json::Value::Object(object)) => object,
+        // Ligne qui n'est pas un objet JSON : affichée telle quelle.
+        _ => {
+            let mut d = Decoded::new(line_no, 1, line.to_owned());
+            d.fixed = vec![EMPTY, EMPTY, EMPTY, (0, d.raw_len as u32)];
+            return Some(d);
+        }
+    };
+
+    // Propriétés aplaties ; `Properties` (Serilog.Sinks.Http) sans préfixe.
+    let mut props: Vec<(String, String)> = Vec::new();
+    for (key, value) in &object {
+        if key.eq_ignore_ascii_case("properties") && value.is_object() {
+            flatten("", value, &mut props);
+        } else {
+            flatten(key, value, &mut props);
+        }
+    }
+    let time = take(&mut props, &JSON_TIME);
+    let clef = object.contains_key("@t");
+    // CLEF : niveau absent = Information.
+    let level = take(&mut props, &JSON_LEVEL).unwrap_or_else(|| {
+        if clef {
+            "Information".to_owned()
+        } else {
+            String::new()
+        }
+    });
+    let template = take(&mut props, &JSON_TEMPLATE);
+    let logger = take(&mut props, &JSON_LOGGER).unwrap_or_default();
+    let exception = take(&mut props, &JSON_EXCEPTION).filter(|x| !x.trim().is_empty());
+    props.retain(|(k, _)| !JSON_SKIPPED.contains(&k.as_str()));
+    let message = take(&mut props, &JSON_MESSAGE)
+        .or_else(|| template.as_deref().map(|t| render_template(t, &props)))
+        .unwrap_or_default();
+
+    let mut d = Decoded::new(line_no, 1, message.replace("\r\n", "\n"));
+    let message_span = (0, d.raw_len as u32);
+    let exception_span = exception.map(|x| {
+        d.text.push('\n');
+        let start = d.text.len() as u32;
+        d.text.push_str(x.replace("\r\n", "\n").trim_end());
+        (start, d.text.len() as u32)
+    });
+    d.raw_len = d.text.len();
+
+    d.ts = time.as_deref().and_then(json_time);
+    let timestamp = d.ts.map_or_else(|| time.unwrap_or_default(), format_local);
+    d.fixed = vec![
+        d.push(&timestamp),
+        d.push(&level),
+        d.push(&logger),
+        message_span,
+    ];
+    if let Some(span) = exception_span {
+        d.dynamic.push(("exception".into(), span));
+    }
+    if let Some(template) = template {
+        d.push_dynamic("messageTemplate", &template);
+    }
+    for (name, value) in props {
+        d.push_dynamic(&name, &value);
+    }
+    Some(d)
+}
+
+/// Retire et renvoie la première propriété portant l'un des noms (sans tenir compte de la casse).
+fn take(props: &mut Vec<(String, String)>, keys: &[&str]) -> Option<String> {
+    let index = props
+        .iter()
+        .position(|(k, _)| keys.iter().any(|w| k.eq_ignore_ascii_case(w)))?;
+    Some(props.remove(index).1)
+}
+
+/// Valeurs texte des propriétés : objets aplatis (`request:path`), tableaux en JSON.
+fn flatten(prefix: &str, value: &serde_json::Value, out: &mut Vec<(String, String)>) {
+    use serde_json::Value;
+    match value {
+        Value::Null => {}
+        Value::String(s) => out.push((prefix.to_owned(), s.clone())),
+        Value::Object(object) => {
+            for (key, value) in object {
+                let name = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}:{key}")
+                };
+                flatten(&name, value, out);
+            }
+        }
+        other => out.push((prefix.to_owned(), other.to_string())),
+    }
+}
+
+/// Horodatage JSON : date ISO, ou nombre (secondes ou millisecondes depuis 1970).
+fn json_time(text: &str) -> Option<i64> {
+    match text.trim().parse::<f64>() {
+        Ok(n) if n > 1e11 => Some(n as i64),
+        Ok(n) if n > 0.0 => Some((n * 1000.0) as i64),
+        _ => crate::time::parse_timestamp(text),
+    }
+}
+
+/// Rendu d'un modèle de message Serilog : `{Nom}` remplacé par la propriété `Nom`.
+fn render_template(template: &str, props: &[(String, String)]) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        if let Some(stripped) = after.strip_prefix('{') {
+            out.push('{');
+            rest = stripped;
+            continue;
+        }
+        let Some(close) = after.find('}') else {
+            out.push_str(&rest[open..]);
+            return out;
+        };
+        // `{@Objet}`, `{$Valeur}`, `{Nom:format}`, `{Nom,10}` : seul le nom compte.
+        let name = after[..close].trim_start_matches(['@', '$']);
+        let name = name.split([':', ',']).next().unwrap_or(name);
+        match props.iter().find(|(k, _)| k == name) {
+            Some((_, value)) => out.push_str(value),
+            None => out.push_str(&rest[open..open + close + 2]),
+        }
+        rest = &after[close + 1..];
+    }
+    out.push_str(rest);
+    out.replace("}}", "}")
+}
+
 // --- W3C (IIS) ---------------------------------------------------------------
 
 pub(crate) const W3C_COLUMNS: [&str; 3] = ["timestamp", "level", "message"];
@@ -415,6 +577,29 @@ mod tests {
 <log4j:event logger="Default" timestamp="1718536806000" level="DEBUG" thread="1"><log4j:message>SELECT &quot;A&quot;
 FROM T</log4j:message><log4j:properties><log4j:data name="service:name" value="IHub &amp; co" /></log4j:properties><log4j:locationInfo class="C" method="M" file="F.cs" line="194" /></log4j:event>
 "#;
+
+    #[test]
+    fn decodes_json_lines() {
+        let clef = r#"{"@t":"2024-06-16T09:00:05.123Z","@mt":"Commande {OrderId} créée par {User}","OrderId":42,"User":"alice","SourceContext":"Shop.Orders","RequestPath":"/api","Http":{"Method":"POST"},"@r":["x"]}"#;
+        let d = decode_json_line(clef, 3).unwrap();
+        assert_eq!(d.ts, Some(1_718_528_405_123));
+        assert_eq!(field(&d, d.fixed[1]), "Information");
+        assert_eq!(field(&d, d.fixed[2]), "Shop.Orders");
+        assert_eq!(field(&d, d.fixed[3]), "Commande 42 créée par alice");
+        assert_eq!(dynamic(&d, "Http:Method"), "POST");
+        assert_eq!(dynamic(&d, "OrderId"), "42");
+        assert!(d.dynamic.iter().all(|(n, _)| n != "@r"));
+
+        let plain = r#"{"time":1718528405,"level":"warn","msg":"lent","err":null,"exception":"Boom\n at X"}"#;
+        let d = decode_json_line(plain, 1).unwrap();
+        assert_eq!(d.ts, Some(1_718_528_405_000));
+        assert_eq!(field(&d, d.fixed[1]), "warn");
+        assert_eq!(&d.text[..d.raw_len], "lent\nBoom\n at X");
+
+        let text = decode_json_line("pas du JSON", 2).unwrap();
+        assert_eq!(field(&text, text.fixed[3]), "pas du JSON");
+        assert!(decode_json_line("  ", 4).is_none());
+    }
 
     #[test]
     fn decodes_log4j_events_across_chunks() {

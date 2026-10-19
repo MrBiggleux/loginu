@@ -15,6 +15,9 @@ use crate::time::parse_timestamp;
 pub const LINE_COLUMN: &str = "@line";
 /// Colonne spéciale : horodatage normalisé (millisecondes UTC ou date lisible).
 pub const TIME_COLUMN: &str = "@time";
+/// Colonne spéciale : texte complet de l'évènement, propriétés comprises (comme la
+/// recherche plein texte), pour « l'évènement contient… ».
+pub const TEXT_COLUMN: &str = "@text";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -79,6 +82,7 @@ pub trait FieldAccess {
 enum Target {
     Line,
     Raw,
+    Text,
     Time,
     Column(usize),
 }
@@ -126,6 +130,7 @@ impl CompiledFilter {
         let value: Cow<str> = match self.target {
             Target::Line => Cow::Owned(entry.line().to_string()),
             Target::Raw => Cow::Borrowed(entry.raw()),
+            Target::Text => Cow::Borrowed(entry.text()),
             Target::Time => Cow::Owned(entry.ts().map(|t| t.to_string()).unwrap_or_default()),
             Target::Column(index) => entry.field(index),
         };
@@ -180,6 +185,7 @@ impl CompiledQuery {
             let target = match filter.column.as_str() {
                 LINE_COLUMN => Target::Line,
                 RAW_SOURCE => Target::Raw,
+                TEXT_COLUMN => Target::Text,
                 TIME_COLUMN => Target::Time,
                 name => match resolve(name) {
                     Some(index) => Target::Column(index),
@@ -283,6 +289,8 @@ mod tests {
         line: u32,
         ts: i64,
         fields: [&'static str; 3],
+        /// Valeurs synthétisées (propriétés), cherchables mais hors du texte lisible.
+        extra: &'static str,
     }
 
     impl FieldAccess for Fake {
@@ -290,7 +298,7 @@ mod tests {
             Cow::Borrowed(self.fields[column])
         }
         fn text(&self) -> &str {
-            self.fields[2]
+            self.extra
         }
         fn raw(&self) -> &str {
             self.fields[2]
@@ -311,16 +319,19 @@ mod tests {
                 line: 1,
                 ts: 1000,
                 fields: ["INFO", "12", "Démarrage"],
+                extra: "Démarrage\ncorrelationId=c-1",
             },
             Fake {
                 line: 2,
                 ts: 2000,
                 fields: ["WARN", "250", "Lent"],
+                extra: "Lent",
             },
             Fake {
                 line: 3,
                 ts: 3000,
                 fields: ["ERROR", "9", "Échec connexion"],
+                extra: "Échec connexion\ncorrelationId=c-1",
             },
         ]
     }
@@ -377,6 +388,16 @@ mod tests {
         assert_eq!(run(q.clone()), [1]);
         q.filters.push(filter("unknown", FilterOp::Equals, "x"));
         assert_eq!(run(q), [1]);
+    }
+
+    #[test]
+    fn text_filter_covers_properties() {
+        let q = |column: &str| Query {
+            filters: vec![filter(column, FilterOp::Contains, "c-1")],
+            ..Default::default()
+        };
+        assert_eq!(run(q(TEXT_COLUMN)), [1, 3]);
+        assert!(run(q(RAW_SOURCE)).is_empty());
     }
 
     #[test]

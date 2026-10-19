@@ -3,6 +3,8 @@
 
 export const RAW_COLUMN = '@raw';
 export const LINE_COLUMN = '@line';
+/** Texte complet de l'évènement, propriétés comprises (comme la recherche plein texte). */
+export const TEXT_COLUMN = '@text';
 /** Horodatage normalisé (millisecondes UTC) : fenêtres de temps. */
 export const TIME_COLUMN = '@time';
 /** Fichier d'origine, dans une vue à plusieurs sources. */
@@ -10,7 +12,7 @@ export const SOURCE_COLUMN = '@source';
 /** Format (parser) du fichier d'origine, dans une vue à plusieurs sources. */
 export const PARSER_COLUMN = '@parser';
 
-export type FormatKind = 'regex' | 'log4jXml' | 'w3c';
+export type FormatKind = 'regex' | 'log4jXml' | 'w3c' | 'json';
 
 export interface CustomColumn {
   name: string;
@@ -164,6 +166,69 @@ export interface EntryDetail {
 export interface ValueCount {
   value: string;
   count: number;
+}
+
+export type ExportFormat = 'text' | 'csv';
+
+/** Préfixe des flux reçus par le réseau, ouverts comme des fichiers (`stream://nom`). */
+export const STREAM_SCHEME = 'stream://';
+
+export const isStreamPath = (path: string) => path.startsWith(STREAM_SCHEME);
+
+/** Flux reçu par le réseau (HTTP, UDP). */
+export interface StreamInfo {
+  name: string;
+  path: string;
+  format: FormatKind;
+  protocol: 'http' | 'udp';
+  remote: string;
+  events: number;
+  bytes: number;
+  firstSeen: number;
+  lastSeen: number;
+}
+
+/** Adresses d'écoute (`127.0.0.1:5341`), `null` : protocole désactivé. */
+export interface IngestConfig {
+  http: string | null;
+  udp: string | null;
+}
+
+export interface IngestStatus {
+  http: string | null;
+  udp: string | null;
+  error: string | null;
+}
+
+/** Colonne unifiée des identifiants de corrélation (voir le réglage des colonnes équivalentes). */
+export const CORRELATION_COLUMN = '@correlation';
+
+/** Évènement portant le même identifiant de corrélation que l'évènement choisi. */
+export interface RelatedEvent {
+  source: number;
+  index: number;
+  ts: number | null;
+  level: string;
+  message: string;
+  /** Position dans la vue filtrée, si l'évènement y figure. */
+  position: number | null;
+}
+
+export interface Related {
+  value: string;
+  /** Nombre total d'évènements portant cet identifiant (lui compris). */
+  total: number;
+  events: RelatedEvent[];
+}
+
+/** Type de fichier enregistré : export de la vue, ou espace de travail (`.loggy.json`). */
+export type SaveKind = ExportFormat | 'workspace';
+
+/** Plage de lignes affichées `[start, end[` : de la vue filtrée, ou d'un groupe. */
+export interface Span {
+  group?: number;
+  start: number;
+  end: number;
 }
 
 /** Ordre des groupes : les plus fournis, par valeur, ou par première apparition. */
