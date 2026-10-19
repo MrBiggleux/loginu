@@ -1,0 +1,16 @@
+# Dépendances et builds
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+
+# Logs générés pour les tests
+samples/live*.log
+*.local
+
+# Éditeurs / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

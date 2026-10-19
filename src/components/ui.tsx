@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+
+export function Switch({
+  on,
+  onChange,
+  label,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      className={`switch${on ? ' on' : ''}`}
+      onClick={() => onChange(!on)}
+    />
+  );
+}
+
+interface SegmentedProps<T extends string> {
+  value: T;
+  options: { value: T; label: ReactNode }[];
+  onChange: (value: T) => void;
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: SegmentedProps<T>) {
+  return (
+    <div className="segmented">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          className={o.value === value ? 'active' : ''}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Setting({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="setting">
+      <div>
+        <div>{title}</div>
+        {desc && <div className="desc">{desc}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}

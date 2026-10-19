@@ -1,0 +1,12 @@
+2024-06-16 09:00:01,012 [INFO] Startup - Application démarrée (v1.0.0)
+2024-06-16 09:00:01,118 [DEBUG] Config - Chargement de appsettings.json
+2024-06-16 09:00:02,540 [INFO] Db - Connexion à la base établie
+2024-06-16 09:00:05,233 [WARN] Cache - Cache miss pour la clé "user:42"
+2024-06-16 09:00:07,901 [ERROR] OrderService - Échec du traitement de la commande 1007
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at OrderService.Process(Int32 id) in /app/OrderService.cs:line 88
+   at Program.<Main>$(String[] args) in /app/Program.cs:line 21
+2024-06-16 09:00:08,010 [INFO] OrderService - Reprise après erreur
+2024-06-16 09:00:12,447 [FATAL] Host - Arrêt non planifié : mémoire insuffisante
+2024-06-16 09:00:12,460 [INFO] Host - Nettoyage des ressources
+2024-06-16 09:00:12,488 [TRACE] Host - Libération du pool de connexions

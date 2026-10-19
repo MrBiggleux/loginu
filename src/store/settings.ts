@@ -1,0 +1,149 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { BUILTIN_PROFILES, DEFAULT_RULES, type ParserProfile } from '../lib/presets';
+import type { FormatRule } from '../lib/rules';
+import { systemLanguage, type Language } from '../i18n/languages';
+import { fr } from '../i18n/locales/fr';
+
+export type Theme = 'system' | 'dark' | 'light';
+export type Density = 'compact' | 'normal' | 'comfortable';
+
+/** Polices des lignes de log ; les libellés sont traduits (clés `settings.fonts.*`). */
+export const FONT_STACKS = {
+  system: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+  jetbrains: '"JetBrains Mono", ui-monospace, monospace',
+  fira: '"Fira Code", ui-monospace, monospace',
+  ui: 'Inter, "Segoe UI", system-ui, sans-serif',
+};
+export type FontId = keyof typeof FONT_STACKS;
+
+/** Anciennes valeurs (libellés français, versions ≤ 2) → identifiants. */
+const LEGACY_FONTS: Record<string, FontId> = {
+  'Système (monospace)': 'system',
+  'JetBrains Mono': 'jetbrains',
+  'Fira Code': 'fira',
+  'Interface (sans-serif)': 'ui',
+};
+
+export interface SettingsState {
+  /** Langue de l'interface (par défaut celle du système). */
+  language: Language;
+  theme: Theme;
+  accent: string;
+  density: Density;
+  fontSize: number;
+  fontFamily: FontId;
+  zebra: boolean;
+  showLineNumbers: boolean;
+  animateNewLines: boolean;
+  /** Intervalle de vérification des fichiers, en millisecondes. */
+  pollInterval: number;
+  /** Profils de format, dans l'ordre de détection. */
+  profiles: ParserProfile[];
+  rules: FormatRule[];
+  columnWidths: Record<string, number>;
+  /** Colonnes masquées explicitement ; les propriétés le sont par défaut. */
+  hiddenColumns: string[];
+  shownColumns: string[];
+
+  set: (patch: Partial<SettingsState>) => void;
+  updateProfile: (id: string, patch: Partial<ParserProfile>) => void;
+  addProfile: (profile: ParserProfile) => void;
+  removeProfile: (id: string) => void;
+  resetProfiles: () => void;
+  updateRule: (id: string, patch: Partial<FormatRule>) => void;
+  setRules: (rules: FormatRule[]) => void;
+  setColumnWidth: (column: string, width: number) => void;
+  setColumnVisible: (column: string, visible: boolean) => void;
+}
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      language: systemLanguage(),
+      theme: 'system',
+      accent: '#7c5cff',
+      density: 'normal',
+      fontSize: 13,
+      fontFamily: 'system',
+      zebra: true,
+      showLineNumbers: true,
+      animateNewLines: true,
+      pollInterval: 500,
+      profiles: BUILTIN_PROFILES,
+      rules: DEFAULT_RULES,
+      columnWidths: {},
+      hiddenColumns: [],
+      shownColumns: [],
+
+      set: (patch) => set(patch),
+      updateProfile: (id, patch) =>
+        set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      addProfile: (profile) => set((s) => ({ profiles: [...s.profiles, profile] })),
+      removeProfile: (id) => set((s) => ({ profiles: s.profiles.filter((p) => p.id !== id) })),
+      resetProfiles: () => set({ profiles: BUILTIN_PROFILES }),
+      updateRule: (id, patch) =>
+        set((s) => ({ rules: s.rules.map((r) => (r.id === id ? { ...r, ...patch } : r)) })),
+      setRules: (rules) => set({ rules }),
+      setColumnWidth: (column, width) =>
+        set((s) => ({ columnWidths: { ...s.columnWidths, [column]: Math.round(width) } })),
+      setColumnVisible: (column, visible) =>
+        set((s) => ({
+          hiddenColumns: visible
+            ? s.hiddenColumns.filter((c) => c !== column)
+            : [...new Set([...s.hiddenColumns, column])],
+          shownColumns: visible
+            ? [...new Set([...s.shownColumns, column])]
+            : s.shownColumns.filter((c) => c !== column),
+        })),
+    }),
+    {
+      name: 'loggy-settings',
+      version: 3,
+      // Profils intégrés ajoutés depuis : on ajoute ceux qui manquent. Les polices sont
+      // désormais désignées par un identifiant plutôt que par leur libellé.
+      migrate: (state) => {
+        const s = state as Partial<SettingsState>;
+        const known = new Set((s.profiles ?? []).map((p) => p.id));
+        const font = s.fontFamily as string | undefined;
+        // Noms intégrés en français (≤ v2) : vidés pour être traduits à l'affichage.
+        const legacyProfile = (p: ParserProfile) =>
+          (fr.profiles as Record<string, string>)[p.id] === p.name ? { ...p, name: '' } : p;
+        const rules = s.rules?.map((r) =>
+          (fr.rules as Record<string, string>)[r.id] === r.name ? { ...r, name: '' } : r,
+        );
+        return {
+          ...s,
+          ...(rules && { rules }),
+          fontFamily: font && font in FONT_STACKS ? font : (LEGACY_FONTS[font ?? ''] ?? 'system'),
+          profiles: [
+            ...BUILTIN_PROFILES.filter((p) => !known.has(p.id)),
+            ...(s.profiles ?? []).map((p): ParserProfile =>
+              legacyProfile({
+                ...{ format: 'regex', defaultLevel: '' },
+                ...(p as Partial<ParserProfile>),
+              } as ParserProfile),
+            ),
+          ],
+        } as SettingsState;
+      },
+    },
+  ),
+);
+
+export const ROW_HEIGHT_FACTOR: Record<Density, number> = {
+  compact: 1.6,
+  normal: 1.95,
+  comfortable: 2.4,
+};
+
+/** Une colonne est-elle visible ? Les propriétés (log4j, W3C) sont masquées par défaut. */
+export function isColumnVisible(
+  settings: Pick<SettingsState, 'hiddenColumns' | 'shownColumns'>,
+  name: string,
+  kind: string,
+) {
+  if (settings.hiddenColumns.includes(name)) return false;
+  if (kind === 'property' || name === '@parser') return settings.shownColumns.includes(name);
+  return true;
+}

@@ -1,0 +1,14 @@
+<log4j:event logger="My.App.Startup" timestamp="1718536800000" level="INFO" thread="1">
+  <log4j:message><![CDATA[Application démarrée]]></log4j:message>
+  <log4j:properties>
+    <log4j:data name="version" value="1.0.0" />
+  </log4j:properties>
+</log4j:event>
+<log4j:event logger="My.App.OrderService" timestamp="1718536805123" level="ERROR" thread="9">
+  <log4j:message><![CDATA[Échec du traitement de la commande 1007]]></log4j:message>
+  <log4j:throwable><![CDATA[System.NullReferenceException: Object reference not set.
+   at OrderService.Process(Int32 id)]]></log4j:throwable>
+</log4j:event>
+<log4j:event logger="My.App.Host" timestamp="1718536810456" level="FATAL" thread="1">
+  <log4j:message><![CDATA[Arrêt non planifié]]></log4j:message>
+</log4j:event>

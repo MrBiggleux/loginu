@@ -1,0 +1,21 @@
+name: ✨ Fonctionnalité
+description: Proposer une nouvelle fonctionnalité ou une amélioration
+labels: ['type: feature', 'à trier']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Besoin
+      description: Quel problème cette fonctionnalité résout-elle ? Dans quel contexte ?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution envisagée
+      description: Comportement attendu, maquette, exemple…
+  - type: dropdown
+    id: area
+    attributes:
+      label: Zone
+      options: [Interface, Moteur (lecture / filtres), Formats de log, Intégrations, Autre]

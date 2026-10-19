@@ -1,0 +1,23 @@
+[package]
+name = "loggy"
+version = "0.0.0" # x-release-please-version
+description = "Lecteur de logs rapide, avec suivi en temps réel"
+authors = ["MrBiggleux"]
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "loggy_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+loggy-core = { path = "../crates/loggy-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"

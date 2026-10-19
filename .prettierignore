@@ -1,0 +1,8 @@
+dist
+target
+src-tauri/gen
+src-tauri/icons
+node_modules
+CHANGELOG.md
+package-lock.json
+samples

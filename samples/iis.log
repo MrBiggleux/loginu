@@ -1,0 +1,8 @@
+#Software: Microsoft Internet Information Services 10.0
+#Version: 1.0
+#Date: 2024-06-16 09:00:00
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port c-ip sc-status sc-substatus time-taken
+2024-06-16 09:00:00 10.0.0.5 GET /index.html - 443 203.0.113.7 200 0 12
+2024-06-16 09:00:01 10.0.0.5 GET /styles/site.css - 443 203.0.113.7 304 0 3
+2024-06-16 09:00:02 10.0.0.5 POST /api/orders id=1007 443 203.0.113.7 500 0 87
+2024-06-16 09:00:03 10.0.0.5 GET /missing.html - 443 203.0.113.9 404 0 5

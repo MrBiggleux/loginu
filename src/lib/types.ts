@@ -1,0 +1,196 @@
+// Types partagés avec le moteur Rust (crates/loggy-core). Les noms suivent le
+// `#[serde(rename_all = "camelCase")]` côté Rust.
+
+export const RAW_COLUMN = '@raw';
+export const LINE_COLUMN = '@line';
+/** Horodatage normalisé (millisecondes UTC) : fenêtres de temps. */
+export const TIME_COLUMN = '@time';
+/** Fichier d'origine, dans une vue à plusieurs sources. */
+export const SOURCE_COLUMN = '@source';
+/** Format (parser) du fichier d'origine, dans une vue à plusieurs sources. */
+export const PARSER_COLUMN = '@parser';
+
+export type FormatKind = 'regex' | 'log4jXml' | 'w3c';
+
+export interface CustomColumn {
+  name: string;
+  /** Colonne source, ou `@raw` pour l'évènement complet. */
+  source: string;
+  pattern: string;
+}
+
+export interface ParserConfig {
+  format: FormatKind;
+  pattern: string;
+  multiline: boolean;
+  customColumns: CustomColumn[];
+  defaultLevel: string;
+}
+
+export type FilterOp =
+  | 'contains'
+  | 'notContains'
+  | 'equals'
+  | 'notEquals'
+  | 'matches'
+  | 'notMatches'
+  | 'in'
+  | 'notIn'
+  | 'gt'
+  | 'lt'
+  | 'empty'
+  | 'notEmpty';
+
+export interface ColumnFilter {
+  id: string;
+  column: string;
+  op: FilterOp;
+  value: string;
+  values: string[];
+  caseSensitive: boolean;
+  enabled: boolean;
+  /** Les filtres d'un même groupe s'affichent et se retirent ensemble. */
+  group?: string;
+}
+
+export interface Query {
+  text: string;
+  regex: boolean;
+  caseSensitive: boolean;
+  filters: ColumnFilter[];
+}
+
+export interface Column {
+  name: string;
+  kind: 'pattern' | 'custom' | 'property' | 'source';
+}
+
+/** Format d'un fichier : configuration et identité du profil choisi. */
+export interface Profile {
+  id: string;
+  /** Nom affiché : valeur de la colonne `@parser`. */
+  name: string;
+  parser: ParserConfig;
+}
+
+export interface SourceSpec {
+  path: string;
+  profile: Profile;
+  offsetMinutes: number;
+}
+
+/** Dossier suivi : ses fichiers (actuels et futurs) correspondant au motif. */
+export interface FolderSpec {
+  path: string;
+  /** Motifs séparés par `;` : `*.log;*.txt`. */
+  pattern: string;
+  recursive: boolean;
+  offsetMinutes: number;
+  /** Format imposé ; `null` : détecté pour chaque fichier parmi `candidates`. */
+  profile: Profile | null;
+  candidates: Profile[];
+}
+
+export interface FolderInfo {
+  path: string;
+  pattern: string;
+  recursive: boolean;
+  offsetMinutes: number;
+  profileId: string | null;
+  files: number;
+}
+
+export interface SourceInfo {
+  path: string;
+  /** Nom unique dans la vue (dossier parent ajouté pour les fichiers homonymes). */
+  name: string;
+  profileId: string;
+  parserName: string;
+  /** Index du dossier suivi qui a ajouté ce fichier. */
+  folder: number | null;
+  format: FormatKind;
+  size: number;
+  lines: number;
+  total: number;
+  offsetMinutes: number;
+  firstTs: number | null;
+  lastTs: number | null;
+}
+
+export interface ViewStats {
+  total: number;
+  matched: number;
+  lines: number;
+  size: number;
+}
+
+export interface ViewInfo extends ViewStats {
+  id: number;
+  columns: Column[];
+  sources: SourceInfo[];
+  folders: FolderInfo[];
+}
+
+export interface UpdateEvent extends ViewInfo {
+  reset: boolean;
+  /** Première position filtrée à recharger, si `reset` est faux. */
+  firstChanged: number;
+}
+
+export type Range16 = [number, number];
+
+export interface LogRow {
+  source: number;
+  index: number;
+  line: number;
+  lineCount: number;
+  ts: number | null;
+  cells: string[];
+  highlights?: Range16[][];
+}
+
+export interface EntryDetail {
+  source: number;
+  index: number;
+  line: number;
+  lineCount: number;
+  ts: number | null;
+  raw: string;
+  fields: string[];
+  highlights: Range16[];
+  position: number | null;
+}
+
+export interface ValueCount {
+  value: string;
+  count: number;
+}
+
+/** Nombre d'évènements d'un intervalle de l'histogramme, dont erreurs et avertissements. */
+export interface Bucket {
+  total: number;
+  warnings: number;
+  errors: number;
+}
+
+/** Répartition dans le temps de la vue filtrée (voir `View::histogram`). */
+export interface Histogram {
+  /** Début du premier intervalle (ms UTC). */
+  start: number;
+  /** Durée d'un intervalle (ms). */
+  step: number;
+  buckets: Bucket[];
+  first: number | null;
+  last: number | null;
+  /** Totaux de la vue filtrée, horodatée ou non. */
+  totals: Bucket;
+  /** Évènements sans horodatage. */
+  untimed: number;
+}
+
+export const emptyQuery = (): Query => ({
+  text: '',
+  regex: false,
+  caseSensitive: false,
+  filters: [],
+});

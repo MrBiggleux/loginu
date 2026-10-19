@@ -1,0 +1,63 @@
+# Organisation GitHub : issues, Projects et releases
+
+## Cycle de vie d'une évolution
+
+1. **Issue** : un besoin = une issue, créée depuis un modèle (bug, fonctionnalité, nouveau
+   format). Labels `type:`, `zone:`, `priorité:` ; une issue neuve porte `à trier`.
+2. **Projet** : l'issue arrive dans le tableau Loggy (voir ci-dessous) et y suit les colonnes
+   _Backlog → Prêt → En cours → En revue → Terminé_.
+3. **Branche + PR** : le titre de la PR suit [Conventional Commits](https://www.conventionalcommits.org/fr/)
+   (vérifié par le workflow « Titre de PR »), et sa description contient `Closes #12`.
+4. **Fusion en squash** : le titre de la PR devient le commit sur `main`.
+5. **Release automatique** : release-please met à jour une PR « chore: release x.y.z » avec le
+   CHANGELOG. La fusionner crée le tag, la release GitHub, puis les installateurs Windows, macOS
+   et Linux y sont attachés.
+
+| Préfixe du titre                       | Effet sur la version (avant 1.0) | Section du CHANGELOG |
+| -------------------------------------- | -------------------------------- | -------------------- |
+| `feat: …`                              | 0.1.0 → 0.2.0                    | ✨ Nouveautés        |
+| `fix: …`, `perf: …`                    | 0.1.0 → 0.1.1                    | 🐛 / ⚡              |
+| `feat!: …` ou `BREAKING CHANGE:`       | 0.1.0 → 0.2.0 (1.0 ensuite)      |                      |
+| `docs:`, `refactor:`, `build:`, `ci:`… | aucune release à elles seules    | selon le type        |
+
+## Mise en place (une seule fois)
+
+### 1. Réglages du dépôt
+
+- **Settings → General → Pull Requests** : n'autoriser que **Squash merging**, avec « Default
+  commit message : Pull request title ». Cocher « Automatically delete head branches ».
+- **Settings → Actions → General → Workflow permissions** : « Read and write permissions » et
+  cocher **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
+  release-please).
+- **Settings → Branches** (facultatif) : protéger `main` en exigeant les checks de la CI.
+
+### 2. Labels
+
+Ils sont décrits dans [`.github/labels.yml`](../.github/labels.yml) et synchronisés par le
+workflow « Labels » à chaque modification sur `main` (ou à la main : _Actions → Labels → Run workflow_).
+
+### 3. Projet (GitHub Projects)
+
+1. Sur votre profil : **Projects → New project → Board**, nommé « Loggy ».
+2. Colonnes (champ _Status_) : `Backlog`, `Prêt`, `En cours`, `En revue`, `Terminé`.
+3. Ajouter les champs :
+   - **Version** (_Iteration_ ou _Single select_ : `0.2`, `0.3`…) pour planifier les versions ;
+   - **Priorité** (_Single select_) si vous préférez ce champ aux labels ;
+   - **Taille** (_Single select_ : S, M, L).
+4. **Workflows** du projet (menu `⋯` → Workflows) :
+   - _Auto-add to project_ : filtre `repo:MrBiggleux/loggy is:issue,pr is:open` ;
+   - _Item closed_ → Status `Terminé` ; _Pull request merged_ → Status `Terminé` ;
+   - _Item added to project_ → Status `Backlog`.
+5. Vues conseillées : **Tableau** par Status, **Feuille** groupée par Version, **Roadmap**
+   sur le champ Version.
+
+### 4. Jalons (milestones)
+
+Créez un jalon par version visée (**Issues → Milestones → New milestone** : `v0.2.0`,
+`v0.3.0`…) et rattachez-y les issues. Le pourcentage d'avancement d'une version est alors
+visible d'un coup d'œil.
+
+## Construire les installateurs sans publier
+
+_Actions → Release → Run workflow_ : les installateurs des trois systèmes sont construits et
+disponibles en artefacts du workflow, sans créer de release.

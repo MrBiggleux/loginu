@@ -1,0 +1,48 @@
+------- Exception Log Entry ------- 
+Échec du traitement de la commande 1007
+*********************************************
+Additional Information:
+ExceptionManager.MachineName: SRV-APP-01
+ExceptionManager.TimeStamp: 6/16/2024 9:00:07 AM
+ExceptionManager.FullName: Acme.SystemFramework, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+ExceptionManager.AppDomainName: /LM/W3SVC/1/ROOT/acme-orders
+ExceptionManager.ThreadIdentity: jdupont
+ExceptionManager.WindowsIdentity: NT AUTHORITY\NETWORK SERVICE
+
+1) Exception Information
+*********************************************
+Exception Type: System.NullReferenceException
+Message: Object reference not set to an instance of an object.
+Data: System.Collections.ListDictionaryInternal
+TargetSite: Void Process(Int32)
+HelpLink: NULL
+Source: Acme.Orders
+
+StackTrace Information
+*********************************************
+   at Acme.Orders.OrderService.Process(Int32 id) in C:\src\Acme.Orders\OrderService.cs:line 88
+   at Acme.Orders.Api.OrdersController.Post(OrderDto dto) in C:\src\Acme.Orders.Api\OrdersController.cs:line 42
+
+------- Exception Log Entry ------- 
+ORA-12899: value too large for column "ACME"."CUSTOMER"."CODE" (actual: 37, maximum: 36)
+ORA-06512: at "ACME.CUSTOMER_INSERT", line 218
+*********************************************
+Additional Information:
+ExceptionManager.MachineName: SRV-APP-01
+ExceptionManager.TimeStamp: 6/16/2024 9:00:12 AM
+ExceptionManager.FullName: Acme.SystemFramework, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+ExceptionManager.AppDomainName: /LM/W3SVC/1/ROOT/acme-orders
+ExceptionManager.ThreadIdentity: 
+ExceptionManager.WindowsIdentity: NT AUTHORITY\NETWORK SERVICE
+
+1) Exception Information
+*********************************************
+Exception Type: Oracle.ManagedDataAccess.Client.OracleException
+Message: ORA-12899: value too large for column "ACME"."CUSTOMER"."CODE" (actual: 37, maximum: 36)
+Number: 12899
+Source: Oracle Data Provider for .NET, Managed Driver
+
+StackTrace Information
+*********************************************
+   at OracleInternal.ServiceObjects.OracleConnectionImpl.VerifyExecution(Int32& cursorId)
+   at Acme.Data.CustomerRepository.Insert(Customer customer) in C:\src\Acme.Data\CustomerRepository.cs:line 57

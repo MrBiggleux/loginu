@@ -1,0 +1,21 @@
+import { ChartNoAxesColumn, Layers, PanelBottom, type LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
+import type { MessageKey } from '../../i18n';
+import type { PanelId } from '../../store/layout';
+import type { ViewTab } from '../../store/views';
+import { DetailPanel } from '../panels/DetailPanel';
+import { SourcesPanel } from '../panels/SourcesPanel';
+import { StatsPanel } from '../panels/StatsPanel';
+
+export interface PanelDefinition {
+  titleKey: MessageKey;
+  icon: LucideIcon;
+  component: ComponentType<{ tab: ViewTab }>;
+}
+
+/** Registre des panneaux : pour en ajouter un, l'ajouter ici et dans `PanelId`. */
+export const PANELS: Record<PanelId, PanelDefinition> = {
+  sources: { titleKey: 'panels.sources', icon: Layers, component: SourcesPanel },
+  detail: { titleKey: 'panels.detail', icon: PanelBottom, component: DetailPanel },
+  stats: { titleKey: 'panels.stats', icon: ChartNoAxesColumn, component: StatsPanel },
+};

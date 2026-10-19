@@ -1,0 +1,24 @@
+name: 📄 Nouveau format de log
+description: Demander la prise en charge d'un format
+labels: ['type: feature', 'zone: formats', 'à trier']
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Nom du format / outil
+      placeholder: ex. Serilog JSON, journald, Windows Event Log…
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Exemple (anonymisé)
+      description: Une dizaine d'évènements, avec si possible des évènements multi-lignes.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: fields
+    attributes:
+      label: Colonnes attendues
+      placeholder: horodatage, niveau, logger, message, correlationId…
