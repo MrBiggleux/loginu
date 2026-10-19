@@ -39,6 +39,7 @@ export const en: Messages = {
     openHint: 'Open ({shortcut})',
     newTab: 'New tab ({shortcut})',
     settings: 'Settings ({shortcut})',
+    help: 'Help (F1): getting started and integration guides',
     theme: 'Theme: {theme}',
     renameHint: 'Double-click to rename',
     closeTab: 'Close',
@@ -79,6 +80,7 @@ export const en: Messages = {
 
   empty: {
     title: 'Open one or more log files',
+    integrate: 'How to send your applications’ logs to Loggy?',
     emptyTab: 'Empty tab',
     text: 'Drag and drop your files or folders here, or use the buttons below. A folder is followed: its new log files are added automatically. Files opened together are merged into a single view, sorted by time: ideal to see how your applications behaved around the same event.',
     choose: 'Choose files',
@@ -147,6 +149,7 @@ export const en: Messages = {
     listening: 'Listening: {addresses}',
     stopped: 'Reception disabled',
     examples: 'Examples',
+    guides: 'Integration guides by technology (Serilog, NLog, OpenTelemetry, syslog…)',
     streams: 'Received streams',
     waiting: 'Waiting for logs on {address}…',
     events: { one: '{count} event', other: '{count} events' },
@@ -185,6 +188,17 @@ export const en: Messages = {
     reading: 'Reading {name}',
     finishing: 'Sorting and indexing…',
     size: '{done} of {total}',
+    cancel: 'Cancel',
+    cancelHint: 'Cancel opening (Esc)',
+    cancelling: 'Cancelling…',
+    cancelled: 'Opening cancelled',
+    restoreCancelled: 'Opening cancelled: {count} of {total} tab(s) reopened',
+  },
+
+  focus: {
+    enter: 'Focus mode: the event list full screen ({shortcut})',
+    leave: 'Leave focus mode (Esc)',
+    hint: 'Focus mode · Esc or {shortcut} to go back',
   },
 
   toolbar: {
@@ -201,6 +215,10 @@ export const en: Messages = {
   },
 
   filters: {
+    searchValues: 'Search a value…',
+    noValues: 'No value matches.',
+    listLimited: 'Only the {count} most frequent values are listed: refine the search.',
+    noList: 'No list of values for this column: pick another condition.',
     title: 'Filters',
     add: 'Filter',
     newFilter: 'New filter',
@@ -230,6 +248,8 @@ export const en: Messages = {
   },
 
   columns: {
+    useAsCorrelation: 'Use as a correlation identifier',
+    stopCorrelation: 'Stop using as a correlation identifier',
     raw: 'Whole event',
     line: 'Line number',
     source: 'Source',
@@ -257,6 +277,7 @@ export const en: Messages = {
     exclude: 'Exclude “{value}”',
     windowAround: '±{window} window around',
     followId: 'Follow this identifier',
+    showTrace: 'Show the trace (request waterfall)',
     copyValue: 'Copy value',
   },
 
@@ -296,6 +317,8 @@ export const en: Messages = {
     relatedMore: '… and {count} more',
     relatedHidden: 'Hidden by the filters',
     relatedFollow: 'Filter on this identifier',
+    relatedTrace: 'Trace',
+    relatedTraceHint: 'See the request waterfall in the Trace panel',
     relatedSelf: 'this event',
   },
 
@@ -311,10 +334,12 @@ export const en: Messages = {
     panels: 'Panels',
     left: 'left',
     right: 'right',
-    bottom: 'bottom',
+    bottom: 'below the grid',
+    footer: 'at the bottom of the window',
     dockLeft: 'Dock left',
     dockRight: 'Dock right',
-    dockBottom: 'Dock bottom',
+    dockBottom: 'Dock below the grid',
+    dockFooter: 'Dock at the bottom of the window',
     hidePanel: 'Hide panel',
     splitStacked: 'Show separately, below',
     splitBeside: 'Show separately, on the right',
@@ -332,6 +357,40 @@ export const en: Messages = {
     sources: 'Sources',
     detail: 'Details',
     stats: 'Statistics',
+    trace: 'Trace',
+  },
+
+  trace: {
+    placeholder: 'Select a span or a log carrying a traceId to see how its request unfolded.',
+    noTraceId: 'This event has no trace identifier (traceId).',
+    noSpans:
+      'No span for this trace: only its logs are shown. Send the application’s OpenTelemetry traces to see the waterfall.',
+    setup: 'Set up OpenTelemetry',
+    truncated: 'Very long trace: only the first {count} events are shown.',
+    copyId: 'Copy the trace identifier',
+    spans: { one: '{count} span', other: '{count} spans' },
+    services: { one: '{count} service', other: '{count} services' },
+    errors: { one: '{count} error', other: '{count} errors' },
+    critical: 'Critical path',
+    criticalHint: 'Highlights the spans that determine the request’s total duration.',
+    zoomIn: 'Zoom in (Ctrl + wheel)',
+    zoomOut: 'Zoom out',
+    zoomReset: 'Back to the whole trace',
+    zoomHint: 'Ctrl + wheel to zoom · click: select in the grid',
+    follow: 'Filter the grid',
+    followHint: 'Keep only this trace’s events in the grid',
+    logs: 'Logs',
+    expand: 'Expand',
+    collapse: 'Collapse',
+    at: 'at +{offset}',
+    error: 'Error',
+    operation: {
+      http: 'HTTP',
+      db: 'Database',
+      rpc: 'RPC',
+      messaging: 'Messaging',
+      internal: 'Internal',
+    },
   },
 
   sources: {
@@ -477,6 +536,11 @@ export const en: Messages = {
       title: 'Columns of “{title}”',
       hint: 'Properties discovered in files (log4j, IIS…) are hidden by default. Choices apply to every view; drag a header’s edge to resize a column.',
       resetWidths: 'Reset widths',
+      correlation: 'Correlation',
+      correlationHint:
+        'Correlation identifier: gathered in the “Correlation” column and followed across sources',
+      correlationVia:
+        'Recognized as a correlation identifier by the name “{name}” (click to remove it)',
       kinds: {
         pattern: 'format',
         custom: 'custom regex',
@@ -613,6 +677,7 @@ export const en: Messages = {
     invalidArguments: 'Invalid request',
     accessDenied: 'Access denied: {subject} is outside the allowed folders',
     unauthorized: 'Missing or invalid access token',
+    cancelled: 'Opening cancelled',
     unknown: 'Unexpected error',
     withDetail: '{message}: {detail}',
   },

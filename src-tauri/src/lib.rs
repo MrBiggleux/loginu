@@ -9,8 +9,8 @@ use loggy_core::engine;
 use loggy_core::stream::{self, StreamInfo};
 use loggy_core::{
     Engine, EntryDetail, Error, ErrorCode, ExportFormat, FolderSpec, GroupInfo, GroupPosition,
-    GroupSpec, Histogram, ParserConfig, Profile, Query, Related, Row, SourceSpec, Span, ValueCount,
-    View, ViewInfo, ViewStats,
+    GroupSpec, Histogram, ParserConfig, Profile, Query, Related, Row, SourceSpec, Span, Trace,
+    ValueCount, View, ViewInfo, ViewStats,
 };
 use loggy_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -37,6 +37,12 @@ fn classify_paths(paths: Vec<String>) -> Vec<bool> {
 #[tauri::command]
 fn progress() -> loggy_core::progress::Progress {
     loggy_core::progress::snapshot()
+}
+
+/// Annule les ouvertures en cours (bouton « Annuler » de la carte d'avancement).
+#[tauri::command]
+fn cancel_progress() {
+    loggy_core::progress::cancel();
 }
 
 /// Pour chaque chemin, `true` s'il existe encore (éléments récents de l'accueil).
@@ -234,6 +240,18 @@ async fn related(
     state.engine.with(id, |v| v.related(source, index, limit))
 }
 
+/// Trace de l'évènement désigné (spans et logs de même `traceId`), pour la cascade.
+#[tauri::command]
+async fn trace(
+    state: State<'_, AppState>,
+    id: u32,
+    source: usize,
+    index: usize,
+    limit: usize,
+) -> CmdResult<Option<Trace>> {
+    state.engine.with(id, |v| v.trace(source, index, limit))
+}
+
 #[tauri::command]
 async fn distinct_values(
     state: State<'_, AppState>,
@@ -241,10 +259,11 @@ async fn distinct_values(
     column: String,
     limit: usize,
     filtered: bool,
+    search: Option<String>,
 ) -> CmdResult<Vec<ValueCount>> {
-    state
-        .engine
-        .with(id, |v| v.distinct_values(&column, limit, filtered))
+    state.engine.with(id, |v| {
+        v.distinct_values_matching(&column, limit, filtered, search.as_deref())
+    })
 }
 
 #[tauri::command]
@@ -363,6 +382,7 @@ pub fn run() {
             classify_paths,
             paths_exist,
             progress,
+            cancel_progress,
             read_workspace,
             write_workspace,
             start_ingest,
@@ -385,6 +405,7 @@ pub fn run() {
             get_entry,
             set_correlation,
             related,
+            trace,
             distinct_values,
             histogram,
             set_grouping,

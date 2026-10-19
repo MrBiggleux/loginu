@@ -1,0 +1,604 @@
+import type { HelpContent } from './types';
+
+/** Aide en français (langue de référence). */
+export const fr: HelpContent = {
+  title: 'Aide',
+  search: 'Rechercher dans l’aide…',
+  noResults: 'Aucun sujet ne correspond.',
+  groups: { use: 'Utiliser Loggy', integrate: 'Intégrer vos logs' },
+  copy: 'Copier',
+  copied: 'Copié',
+  shortcuts: {
+    head: ['Action', 'Raccourci'],
+    open: 'Ouvrir des fichiers',
+    openInTab: 'Ajouter des fichiers à la vue courante',
+    newTab: 'Nouvel onglet',
+    search: 'Rechercher dans la vue',
+    settings: 'Réglages',
+    saveWorkspace: 'Enregistrer l’espace de travail',
+    saveWorkspaceAs: 'Enregistrer l’espace de travail sous…',
+    focus: 'Mode focus : la liste des évènements en plein écran (Échap pour revenir)',
+    help: 'Aide',
+    extra: [
+      ['Sélectionner plusieurs lignes', 'Maj + clic, {mod} + clic'],
+      ['Fermer un menu, l’aide ou les réglages', 'Échap'],
+      ['Annuler une ouverture longue (fichiers, espace de travail)', 'Échap'],
+      ['Zoomer dans la cascade d’une trace', '{mod} + molette'],
+      ['Déposer des fichiers dans la vue courante', 'Maj enfoncée pendant le dépôt'],
+    ],
+  },
+  topics: {
+    start: {
+      title: 'Prise en main',
+      summary: 'Ouvrir des fichiers et des dossiers, fusionner les sources, retrouver sa session.',
+      keywords: 'ouvrir fichier dossier onglet vue fusion espace de travail glisser déposer',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Loggy lit vos fichiers de logs sur place, sans les copier ni les importer : même un fichier de plusieurs Go s’ouvre en quelques secondes, et les lignes ajoutées s’affichent en direct.',
+        },
+        {
+          type: 'steps',
+          items: [
+            '**Ouvrir** : bouton « Ouvrir » ({mod} + O), ou glisser-déposer des fichiers sur la fenêtre. Le format de chaque fichier est détecté automatiquement.',
+            '**Suivre un dossier** : ses fichiers actuels et futurs (rotation, nouveau fichier par jour) sont ajoutés à la vue, selon un motif (`*.log;*.txt`).',
+            '**Fusionner** : plusieurs fichiers ouverts ensemble forment une seule vue, triée par heure. Idéal pour suivre une requête d’un service à l’autre. La colonne « Source » indique d’où vient chaque ligne.',
+            '**Onglets** : une vue par onglet ; clic droit pour les renommer, les regrouper ou les colorer.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Un fichier mal découpé ? Changez son format dans le panneau Sources (clic sur la source), ou créez le vôtre dans Réglages → Formats (voir [Formats et colonnes](#formats)).',
+        },
+        { type: 'h', text: 'Retrouver son travail' },
+        {
+          type: 'list',
+          items: [
+            'Les onglets, filtres et formats sont rouverts au démarrage.',
+            '**Espaces de travail** ({mod} + S) : un fichier `.loggy.json` avec les sources (chemins relatifs) et les filtres, à partager avec l’équipe.',
+            'L’accueil liste les espaces de travail, les favoris (étoile) et les fichiers récents.',
+          ],
+        },
+        { type: 'h', text: 'Les panneaux' },
+        {
+          type: 'p',
+          text: 'Sources, Détail, Statistiques et Trace se placent à gauche, à droite, sous la grille (même largeur qu’elle) ou en bas de la fenêtre (toute la largeur, comme dans Visual Studio) : glissez leur onglet vers une autre zone, ou sur le bord d’un autre panneau pour les superposer. Le menu « … » d’un panneau propose les mêmes déplacements.',
+        },
+      ],
+    },
+    search: {
+      title: 'Rechercher et filtrer',
+      summary: 'Recherche plein texte, filtres par colonne, chronologie, regroupement et export.',
+      keywords: 'recherche regex filtre colonne niveau chronologie période grouper export csv',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Recherche** ({mod} + F) : dans tout le texte des évènements, propriétés comprises. Boutons `Aa` (casse) et `.*` (expression régulière).',
+            '**Niveaux** : les puces INFO, WARN, ERROR de la barre d’outils filtrent d’un clic. Les niveaux de tous les formats sont harmonisés (`Information`, `INF`, `fail`, `W`… deviennent INFO, ERROR, WARN).',
+            '**Filtres par colonne** : clic droit sur une cellule → « Filtrer sur… » ou « Exclure… », ou bouton « + Filtre » (égal, contient, regex, liste de valeurs, supérieur à…). Exemple : `duration > 500` pour les requêtes lentes.',
+            '**Période** : glissez sur la chronologie pour ne garder qu’une plage de temps ; clic droit sur une ligne → « fenêtre de 30 s autour ».',
+            '**Regrouper** par colonne (logger, route, utilisateur…) pour compter et parcourir par valeur.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Exporter** : la vue filtrée en texte brut ou en CSV (bouton d’export), ou les lignes sélectionnées dans le presse-papiers.',
+        },
+        {
+          type: 'tip',
+          text: 'Les règles de mise en forme (Réglages → Mise en forme) colorent les lignes ou les cellules : erreurs, requêtes SQL, spans lents… Elles s’appliquent à l’affichage seulement, sans masquer de lignes.',
+        },
+      ],
+    },
+    correlate: {
+      title: 'Suivre une requête',
+      summary: 'Identifiants de corrélation, « Suivre cet identifiant » et cascade d’une trace.',
+      keywords: 'corrélation correlationId traceId requestId trace cascade span suivre',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Une même requête laisse des traces dans plusieurs fichiers et services. Loggy les relie par leur identifiant : `traceId`, `correlationId`, `X-Correlation-Id`, `requestId`… (liste réglable dans Réglages → Colonnes).',
+        },
+        {
+          type: 'list',
+          items: [
+            'La colonne **Corrélation** affiche cet identifiant, quel que soit son nom dans chaque source.',
+            'Le panneau **Détail** liste les autres évènements de même identifiant, avec leur décalage dans le temps.',
+            'Clic droit → **Suivre cet identifiant** : ne garder que les évènements qui le contiennent, dans toutes les sources.',
+            'Clic droit → **Voir la trace** : la cascade de la requête dans le panneau Trace.',
+          ],
+        },
+        { type: 'h', text: 'Le panneau Trace' },
+        {
+          type: 'p',
+          text: 'Les spans OpenTelemetry (requêtes, appels HTTP, requêtes SQL) s’y affichent imbriqués sur une ligne de temps, avec leur durée ; les logs de la trace sont des points placés à leur instant. Le **chemin critique** entoure les spans qui font la durée totale. Survol : détail du span (requête SQL complète, exception) ; clic : sélection dans la grille ; {mod} + molette : zoom.',
+        },
+        {
+          type: 'tip',
+          text: 'Pour obtenir des spans, l’application doit exporter ses traces OpenTelemetry vers Loggy : voir [OpenTelemetry (.NET)](#opentelemetry). Sans spans, le panneau montre déjà les logs de même `traceId`.',
+        },
+      ],
+    },
+    formats: {
+      title: 'Formats et colonnes',
+      summary: 'Formats reconnus, création d’un format regex, colonnes calculées.',
+      keywords: 'format parser regex colonne motif groupe nommé multi-lignes détection',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Loggy reconnaît automatiquement une quarantaine de formats : log4net, NLog, Serilog, console ASP.NET Core, IIS (W3C), SQL Server, JSON (CLEF, pino, GELF, Docker, journald), syslog, logfmt, Kubernetes, Nginx, Apache, PostgreSQL, MySQL, Spring Boot, Python… Des exemples de chaque format sont dans le dossier `samples/` du projet.',
+        },
+        { type: 'h', text: 'Créer un format' },
+        {
+          type: 'steps',
+          items: [
+            'Réglages → Formats → « Nouveau format ».',
+            'Écrire un motif dont les **groupes nommés** deviennent des colonnes : `(?<timestamp>…)`, `(?<level>…)`, `(?<message>…)`.',
+            'Activer « multi-lignes » si un évènement peut s’étendre sur plusieurs lignes (piles d’appels) : les lignes qui ne correspondent pas sont rattachées à la précédente.',
+            'Tester sur un exemple, puis « Appliquer aux vues ouvertes ».',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'Exemple : 2026-10-19 09:41:02.123 [WARN] Commandes - Stock faible',
+          code: String.raw`^(?<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(?<level>\w+)\] (?<logger>\S+) - (?<message>.*)$`,
+        },
+        {
+          type: 'tip',
+          text: '**Colonnes regex** : extraire une valeur du message (identifiant de commande, durée…) sans toucher au motif principal, par exemple `user=(?<value>\\w+)`.',
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Raccourcis clavier',
+      summary: 'Les raccourcis de Loggy, selon votre système.',
+      keywords: 'clavier raccourci touche',
+      blocks: [{ type: 'shortcuts' }],
+    },
+    server: {
+      title: 'Serveur Loggy (interface web)',
+      summary: 'Consulter les logs d’un serveur depuis un navigateur, sans y accéder directement.',
+      keywords: 'serveur web navigateur docker jeton token https distant',
+      blocks: [
+        {
+          type: 'p',
+          text: '`loggy-server` est Loggy sans fenêtre : il sert la même interface dans un navigateur, lit les dossiers autorisés du serveur et reçoit les logs envoyés par le réseau (HTTP, UDP, syslog, OpenTelemetry).',
+        },
+        {
+          type: 'code',
+          title: 'Ligne de commande',
+          code: `loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \\
+  --root /var/log --token "$LOGGY_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514`,
+        },
+        {
+          type: 'code',
+          title: 'Docker',
+          code: `docker run -d -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp \\
+  -v /var/log:/logs:ro -e LOGGY_TOKEN=changez-moi ghcr.io/mrbiggleux/loggy-server`,
+        },
+        {
+          type: 'list',
+          items: [
+            '**Accès** : seuls les dossiers `--root` sont lisibles ; avec `--token`, l’interface, l’API et la réception HTTP exigent le jeton (`Authorization: Bearer`).',
+            '**Réception** : les applications envoient leurs logs et leurs traces au serveur au lieu d’écrire des fichiers (voir les guides d’intégration).',
+            'Chaque option a sa variable d’environnement (`LOGGY_LISTEN`, `LOGGY_ROOTS`…) : `loggy-server --help`.',
+          ],
+        },
+      ],
+    },
+    overview: {
+      title: 'Choisir son intégration',
+      summary: 'Fichiers lus sur place ou logs envoyés à Loggy : quelle méthode pour quel besoin.',
+      keywords: 'intégration réseau fichier http udp syslog otlp port',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Deux façons de donner ses logs à Loggy, qui se combinent dans une même vue :',
+        },
+        {
+          type: 'table',
+          head: ['Méthode', 'Pour', 'Adresse'],
+          rows: [
+            ['Fichiers', 'Tout ce qui écrit déjà des fichiers ; aucune modification', '—'],
+            ['HTTP (JSON, Seq)', 'Serilog (sink Seq), scripts, `curl`', '{http}'],
+            ['OpenTelemetry', 'Traces et logs .NET, Java, Node, Python', '{otlp}'],
+            ['UDP log4j XML', 'log4net, NLog', 'port {udpPort}'],
+            ['Syslog UDP / TCP', 'Linux, rsyslog, équipements réseau', 'port {syslogPort}'],
+          ],
+        },
+        {
+          type: 'p',
+          text: 'La réception se règle dans Réglages → Réception réseau (désactivée par défaut). Chaque émetteur devient un **flux**, listé sur l’accueil et ouvert dans une vue comme un fichier.',
+        },
+        {
+          type: 'tip',
+          text: 'Pour voir la cascade des requêtes (panneau Trace), utilisez OpenTelemetry. Pour relier ces traces à des logs écrits dans des fichiers, faites écrire le `TraceId` par votre bibliothèque de logs : chaque guide indique comment.',
+        },
+      ],
+    },
+    serilog: {
+      title: 'Serilog',
+      summary: 'Fichiers texte ou JSON (CLEF), et envoi direct à Loggy par le sink Seq.',
+      keywords: 'serilog clef compactjsonformatter seq sink fichier .net',
+      blocks: [
+        { type: 'h', text: 'Fichier JSON (recommandé)' },
+        {
+          type: 'p',
+          text: 'Le format compact (CLEF) garde toutes les propriétés de l’évènement, chacune en colonne dans Loggy, et le `TraceId` de la requête (Serilog 3.1 et plus).',
+        },
+        {
+          type: 'code',
+          title: 'Program.cs — paquets Serilog.Sinks.File, Serilog.Formatting.Compact',
+          code: `Log.Logger = new LoggerConfiguration()
+    .Enrich.FromLogContext()
+    .WriteTo.File(new CompactJsonFormatter(), "logs/app-.clef",
+        rollingInterval: RollingInterval.Day)
+    .CreateLogger();`,
+        },
+        { type: 'h', text: 'Fichier texte' },
+        {
+          type: 'p',
+          text: 'Le modèle par défaut de Serilog est reconnu (« Serilog (fichier) ») :',
+        },
+        {
+          type: 'code',
+          code: `.WriteTo.File("logs/app-.log", rollingInterval: RollingInterval.Day,
+    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}")`,
+        },
+        { type: 'h', text: 'Envoi direct à Loggy' },
+        {
+          type: 'p',
+          text: 'Loggy imite l’API d’ingestion de Seq : le sink Seq fonctionne sans autre réglage (réception HTTP activée).',
+        },
+        {
+          type: 'code',
+          title: 'Paquet Serilog.Sinks.Seq',
+          code: `.WriteTo.Seq("{http}")
+// Serveur Loggy protégé : .WriteTo.Seq("https://serveur-loggy", apiKey: "<jeton>")`,
+        },
+        {
+          type: 'tip',
+          text: 'Pour un flux nommé : `{http}/api/events/raw?source=mon-api` (sinon, un flux par adresse d’émetteur).',
+        },
+      ],
+    },
+    mel: {
+      title: 'ILogger et ASP.NET Core',
+      summary: 'Console simple ou JSON (Microsoft.Extensions.Logging), redirigée vers un fichier.',
+      keywords: 'ilogger microsoft.extensions.logging console json asp.net core dotnet',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Sans bibliothèque supplémentaire, les logs `ILogger` partent dans la console : Loggy lit cette sortie dès qu’elle est écrite dans un fichier (service Windows, conteneur, `journald`, redirection `> app.log`).',
+        },
+        { type: 'h', text: 'Console lisible' },
+        {
+          type: 'code',
+          title: 'Program.cs',
+          code: `builder.Logging.AddSimpleConsole(o =>
+{
+    o.TimestampFormat = "yyyy-MM-dd HH:mm:ss.fff ";
+    o.IncludeScopes = true;   // portées « => » en colonne scope
+});`,
+        },
+        {
+          type: 'p',
+          text: 'Format reconnu : « Console ASP.NET Core » (`info: Catégorie[EventId]`, message en retrait).',
+        },
+        { type: 'h', text: 'Console JSON' },
+        {
+          type: 'code',
+          code: `builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);`,
+        },
+        {
+          type: 'p',
+          text: 'Une ligne JSON par évènement : horodatage, niveau, catégorie et état (paramètres du message) deviennent des colonnes.',
+        },
+        {
+          type: 'tip',
+          text: 'Pour la cascade des requêtes et des logs reliés aux traces sans fichier, exportez plutôt en OpenTelemetry : voir [OpenTelemetry (.NET)](#opentelemetry).',
+        },
+      ],
+    },
+    opentelemetry: {
+      title: 'OpenTelemetry (.NET)',
+      summary: 'Traces (requêtes, HTTP, SQL) et logs ILogger envoyés à Loggy en OTLP.',
+      keywords: 'opentelemetry otlp trace span tracing aspnetcore sqlclient httpclient activity',
+      blocks: [
+        {
+          type: 'p',
+          text: 'OpenTelemetry est le standard de .NET pour le tracing : chaque requête reçue, appel HTTP sortant et requête SQL devient un **span** avec sa durée. Loggy les reçoit en OTLP/HTTP sur {otlp} et les affiche dans la grille et dans le panneau Trace.',
+        },
+        {
+          type: 'code',
+          title: 'Paquets',
+          code: `dotnet add package OpenTelemetry.Extensions.Hosting
+dotnet add package OpenTelemetry.Exporter.OpenTelemetryProtocol
+dotnet add package OpenTelemetry.Instrumentation.AspNetCore
+dotnet add package OpenTelemetry.Instrumentation.Http
+dotnet add package OpenTelemetry.Instrumentation.SqlClient`,
+        },
+        {
+          type: 'code',
+          title: 'Program.cs',
+          code: `builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("mon-api"))
+    .WithTracing(t => t
+        .AddAspNetCoreInstrumentation()   // endpoints : route, statut, durée
+        .AddHttpClientInstrumentation()   // appels HTTP sortants
+        .AddSqlClientInstrumentation()    // requêtes SQL
+        .AddSource("Acme.Commandes")      // vos spans métier
+        .AddOtlpExporter())
+    .WithLogging(l => l.AddOtlpExporter()); // logs ILogger, reliés aux traces`,
+        },
+        {
+          type: 'code',
+          title: 'Variables d’environnement (ou launchSettings.json)',
+          code: `OTEL_EXPORTER_OTLP_ENDPOINT={otlp}
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+# Serveur Loggy protégé :
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>`,
+        },
+        {
+          type: 'tip',
+          text: 'Le protocole par défaut de .NET est gRPC, que Loggy ne reçoit pas encore : gardez `http/protobuf`. Avec un endpoint dans le code, donnez l’adresse complète (`{otlp}/v1/traces`) et `Protocol = OtlpExportProtocol.HttpProtobuf`.',
+        },
+        { type: 'h', text: 'Mesurer une méthode' },
+        {
+          type: 'code',
+          code: `private static readonly ActivitySource Source = new("Acme.Commandes");
+
+using var activity = Source.StartActivity("CalculerRemise");
+activity?.SetTag("commande.id", id);`,
+        },
+        {
+          type: 'p',
+          text: 'ASP.NET sur .NET Framework (4.6.2 et plus) : paquet `OpenTelemetry.Instrumentation.AspNet` et `Sdk.CreateTracerProviderBuilder()` dans `Global.asax` (détail dans `docs/OPENTELEMETRY.md`).',
+        },
+      ],
+    },
+    nlog: {
+      title: 'NLog',
+      summary: 'Fichier au layout par défaut ou JSON, et envoi UDP à Loggy.',
+      keywords: 'nlog jsonlayout network udp log4jxmlevent nlog.config',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le layout par défaut de NLog est reconnu (« NLog (layout par défaut) ») : `${longdate}|${level:uppercase=true}|${logger}|${message}`.',
+        },
+        { type: 'h', text: 'Fichier JSON, avec le TraceId' },
+        {
+          type: 'code',
+          title: 'nlog.config — paquet NLog.DiagnosticSource pour ${activity}',
+          code: `<target xsi:type="File" name="json" fileName="logs/app.json">
+  <layout xsi:type="JsonLayout" includeEventProperties="true">
+    <attribute name="time" layout="\${longdate}" />
+    <attribute name="level" layout="\${level:upperCase=true}" />
+    <attribute name="logger" layout="\${logger}" />
+    <attribute name="message" layout="\${message}" />
+    <attribute name="exception" layout="\${exception:format=tostring}" />
+    <attribute name="traceId" layout="\${activity:property=TraceId}" />
+  </layout>
+</target>`,
+        },
+        { type: 'h', text: 'Envoi direct à Loggy (UDP)' },
+        {
+          type: 'code',
+          title: 'nlog.config — NLog 6 : paquet NLog.Targets.Network',
+          code: `<target xsi:type="Network" name="loggy" address="udp://127.0.0.1:{udpPort}"
+        layout="\${log4jxmlevent:includeEventProperties=true}" />`,
+        },
+        {
+          type: 'p',
+          text: 'Chaque application devient un flux (nom de l’application), avec ses propriétés en colonnes.',
+        },
+      ],
+    },
+    log4net: {
+      title: 'log4net',
+      summary: 'Fichier texte ou XML, et envoi UDP à Loggy (UdpAppender).',
+      keywords: 'log4net udpappender xmllayoutschemalog4j patternlayout rollingfileappender',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le modèle courant de log4net est reconnu (« log4net / logback ») : `%date [%thread] %-5level %logger [%property{NDC}] - %message%newline`.',
+        },
+        { type: 'h', text: 'Envoi direct à Loggy (UDP)' },
+        {
+          type: 'code',
+          title: 'log4net.config',
+          code: `<appender name="Loggy" type="log4net.Appender.UdpAppender">
+  <remoteAddress value="127.0.0.1" />
+  <remotePort value="{udpPort}" />
+  <layout type="log4net.Layout.XmlLayoutSchemaLog4j" />
+</appender>
+<root>
+  <level value="INFO" />
+  <appender-ref ref="Loggy" />
+</root>`,
+        },
+        {
+          type: 'p',
+          text: 'Le même layout XML dans un `RollingFileAppender` donne un fichier lu au format « log4j / log4net XML », propriétés comprises (`log4net:HostName`, contexte…).',
+        },
+        {
+          type: 'tip',
+          text: 'Pour relier ces logs aux traces : `ThreadContext.Properties["traceId"] = Activity.Current?.TraceId.ToString();` au début de chaque requête (middleware ou filtre).',
+        },
+      ],
+    },
+    java: {
+      title: 'Java (Logback, Log4j 2, Spring Boot)',
+      summary: 'Formats texte usuels, JSON (logstash-logback-encoder) et OpenTelemetry.',
+      keywords: 'java logback log4j2 spring boot logstash json slf4j',
+      blocks: [
+        {
+          type: 'list',
+          items: [
+            '**Spring Boot** : son format par défaut est reconnu tel quel.',
+            '**Logback / Log4j 2** : le modèle `%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger - %msg%n` est reconnu par le format « Générique ».',
+          ],
+        },
+        { type: 'h', text: 'JSON avec logstash-logback-encoder' },
+        {
+          type: 'code',
+          title: 'logback.xml',
+          code: `<appender name="JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+  <file>logs/app.json</file>
+  <encoder class="net.logstash.logback.encoder.LogstashEncoder" />
+  <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+    <fileNamePattern>logs/app.%d{yyyy-MM-dd}.json</fileNamePattern>
+  </rollingPolicy>
+</appender>`,
+        },
+        {
+          type: 'tip',
+          text: 'Traces : l’agent Java OpenTelemetry (`-javaagent:opentelemetry-javaagent.jar`) avec `OTEL_EXPORTER_OTLP_ENDPOINT={otlp}` et `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`.',
+        },
+      ],
+    },
+    'node-python': {
+      title: 'Node.js et Python',
+      summary: 'pino, bunyan, winston ; module logging de Python.',
+      keywords: 'node nodejs pino bunyan winston python logging json syslog',
+      blocks: [
+        { type: 'h', text: 'Node.js' },
+        {
+          type: 'p',
+          text: 'pino et bunyan écrivent une ligne JSON par évènement, reconnue telle quelle (niveaux numériques 10 à 60 compris). Avec winston, utilisez `format.json()` et `format.timestamp()`.',
+        },
+        {
+          type: 'code',
+          code: `const logger = require('pino')(require('pino').destination('logs/app.log'));
+logger.info({ orderId: 42 }, 'Commande créée');`,
+        },
+        { type: 'h', text: 'Python' },
+        {
+          type: 'p',
+          text: 'Les formats `%(asctime)s - %(name)s - %(levelname)s - %(message)s` et celui de `basicConfig()` (`NIVEAU:logger:message`) sont reconnus. Pour un envoi direct, le `SysLogHandler` vise la réception syslog de Loggy :',
+        },
+        {
+          type: 'code',
+          code: `import logging, logging.handlers
+handler = logging.handlers.SysLogHandler(address=("{host}", {syslogPort}))
+logging.getLogger().addHandler(handler)`,
+        },
+      ],
+    },
+    syslog: {
+      title: 'Syslog (Linux, réseau)',
+      summary: 'rsyslog, syslog-ng et équipements réseau envoient leurs messages à Loggy.',
+      keywords:
+        'syslog rsyslog syslog-ng rfc5424 rfc3164 udp tcp 514 réception réseau équipement routeur pare-feu',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Loggy reçoit le syslog en UDP et en TCP sur le même port ({syslogPort}), en RFC 5424 et RFC 3164 : un flux par émetteur. Les fichiers `/var/log/syslog`, `/var/log/messages` sont aussi lus directement.',
+        },
+        {
+          type: 'code',
+          title: '/etc/rsyslog.d/loggy.conf — @@ en TCP, @ en UDP',
+          code: `*.* @@{host}:{syslogPort};RSYSLOG_SyslogProtocol23Format`,
+        },
+        {
+          type: 'code',
+          title: 'syslog-ng',
+          code: `destination d_loggy { network("{host}" port({syslogPort}) transport("tcp") flags(syslog-protocol)); };
+log { source(s_src); destination(d_loggy); };`,
+        },
+        {
+          type: 'code',
+          title: 'Test depuis Linux',
+          code: `logger -n {host} -P {syslogPort} -T --rfc5424 "Bonjour Loggy"`,
+        },
+        {
+          type: 'tip',
+          text: 'Le port 514 demande des droits d’administrateur sous Linux et macOS : choisissez un port au-dessus de 1024 sur le poste, ou publiez 514 vers 5514 avec Docker. Syslog n’a pas d’authentification : réservez-le à un réseau de confiance.',
+        },
+      ],
+    },
+    journald: {
+      title: 'journald (systemd)',
+      summary: 'Exporter le journal d’un service avec journalctl et l’ouvrir dans Loggy.',
+      keywords: 'journald journalctl systemd json export short-iso service unit',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les sorties `json`, `json-pretty`, `json-seq`, `export` et `short-iso` de `journalctl` sont reconnues : niveau, programme, unité systemd et PID en colonnes.',
+        },
+        {
+          type: 'code',
+          title: 'Exporter le journal d’un service',
+          code: `journalctl -u mon-service --since "1 hour ago" -o json --all > mon-service.json`,
+        },
+        {
+          type: 'code',
+          title: 'Suivre en direct (le fichier est lu au fil de l’eau)',
+          code: `journalctl -u mon-service -f -o json --all > /tmp/mon-service.json`,
+        },
+        {
+          type: 'tip',
+          text: '`--all` garde les champs de plus de 4 Ko (piles d’appels). Pour un envoi continu par le réseau, laissez journald transmettre à rsyslog (`ForwardToSyslog=yes`), puis voir [Syslog](#syslog).',
+        },
+      ],
+    },
+    containers: {
+      title: 'Docker et Kubernetes',
+      summary: 'Lire les fichiers de logs des conteneurs, contenu JSON compris.',
+      keywords: 'docker kubernetes k8s conteneur pod containerd cri json-file',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les fichiers écrits par Docker (`json-file`) et par Kubernetes (containerd, CRI-O) sont reconnus. La ligne de l’application est décodée si elle est en JSON ou en logfmt, et les lignes coupées sont recollées.',
+        },
+        {
+          type: 'table',
+          head: ['Plateforme', 'Fichiers'],
+          rows: [
+            ['Docker', '`/var/lib/docker/containers/<id>/<id>-json.log`'],
+            ['Kubernetes', '`/var/log/pods/<namespace>_<pod>_<uid>/<conteneur>/0.log`'],
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Suivez le dossier (motif `*.log`, récursif) pour que les nouveaux conteneurs s’ajoutent seuls. Sur un serveur, lancez `loggy-server` avec `--root /var/lib/docker/containers` ou `--root /var/log/pods`.',
+        },
+        {
+          type: 'tip',
+          text: 'Dans le conteneur, écrivez vos logs en JSON sur la sortie standard (Serilog CLEF, `AddJsonConsole`, pino…) : chaque propriété devient une colonne.',
+        },
+      ],
+    },
+    windows: {
+      title: 'IIS, SQL Server et Windows',
+      summary: 'Où trouver les logs IIS, HTTPERR, pare-feu, SQL Server et CBS.',
+      keywords: 'iis w3c httperr pare-feu firewall sql server errorlog cbs dism windows',
+      blocks: [
+        {
+          type: 'table',
+          head: ['Source', 'Emplacement par défaut'],
+          rows: [
+            ['IIS (W3C)', '`%SystemDrive%\\inetpub\\logs\\LogFiles\\W3SVC<n>\\u_ex*.log`'],
+            ['HTTP.sys (HTTPERR)', '`%SystemRoot%\\System32\\LogFiles\\HTTPERR`'],
+            ['Pare-feu Windows', '`%SystemRoot%\\System32\\LogFiles\\Firewall\\pfirewall.log`'],
+            ['SQL Server', '`…\\MSSQL<version>.<instance>\\MSSQL\\Log\\ERRORLOG`'],
+            ['CBS / DISM', '`%windir%\\Logs\\CBS\\CBS.log`, `%windir%\\Logs\\DISM\\dism.log`'],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Les champs W3C sont lus d’après l’en-tête `#Fields:` : ajoutez dans IIS ceux qui vous intéressent (temps de réponse, octets, en-têtes personnalisés).',
+            'L’ERRORLOG de SQL Server est en UTF-16 : il est transcodé à la lecture. Les erreurs de gravité 11 et plus sont au niveau ERROR.',
+            'La journalisation du pare-feu est désactivée par défaut : Pare-feu Windows Defender → Propriétés → Journalisation.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Pour suivre un serveur Windows sans s’y connecter, installez-y `loggy-server` avec `--root` sur les dossiers de logs, puis ouvrez son interface web.',
+        },
+      ],
+    },
+  },
+};

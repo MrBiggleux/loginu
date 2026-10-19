@@ -1,7 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT, type MessageKey } from '../../i18n';
-import { DOCK_SIDES, useLayout, type DockSide, type DropTarget } from '../../store/layout';
+import {
+  DOCK_SIDES,
+  isHorizontal,
+  useLayout,
+  type DockSide,
+  type DropTarget,
+} from '../../store/layout';
 import { PANELS } from './panels';
 
 interface Rect {
@@ -25,6 +31,7 @@ const AREA_LABELS: Record<DockSide, MessageKey> = {
   left: 'dock.dockLeft',
   right: 'dock.dockRight',
   bottom: 'dock.dockBottom',
+  footer: 'dock.dockFooter',
 };
 
 /** Part d'un groupe (depuis chaque bord) qui dépose le panneau à côté plutôt qu'en onglet. */
@@ -120,12 +127,18 @@ function measure(overlay: HTMLElement, panel: string): Zone[] {
     }
   }
 
-  // Zones masquées : à gauche, à droite et en bas de la liste des évènements.
+  // Zones masquées : à gauche, à droite et sous la liste des évènements ; en bas de la
+  // fenêtre, une bande sur toute la largeur, sous les autres.
   const center = workspace.querySelector<HTMLElement>('.center');
-  if (center) {
+  const main = workspace.querySelector<HTMLElement>('.workspace-main');
+  if (center && main) {
     const c = local(center.getBoundingClientRect());
+    const m = local(main.getBoundingClientRect());
     const bottomDock = center.querySelector<HTMLElement>('.dock-bottom');
-    const height = bottomDock ? local(bottomDock.getBoundingClientRect()).top - c.top : c.height;
+    const footerShown = !!workspace.querySelector('.dock-footer');
+    const available = bottomDock ? local(bottomDock.getBoundingClientRect()).top - c.top : c.height;
+    // Sans zone en bas de la fenêtre, sa bande prend le bas de la liste des évènements.
+    const height = footerShown ? available : Math.min(available, c.height * 0.84);
     const sideWidth = c.width * 0.26;
     const hidden: Record<DockSide, Rect> = {
       left: { left: c.left + 8, top: c.top + 8, width: sideWidth, height: height - 16 },
@@ -137,9 +150,15 @@ function measure(overlay: HTMLElement, panel: string): Zone[] {
       },
       bottom: {
         left: c.left + sideWidth + 16,
-        top: c.top + height * 0.66 - 8,
+        top: c.top + height * 0.62 - 8,
         width: c.width - 2 * sideWidth - 32,
-        height: height * 0.34,
+        height: height * 0.38,
+      },
+      footer: {
+        left: m.left + 8,
+        top: m.top + m.height * 0.86,
+        width: m.width - 16,
+        height: m.height * 0.14 - 8,
       },
     };
     for (const side of DOCK_SIDES) {
@@ -159,7 +178,7 @@ function measure(overlay: HTMLElement, panel: string): Zone[] {
 
 /** Trois cibles par groupe : bord de début, centre (onglet), bord de fin. */
 function groupZones(r: Rect, side: DockSide, group: number, panels: string[]): Zone[] {
-  const vertical = side !== 'bottom';
+  const vertical = !isHorizontal(side);
   const length = vertical ? r.height : r.width;
   const edge = length * EDGE;
   const half = length / 2;

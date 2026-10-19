@@ -19,6 +19,7 @@ export const SHORTCUTS = {
   settings: { key: ',' },
   saveWorkspace: { key: 'S' },
   saveWorkspaceAs: { key: 'S', shift: true },
+  focus: { key: 'F', shift: true },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

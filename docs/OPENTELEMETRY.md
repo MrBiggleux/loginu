@@ -47,6 +47,25 @@ Dans la grille :
   identifiant » réunit les spans et les logs d'une même requête, y compris ceux lus dans des
   fichiers (Serilog, NLog et log4net écrivent le `TraceId` de l'activité en cours).
 
+## Panneau Trace : la cascade d'une requête
+
+Clic droit sur un span ou un log portant un `traceId` → « Voir la trace » (ou bouton
+« Trace » du détail, à côté de « Même identifiant ») ; le panneau suit ensuite la sélection
+de la grille.
+
+- **Cascade :** les spans imbriqués selon `parentSpanId`, sur une ligne de temps commune
+  alignée sur le début de la requête ; couleur par type (HTTP, base de données, RPC,
+  messages, interne), spans en erreur rayés de rouge, durée à côté de chaque barre.
+- **Logs :** placés à leur instant, en points colorés selon le niveau, sur la ligne de leur
+  span (ou de son plus proche parent affiché) ; les logs sans span connu (fichiers Serilog
+  portant le même `TraceId`) sur la ligne « Logs ».
+- **Chemin critique :** les spans qui déterminent la durée totale sont entourés (case à
+  cocher pour l'afficher ou non).
+- **Interactions :** replier ou déplier une branche, survol d'une barre pour le détail du
+  span (attributs, requête SQL complète, exception), clic pour sélectionner le span ou le
+  log dans la grille, zoom horizontal (boutons ou Ctrl + molette), « Filtrer la grille »
+  pour n'y garder que la trace.
+
 ## ASP.NET Core (.NET 6 et plus)
 
 Paquets :

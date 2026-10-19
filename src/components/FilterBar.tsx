@@ -1,4 +1,4 @@
-import { Filter, Plus } from 'lucide-react';
+import { Filter, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocale, useT, type Translate } from '../i18n';
 import { backend } from '../lib/backend';
@@ -8,7 +8,6 @@ import { describeTimeWindow, TIME_GROUP } from '../lib/timeWindow';
 import {
   LINE_COLUMN,
   RAW_COLUMN,
-  SOURCE_COLUMN,
   type ColumnFilter,
   type FilterOp,
   type ValueCount,
@@ -115,26 +114,52 @@ interface EditorProps {
   onClose: () => void;
 }
 
-/** Création d'un filtre ; pour « fait partie de », liste des valeurs les plus fréquentes. */
+/** Valeurs proposées au plus pour « fait partie de » (les plus fréquentes). */
+const LIST_LIMIT = 200;
+
+/**
+ * Création d'un filtre ; pour « fait partie de », liste des valeurs les plus fréquentes,
+ * avec une recherche faite par le moteur (identifiants parmi des centaines de milliers).
+ */
 export function FilterEditor({ tab, anchor, column: initialColumn, onClose }: EditorProps) {
   const [column, setColumn] = useState(initialColumn ?? tab.columns[0]?.name ?? RAW_COLUMN);
   const [op, setOp] = useState<FilterOp>(initialColumn ? 'in' : 'contains');
   const [value, setValue] = useState('');
   const [values, setValues] = useState<Set<string>>(new Set());
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [distinct, setDistinct] = useState<ValueCount[] | null>(null);
+  const [search, setSearch] = useState('');
+  // Liste reçue, et la colonne et la recherche qu'elle concerne : en attente tant
+  // qu'elles diffèrent des actuelles (sans remise à zéro dans l'effet).
+  const [list, setList] = useState<{ key: string; values: ValueCount[] } | null>(null);
   const needsList = op === 'in' || op === 'notIn';
-  const special = column.startsWith('@') && column !== SOURCE_COLUMN;
+  // Pseudo-colonnes (texte brut, n° de ligne) : pas de liste de valeurs. La corrélation,
+  // la source ou le format sont de vraies colonnes de la vue.
+  const listable = tab.columns.some((c) => c.name === column);
+  const key = `${column}\u0000${search.trim()}`;
+  const loading = list?.key !== key;
   const t = useT();
 
   useEffect(() => {
-    if (!needsList || special) return;
+    if (!needsList || !listable) return;
     let cancelled = false;
-    void backend.distinctValues(tab.id, column, 200).then((v) => !cancelled && setDistinct(v));
+    const query = search.trim();
+    // Saisie de la recherche : une requête quand la frappe s'arrête.
+    const timer = setTimeout(
+      () =>
+        void backend
+          .distinctValues(tab.id, column, LIST_LIMIT, false, query)
+          .catch(() => [])
+          .then((values) => !cancelled && setList({ key: `${column}\u0000${query}`, values })),
+      query ? 200 : 0,
+    );
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [tab.id, column, needsList, special]);
+  }, [tab.id, column, needsList, listable, search]);
+  const shown = list?.values ?? [];
+  // Valeurs cochées absentes de la liste affichée (autre recherche) : gardées en tête.
+  const kept = [...values].filter((v) => !shown.some((d) => d.value === v));
 
   const submit = () => {
     void useViews
@@ -162,7 +187,7 @@ export function FilterEditor({ tab, anchor, column: initialColumn, onClose }: Ed
           value={column}
           onChange={(e) => {
             setColumn(e.target.value);
-            setDistinct(null);
+            setSearch('');
             setValues(new Set());
           }}
         >
@@ -185,21 +210,50 @@ export function FilterEditor({ tab, anchor, column: initialColumn, onClose }: Ed
           ))}
         </select>
       </div>
-      {needsList ? (
-        <div className="value-list">
-          {distinct === null && <div className="field-label">{t('common.loading')}</div>}
-          {distinct?.map((v) => (
-            <label key={v.value} className="value-item">
-              <input
-                type="checkbox"
-                checked={values.has(v.value)}
-                onChange={() => toggle(v.value)}
-              />
-              <span className="text">{v.value || t('common.emptyValue')}</span>
-              <span className="count">{formatCount(v.count)}</span>
-            </label>
-          ))}
-        </div>
+      {needsList && !listable ? (
+        <p className="field-label">{t('filters.noList')}</p>
+      ) : needsList ? (
+        <>
+          <div className="value-search">
+            <Search size={12} />
+            <input
+              autoFocus
+              className="input mono"
+              value={search}
+              placeholder={t('filters.searchValues')}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="value-list">
+            {kept.map((v) => (
+              <label key={`kept:${v}`} className="value-item">
+                <input type="checkbox" checked onChange={() => toggle(v)} />
+                <span className="text">{v || t('common.emptyValue')}</span>
+              </label>
+            ))}
+            {loading && <div className="field-label">{t('common.loading')}</div>}
+            {!loading && shown.length === 0 && (
+              <div className="field-label">{t('filters.noValues')}</div>
+            )}
+            {!loading &&
+              shown.map((v) => (
+                <label key={v.value} className="value-item">
+                  <input
+                    type="checkbox"
+                    checked={values.has(v.value)}
+                    onChange={() => toggle(v.value)}
+                  />
+                  <span className="text">{v.value || t('common.emptyValue')}</span>
+                  <span className="count">{formatCount(v.count)}</span>
+                </label>
+              ))}
+          </div>
+          {!loading && shown.length === LIST_LIMIT && (
+            <p className="field-label value-hint">
+              {t('filters.listLimited', { count: LIST_LIMIT })}
+            </p>
+          )}
+        </>
       ) : (
         op !== 'empty' &&
         op !== 'notEmpty' && (

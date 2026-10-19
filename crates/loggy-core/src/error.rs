@@ -30,6 +30,8 @@ pub enum ErrorCode {
     AccessDenied,
     /// Serveur : jeton d'accès absent ou incorrect.
     Unauthorized,
+    /// Ouverture annulée par l'utilisateur.
+    Cancelled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -95,6 +97,7 @@ impl fmt::Display for Error {
             ErrorCode::InvalidArguments => "invalid arguments",
             ErrorCode::AccessDenied => "access denied",
             ErrorCode::Unauthorized => "invalid or missing access token",
+            ErrorCode::Cancelled => "cancelled",
         };
         f.write_str(message)?;
         if let Some(subject) = &self.subject {

@@ -5,6 +5,8 @@ import {
   FileDown,
   ListCollapse,
   ListTree,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCw,
@@ -25,7 +27,8 @@ import {
   type GroupOrder,
   type ValueCount,
 } from '../lib/types';
-import { matches, modLabel } from '../lib/shortcuts';
+import { matches, modLabel, shortcutLabel } from '../lib/shortcuts';
+import { useLayout } from '../store/layout';
 import { exportView, LEVELS_GROUP, markedCount, toggleLevel } from '../store/actions';
 import { useSettings } from '../store/settings';
 import { useViews, type ViewTab } from '../store/views';
@@ -37,6 +40,8 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
   const t = useT();
   const { matched, total } = tab.stats;
   const showTimeline = useSettings((s) => s.showTimeline);
+  const focus = useLayout((s) => s.focus);
+  const setFocus = useLayout((s) => s.setFocus);
   return (
     <div className="toolbar">
       <SearchBox tab={tab} />
@@ -77,6 +82,14 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
       </button>
       <button className="icon-btn" title={t('toolbar.reload')} onClick={() => reload(tab.id)}>
         <RotateCw size={16} />
+      </button>
+      <button
+        className={`icon-btn${focus ? ' active' : ''}`}
+        title={focus ? t('focus.leave') : t('focus.enter', { shortcut: shortcutLabel('focus', t) })}
+        aria-pressed={focus}
+        onClick={() => setFocus(!focus)}
+      >
+        {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
       </button>
     </div>
   );

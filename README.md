@@ -64,10 +64,13 @@
 - **Onglets et panneaux ancrables** : un bouton **+** ouvre un onglet vide à remplir
   (double-clic pour le renommer, clic droit pour son menu). Les onglets se réordonnent par
   glisser-déposer et se rangent dans des **groupes d'onglets** nommés et colorés, repliables,
-  comme dans Chrome ou Edge. Les panneaux (Sources, Détail, Statistiques) s'ancrent à gauche, à droite
-  ou en bas par glisser-déposer : en onglet d'un autre panneau, ou superposés dans une même
+  comme dans Chrome ou Edge. Les panneaux (Sources, Détail, Statistiques, Trace) s'ancrent à gauche, à
+  droite, sous la grille ou en bas de la fenêtre (toute la largeur, comme dans Visual Studio)
+  par glisser-déposer : en onglet d'un autre panneau, ou superposés dans une même
   zone (par exemple Détail et Statistiques l'un au-dessus de l'autre à droite). Ils se
-  redimensionnent et se replient ; la disposition est mémorisée.
+  redimensionnent et se replient ; la disposition est mémorisée. Le **mode focus** (⇧⌘F /
+  Ctrl+Maj+F, ou le bouton de la barre d'outils) affiche la liste des évènements seule sur
+  toute la fenêtre ; Échap ou le même bouton ramène la disposition.
 - **Panneau Sources** : fichiers de la vue groupés par format, ajout/retrait, format et
   décalage horaire par fichier, masquage d'une source ou de **tout un format (filtre par parser)**.
 - **Panneau Statistiques** : chiffres clés de la vue filtrée (évènements, erreurs,
@@ -99,7 +102,9 @@
   application .NET avec `AddOtlpExporter` envoie ses requêtes, appels HTTP, requêtes SQL et
   logs à Loggy, un flux par service. Chaque span devient un évènement avec sa durée (barre
   et unité lisible, filtre « > 500 ms »), son statut et son `traceId`, relié aux logs par la
-  corrélation ; règles « Spans lents » et « Erreurs HTTP » intégrées. Voir
+  corrélation ; règles « Spans lents » et « Erreurs HTTP » intégrées. Le panneau **Trace**
+  montre la cascade d'une requête : spans imbriqués sur une ligne de temps, logs à leur
+  instant, chemin critique, zoom. Voir
   [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
@@ -108,6 +113,8 @@
   de fichiers ou d'un dossier ; de l'autre, les espaces de travail et la dernière session, les
   favoris, puis les fichiers récents (ceux qui n'existent plus sont signalés). Une étoile met un
   fichier, un dossier ou un espace de travail en favori : il n'est jamais retiré de l'accueil.
+  Une ouverture longue affiche son avancement et s'annule (bouton **Annuler** ou Échap) :
+  les onglets déjà rouverts restent, la surveillance des vues ouvertes continue.
 - **Filtres** par colonne (contient, égal, regex, liste de valeurs, comparaisons…), recherche
   plein texte ou regex avec surlignage, puces de niveau avec compteurs. Les niveaux de tous
   les formats sont harmonisés (TRACE, DEBUG, INFO, WARN, ERROR, FATAL) : `INF`, `Information`,
@@ -124,6 +131,10 @@
   Windows et Linux.
 - **Multilingue** : français et anglais (langue du système par défaut, choix dans les
   réglages) ; ajouter une langue se résume à un fichier de traductions.
+- **Aide intégrée** (F1, ou « ? » dans la barre de titre) : prise en main, raccourcis, et un
+  guide par technologie pour envoyer ses logs à Loggy (Serilog, ILogger, OpenTelemetry,
+  NLog, log4net, Java, Node.js, Python, syslog, journald, Docker, Kubernetes, IIS, SQL
+  Server), avec des extraits à copier qui reprennent les ports réglés.
 
 ## Installation
 

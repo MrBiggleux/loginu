@@ -1,4 +1,5 @@
-import { FolderOpen, FolderSearch, Layers, Radio, Regex, Palette } from 'lucide-react';
+import { FolderOpen, FolderSearch, Layers, Radio, Regex, Palette, BookOpen } from 'lucide-react';
+import { useHelp } from '../store/help';
 import { Fragment, useState } from 'react';
 import { useT } from '../i18n';
 import { backend } from '../lib/backend';
@@ -57,6 +58,12 @@ export function EmptyState({ intoTab = false }: { intoTab?: boolean }) {
             <Keys id="search" label={t('empty.shortcutSearch')} />
             <Keys id="settings" label={t('empty.shortcutSettings')} />
           </div>
+          <button
+            className="help-link empty-help"
+            onClick={() => useHelp.getState().show('overview')}
+          >
+            <BookOpen size={13} /> {t('empty.integrate')}
+          </button>
           {backend.kind === 'demo' && (
             <p style={{ fontSize: 12 }}>{t('empty.demo', { command: 'npm run app' })}</p>
           )}

@@ -178,6 +178,8 @@ export interface Progress {
   total: number;
   /** Fichier en cours de lecture. */
   current: string;
+  /** Annulation demandée (`cancelProgress`), pas encore prise en compte. */
+  cancelled: boolean;
 }
 
 /** Préfixe des flux reçus par le réseau, ouverts comme des fichiers (`stream://nom`). */
@@ -236,6 +238,50 @@ export interface Related {
   /** Nombre total d'évènements portant cet identifiant (lui compris). */
   total: number;
   events: RelatedEvent[];
+}
+
+/** Span d'une trace (requête, appel HTTP, requête SQL…), pour la cascade. */
+export interface TraceSpan {
+  source: number;
+  index: number;
+  /** Position dans la vue filtrée, si le span y figure. */
+  position: number | null;
+  spanId: string;
+  parentSpanId: string;
+  /** Nom du span, requête SQL ou URL appelée. */
+  name: string;
+  service: string;
+  kind: string;
+  operation: string;
+  status: string;
+  level: string;
+  /** Début en millisecondes UTC. */
+  start: number;
+  /** Durée en millisecondes. */
+  duration: number;
+  /** Autres propriétés non vides (attributs, exception…). */
+  attributes: [string, string][];
+}
+
+/** Log d'une trace, placé à son instant dans la cascade. */
+export interface TraceLog {
+  source: number;
+  index: number;
+  position: number | null;
+  /** Span en cours quand le log a été écrit (vide s'il n'est pas connu). */
+  spanId: string;
+  ts: number | null;
+  level: string;
+  message: string;
+}
+
+/** Évènements de même `traceId` : spans et logs. */
+export interface Trace {
+  traceId: string;
+  spans: TraceSpan[];
+  logs: TraceLog[];
+  /** Plus d'évènements que la limite demandée. */
+  truncated: boolean;
 }
 
 /** Type de fichier enregistré : export de la vue, ou espace de travail (`.loggy.json`). */

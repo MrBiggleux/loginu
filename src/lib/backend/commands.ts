@@ -11,11 +11,13 @@ type EngineCommands = Pick<
   | 'selectionText'
   | 'setCorrelation'
   | 'related'
+  | 'trace'
   | 'listStreams'
   | 'removeStream'
   | 'classifyPaths'
   | 'pathsExist'
   | 'progress'
+  | 'cancelProgress'
   | 'detect'
   | 'openView'
   | 'closeView'
@@ -57,11 +59,13 @@ export const engineCommands = (call: Call): EngineCommands => ({
   selectionText: (id, spans) => call('selection_text', { id, spans }),
   setCorrelation: (names) => call('set_correlation', { names }),
   related: (id, source, index, limit) => call('related', { id, source, index, limit }),
+  trace: (id, source, index, limit) => call('trace', { id, source, index, limit }),
   listStreams: () => call('list_streams'),
   removeStream: (name) => call('remove_stream', { name }),
   classifyPaths: (paths) => call('classify_paths', { paths }),
   pathsExist: (paths) => call('paths_exist', { paths }),
   progress: () => call('progress'),
+  cancelProgress: () => call('cancel_progress'),
   detect: (path, candidates) => call('detect', { path, candidates }),
   openView: (sources) => call('open_view', { sources }),
   closeView: (id) => call('close_view', { id }),
@@ -76,8 +80,8 @@ export const engineCommands = (call: Call): EngineCommands => ({
   setQuery: (id, query) => call('set_query', { id, query: toEngineQuery(query) }),
   getRows: (id, start, count) => call('get_rows', { id, start, count }),
   getEntry: (id, source, index) => call('get_entry', { id, source, index }),
-  distinctValues: (id, column, limit, filtered = false) =>
-    call('distinct_values', { id, column, limit, filtered }),
+  distinctValues: (id, column, limit, filtered = false, search) =>
+    call('distinct_values', { id, column, limit, filtered, search: search || null }),
   histogram: (id, buckets) => call('histogram', { id, buckets }),
   setGrouping: (id, grouping) => call('set_grouping', { id, grouping }),
   getGroups: (id) => call('get_groups', { id }),

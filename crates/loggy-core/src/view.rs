@@ -179,6 +179,74 @@ pub struct Related {
     pub events: Vec<RelatedEvent>,
 }
 
+/// Une trace (OpenTelemetry, ou tout évènement portant le même `traceId`) : ses spans pour
+/// la cascade, et ses logs à leur instant.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Trace {
+    pub trace_id: String,
+    pub spans: Vec<TraceSpan>,
+    pub logs: Vec<TraceLog>,
+    /// Plus d'évènements que la limite : les suivants sont omis.
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraceSpan {
+    pub source: u16,
+    pub index: u32,
+    /// Position dans la vue filtrée, si le span y figure.
+    pub position: Option<usize>,
+    pub span_id: String,
+    pub parent_span_id: String,
+    /// Message du span : nom, requête SQL ou URL appelée.
+    pub name: String,
+    pub service: String,
+    pub kind: String,
+    pub operation: String,
+    pub status: String,
+    pub level: String,
+    /// Début en millisecondes UTC (décalage de la source compris).
+    pub start: i64,
+    /// Durée en millisecondes.
+    pub duration: f64,
+    /// Autres propriétés non vides (attributs, exception…), pour le survol.
+    pub attributes: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraceLog {
+    pub source: u16,
+    pub index: u32,
+    pub position: Option<usize>,
+    /// Span en cours quand le log a été écrit (vide s'il n'est pas connu).
+    pub span_id: String,
+    pub ts: Option<i64>,
+    pub level: String,
+    pub message: String,
+}
+
+/// Champs d'un span repris dans `TraceSpan` : pas répétés dans ses attributs.
+const SPAN_FIELDS: [&str; 15] = [
+    "timestamp",
+    "level",
+    "message",
+    "type",
+    "service",
+    "name",
+    "kind",
+    "operation",
+    "duration",
+    "status",
+    "traceId",
+    "spanId",
+    "parentSpanId",
+    SOURCE_COLUMN,
+    PARSER_COLUMN,
+];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValueCount {
     pub value: String,
@@ -283,6 +351,7 @@ impl FieldAccess for Ctx<'_> {
 fn io_error(path: &str, e: io::Error) -> Error {
     let code = match e.kind() {
         io::ErrorKind::NotFound => ErrorCode::FileNotFound,
+        io::ErrorKind::Interrupted => return ErrorCode::Cancelled.into(),
         _ => ErrorCode::ReadFailed,
     };
     Error::new(code).subject(path).detail(e)
@@ -305,7 +374,7 @@ impl View {
             last_scan: None,
             scan_interval: FOLDER_SCAN_INTERVAL,
         };
-        let _progress = progress::begin(specs.iter().map(|s| s.path.as_str()));
+        let _progress = progress::begin_cancellable(specs.iter().map(|s| s.path.as_str()));
         for spec in specs {
             view.slots.push(Self::load(spec)?);
         }
@@ -385,7 +454,7 @@ impl View {
         if self.slots.len() >= usize::from(u16::MAX) {
             return Err(ErrorCode::TooManySources.into());
         }
-        let _progress = progress::begin([spec.path.as_str()]);
+        let _progress = progress::begin_cancellable([spec.path.as_str()]);
         self.slots.push(Self::load(spec)?);
         self.rebuild()
     }
@@ -485,6 +554,124 @@ impl View {
         })
     }
 
+    /// Trace de l'évènement désigné : les évènements de même `traceId` (colonne `traceId`,
+    /// sans tenir compte de la casse, ou colonne de corrélation), spans et logs séparés.
+    /// `None` si l'évènement n'a pas d'identifiant de trace.
+    pub fn trace(&self, source: usize, index: usize, limit: usize) -> Option<Trace> {
+        let columns: Vec<usize> = self
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                c.special == Special::Correlation || is_correlation(&c.column.name, "traceid")
+            })
+            .map(|(i, _)| i)
+            .collect();
+        // Premier identifiant non vide de l'évènement (colonne `traceId` ou de corrélation).
+        let id_matches = |src: usize, entry: &Entry, wanted: &str| {
+            columns
+                .iter()
+                .map(|&c| self.cell(c, src, entry))
+                .find(|v| !v.is_empty())
+                .is_some_and(|v| v == wanted)
+        };
+        let entry = self.slots.get(source)?.source.entries().get(index)?;
+        let trace_id = columns
+            .iter()
+            .map(|&c| self.cell(c, source, entry))
+            .find(|v| !v.is_empty())?
+            .into_owned();
+        let matching: Vec<usize> = (0..self.order.len())
+            .into_par_iter()
+            .filter(|&pos| {
+                let r = self.order[pos];
+                id_matches(usize::from(r.src), self.entry(r), &trace_id)
+            })
+            .collect();
+
+        let col = |name: &str| self.column_index(name);
+        let [level, message, span_id, parent, duration, service, kind, operation, status] = [
+            "level",
+            "message",
+            "spanId",
+            "parentSpanId",
+            "duration",
+            "service",
+            "kind",
+            "operation",
+            "status",
+        ]
+        .map(col);
+        let mut trace = Trace {
+            trace_id,
+            spans: Vec::new(),
+            logs: Vec::new(),
+            truncated: matching.len() > limit,
+        };
+        for &pos in matching.iter().take(limit) {
+            let r = self.order[pos];
+            let src = usize::from(r.src);
+            let entry = self.entry(r);
+            let text = |c: Option<usize>| {
+                c.map_or(String::new(), |c| self.cell(c, src, entry).into_owned())
+            };
+            let position = self.filtered.binary_search(&(pos as u32)).ok();
+            let ts = entry.ts.map(|t| t + self.slots[src].offset_ms);
+            let span = text(span_id);
+            let ms = text(duration).trim().parse::<f64>().ok();
+            match (ts, ms) {
+                (Some(start), Some(duration)) if !span.is_empty() => {
+                    let attributes = self
+                        .columns
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, c)| {
+                            c.special == Special::None
+                                && !SPAN_FIELDS.contains(&c.column.name.as_str())
+                        })
+                        .filter_map(|(i, c)| {
+                            let value = self.cell(i, src, entry);
+                            (!value.is_empty())
+                                .then(|| (c.column.name.clone(), truncate_to(&value, 4000)))
+                        })
+                        .take(60)
+                        .collect();
+                    trace.spans.push(TraceSpan {
+                        source: r.src,
+                        index: r.idx,
+                        position,
+                        span_id: span,
+                        parent_span_id: text(parent),
+                        name: truncate_to(&text(message), 500),
+                        service: text(service),
+                        kind: text(kind),
+                        operation: text(operation),
+                        status: text(status),
+                        level: text(level),
+                        start,
+                        duration,
+                        attributes,
+                    });
+                }
+                _ => {
+                    let message = Some(text(message))
+                        .filter(|m| !m.is_empty())
+                        .unwrap_or_else(|| entry.text().lines().next().unwrap_or("").to_owned());
+                    trace.logs.push(TraceLog {
+                        source: r.src,
+                        index: r.idx,
+                        position,
+                        span_id: span,
+                        ts,
+                        level: text(level),
+                        message: truncate_to(&message, 300),
+                    });
+                }
+            }
+        }
+        Some(trace)
+    }
+
     pub fn set_query(&mut self, query: Query) -> Result<()> {
         self.compiled = self.compile(&query)?;
         self.query = query;
@@ -546,7 +733,16 @@ impl View {
             spec,
             excluded: HashSet::new(),
         });
+        let _progress = progress::begin_cancellable([]);
         self.scan_folders();
+        // Annulé : le dossier n'est pas suivi (il serait relu au prochain parcours).
+        if progress::cancelled() {
+            let index = self.folders.len() - 1;
+            self.folders.pop();
+            self.slots.retain(|s| s.folder != Some(index));
+            self.rebuild()?;
+            return Err(ErrorCode::Cancelled.into());
+        }
         self.rebuild()
     }
 
@@ -606,7 +802,7 @@ impl View {
             let names: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
             let _progress = progress::begin(names.iter().map(String::as_str));
             for path in files {
-                if self.slots.len() >= usize::from(u16::MAX) {
+                if self.slots.len() >= usize::from(u16::MAX) || progress::cancelled() {
                     return added;
                 }
                 let Some(profile) = folder_profile(&folder.spec, &path) else {
@@ -1217,28 +1413,58 @@ impl View {
 
     /// Valeurs les plus fréquentes d'une colonne, sur toute la vue ou sur la vue filtrée.
     pub fn distinct_values(&self, column: &str, limit: usize, filtered: bool) -> Vec<ValueCount> {
+        self.distinct_values_matching(column, limit, filtered, None)
+    }
+
+    /// Comme [`View::distinct_values`], limité aux valeurs qui contiennent `search` (sans
+    /// tenir compte de la casse) : retrouver un identifiant parmi des centaines de milliers.
+    /// Seules les `limit` premières valeurs sont triées et copiées.
+    pub fn distinct_values_matching(
+        &self,
+        column: &str,
+        limit: usize,
+        filtered: bool,
+        search: Option<&str>,
+    ) -> Vec<ValueCount> {
         let Some(index) = self.column_index(column) else {
             return Vec::new();
         };
+        let search = search
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .and_then(|s| {
+                regex::RegexBuilder::new(&regex::escape(s))
+                    .case_insensitive(true)
+                    .build()
+                    .ok()
+            });
         let counts = if filtered {
-            let refs = self
+            let refs: Vec<Ref> = self
                 .filtered
                 .par_iter()
-                .map(|&pos| self.order[pos as usize]);
-            self.count_values(index, refs)
+                .map(|&pos| self.order[pos as usize])
+                .collect();
+            self.count_values(index, &refs, search.as_ref())
         } else {
-            self.count_values(index, self.order.par_iter().copied())
+            self.count_values(index, &self.order, search.as_ref())
         };
-        let mut values: Vec<ValueCount> = counts
+        let mut values = counts;
+        let order = |a: &(Cow<str>, usize), b: &(Cow<str>, usize)| {
+            b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))
+        };
+        if values.len() > limit && limit > 0 {
+            // Les `limit` premières seulement : pas de tri complet de 900 000 valeurs uniques.
+            values.select_nth_unstable_by(limit - 1, order);
+        }
+        values.truncate(limit);
+        values.sort_unstable_by(order);
+        values
             .into_iter()
             .map(|(value, count)| ValueCount {
                 value: truncate(&value),
                 count,
             })
-            .collect();
-        values.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.value.cmp(&b.value)));
-        values.truncate(limit);
-        values
+            .collect()
     }
 
     /// Répartition dans le temps de la vue filtrée, en `max_buckets` intervalles au plus,
@@ -1309,22 +1535,49 @@ impl View {
         }
     }
 
+    /// Nombre d'occurrences de chaque valeur. Peu de valeurs différentes (niveaux, sources) :
+    /// une table de hachage par fil. Presque toutes différentes (identifiants de corrélation
+    /// sur des centaines de milliers de lignes) : tri parallèle puis comptage des suites,
+    /// bien plus rapide que de fusionner d'énormes tables. Un échantillon décide.
     fn count_values(
         &self,
         column: usize,
-        refs: impl ParallelIterator<Item = Ref>,
-    ) -> HashMap<Cow<'_, str>, usize> {
-        refs.fold(HashMap::<Cow<str>, usize>::new, |mut map, r| {
-            let value = self.cell(column, usize::from(r.src), self.entry(r));
-            *map.entry(value).or_default() += 1;
-            map
-        })
-        .reduce(HashMap::new, |mut a, b| {
-            for (k, v) in b {
-                *a.entry(k).or_default() += v;
+        refs: &[Ref],
+        search: Option<&regex::Regex>,
+    ) -> Vec<(Cow<'_, str>, usize)> {
+        let value = |r: &Ref| self.cell(column, usize::from(r.src), self.entry(*r));
+        let keep = |v: &Cow<str>| search.is_none_or(|re| re.is_match(v));
+        let sample = &refs[..refs.len().min(2048)];
+        let distinct: HashSet<Cow<str>> = sample.iter().map(value).collect();
+        if distinct.len() * 4 <= sample.len().max(1) {
+            return refs
+                .par_iter()
+                .fold(HashMap::<Cow<str>, usize>::new, |mut map, r| {
+                    let v = value(r);
+                    if keep(&v) {
+                        *map.entry(v).or_default() += 1;
+                    }
+                    map
+                })
+                .reduce(HashMap::new, |mut a, b| {
+                    for (k, v) in b {
+                        *a.entry(k).or_default() += v;
+                    }
+                    a
+                })
+                .into_iter()
+                .collect();
+        }
+        let mut values: Vec<Cow<str>> = refs.par_iter().map(value).filter(keep).collect();
+        values.par_sort_unstable();
+        let mut counts: Vec<(Cow<str>, usize)> = Vec::new();
+        for v in values {
+            match counts.last_mut() {
+                Some((last, count)) if *last == v => *count += 1,
+                _ => counts.push((v, 1)),
             }
-            a
-        })
+        }
+        counts
     }
 
     fn column_index(&self, name: &str) -> Option<usize> {
@@ -1545,6 +1798,37 @@ mod tests {
         );
         let sources = view.distinct_values(SOURCE_COLUMN, 10, false);
         assert_eq!(sources.len(), 2);
+        // Recherche sans tenir compte de la casse, puis les plus fréquentes d'abord.
+        let errors = view.distinct_values_matching("level", 10, false, Some("err"));
+        assert_eq!(
+            errors,
+            [ValueCount {
+                value: "ERROR".into(),
+                count: 1
+            }]
+        );
+        let top = view.distinct_values_matching("message", 2, false, Some(""));
+        assert_eq!(
+            top.iter().map(|v| v.value.as_str()).collect::<Vec<_>>(),
+            ["a", "b"]
+        );
+    }
+
+    #[test]
+    fn lists_correlation_values_with_a_search() {
+        let dir = tempfile::tempdir().unwrap();
+        let lines: String = (0..500)
+            .map(|i| format!("{{\"@t\":\"2024-06-16T09:00:00Z\",\"@m\":\"m\",\"CorrelationId\":\"req-{i:04}\"}}\n"))
+            .collect();
+        let path = write(dir.path(), "app.json", &lines);
+        let mut view = View::open(&[spec(&path, FormatKind::Json)]).unwrap();
+        view.set_correlation(&["correlationId".into()]).unwrap();
+        let all = view.distinct_values(CORRELATION_COLUMN, 200, false);
+        assert_eq!(all.len(), 200);
+        let found = view.distinct_values_matching(CORRELATION_COLUMN, 200, false, Some("REQ-042"));
+        let values: Vec<&str> = found.iter().map(|v| v.value.as_str()).collect();
+        assert_eq!(values.len(), 10);
+        assert_eq!(values[0], "req-0420");
     }
 
     #[test]
@@ -1652,6 +1936,92 @@ mod tests {
         let related = view.related(1, 0, 10).unwrap();
         assert_eq!(related.events[0].position, None);
         assert_eq!(view.related(0, 1, 10).unwrap().events[0].position, Some(0));
+    }
+
+    #[test]
+    fn gathers_the_spans_and_logs_of_a_trace() {
+        use crate::stream;
+        let line = |json: serde_json::Value| json.to_string() + "\n";
+        let spans = [
+            line(
+                serde_json::json!({"timestamp": 1_792_395_661_000u64, "message": "GET /api/orders", "type": "span",
+                "service": "api", "kind": "server", "duration": 182.4, "traceId": "t1",
+                "spanId": "s1", "http.route": "api/orders"}),
+            ),
+            line(
+                serde_json::json!({"timestamp": 1_792_395_661_020u64, "message": "SELECT * FROM Orders",
+                "type": "span", "kind": "client", "operation": "db", "duration": 34.5,
+                "status": "error", "level": "ERROR", "traceId": "t1", "spanId": "s2",
+                "parentSpanId": "s1"}),
+            ),
+            line(
+                serde_json::json!({"timestamp": 1_792_395_661_060u64, "message": "Commande lue", "type": "log",
+                "traceId": "t1", "spanId": "s1"}),
+            ),
+            line(
+                serde_json::json!({"timestamp": 1_792_395_662_000u64, "message": "Autre", "type": "span",
+                "duration": 3, "traceId": "t2", "spanId": "s9"}),
+            ),
+        ]
+        .concat();
+        stream::append(
+            "test-trace-otel",
+            FormatKind::Json,
+            "otlp",
+            "t",
+            spans.as_bytes(),
+            4,
+        );
+        // Log d'un fichier Serilog : `TraceId`, avec une majuscule.
+        let serilog = line(serde_json::json!({"@t": "2026-10-19T07:41:01.100Z",
+            "@mt": "Paiement refusé", "@l": "Warning", "TraceId": "t1"}));
+        stream::append(
+            "test-trace-app",
+            FormatKind::Json,
+            "http",
+            "t",
+            serilog.as_bytes(),
+            1,
+        );
+        let view = View::open(&[
+            spec(Path::new("stream://test-trace-otel"), FormatKind::Json),
+            spec(Path::new("stream://test-trace-app"), FormatKind::Json),
+        ])
+        .unwrap();
+
+        let trace = view.trace(0, 2, 100).unwrap();
+        assert_eq!(trace.trace_id, "t1");
+        assert!(!trace.truncated);
+        let spans: Vec<_> = trace
+            .spans
+            .iter()
+            .map(|s| (s.span_id.as_str(), s.start))
+            .collect();
+        assert_eq!(
+            spans,
+            [("s1", 1_792_395_661_000), ("s2", 1_792_395_661_020)]
+        );
+        let sql = &trace.spans[1];
+        assert_eq!(sql.parent_span_id, "s1");
+        assert_eq!(sql.duration, 34.5);
+        assert_eq!(
+            (sql.operation.as_str(), sql.status.as_str()),
+            ("db", "error")
+        );
+        assert_eq!(
+            trace.spans[0].attributes,
+            [("http.route".into(), "api/orders".into())]
+        );
+        let logs: Vec<_> = trace
+            .logs
+            .iter()
+            .map(|l| (l.message.as_str(), l.span_id.as_str()))
+            .collect();
+        assert_eq!(logs, [("Commande lue", "s1"), ("Paiement refusé", "")]);
+        assert_eq!(trace.logs[1].level, "WARN");
+        assert!(view.trace(0, 0, 1).unwrap().truncated);
+        stream::remove("test-trace-otel");
+        stream::remove("test-trace-app");
     }
 
     #[test]

@@ -41,6 +41,7 @@ export const fr = {
     openHint: 'Ouvrir ({shortcut})',
     newTab: 'Nouvel onglet ({shortcut})',
     settings: 'Réglages ({shortcut})',
+    help: 'Aide (F1) : prise en main et guides d’intégration',
     theme: 'Thème : {theme}',
     renameHint: 'Double-clic pour renommer',
     closeTab: 'Fermer',
@@ -81,6 +82,7 @@ export const fr = {
 
   empty: {
     title: 'Ouvrez un ou plusieurs fichiers de log',
+    integrate: 'Comment envoyer les logs de vos applications à Loggy ?',
     emptyTab: 'Onglet vide',
     text: 'Glissez-déposez vos fichiers ou dossiers ici, ou utilisez les boutons ci-dessous. Un dossier est suivi : ses nouveaux fichiers de log sont ajoutés automatiquement. Plusieurs fichiers ouverts ensemble sont fusionnés dans une même vue, triés par heure : idéal pour voir comment vos applications ont réagi autour d’un même évènement.',
     choose: 'Choisir des fichiers',
@@ -151,6 +153,7 @@ export const fr = {
     listening: 'À l’écoute : {addresses}',
     stopped: 'Réception désactivée',
     examples: 'Exemples',
+    guides: 'Guides d’intégration par technologie (Serilog, NLog, OpenTelemetry, syslog…)',
     streams: 'Flux reçus',
     waiting: 'En attente de logs sur {address}…',
     events: { one: '{count} évènement', other: '{count} évènements' },
@@ -191,6 +194,17 @@ export const fr = {
     reading: 'Lecture de {name}',
     finishing: 'Tri et indexation…',
     size: '{done} sur {total}',
+    cancel: 'Annuler',
+    cancelHint: 'Annuler l’ouverture (Échap)',
+    cancelling: 'Annulation…',
+    cancelled: 'Ouverture annulée',
+    restoreCancelled: 'Ouverture annulée : {count} onglet(s) rouvert(s) sur {total}',
+  },
+
+  focus: {
+    enter: 'Mode focus : la liste des évènements en plein écran ({shortcut})',
+    leave: 'Quitter le mode focus (Échap)',
+    hint: 'Mode focus · Échap ou {shortcut} pour revenir',
   },
 
   toolbar: {
@@ -207,6 +221,11 @@ export const fr = {
   },
 
   filters: {
+    searchValues: 'Rechercher une valeur…',
+    noValues: 'Aucune valeur ne correspond.',
+    listLimited:
+      'Seules les {count} valeurs les plus fréquentes sont listées : précisez la recherche.',
+    noList: 'Pas de liste de valeurs pour cette colonne : choisissez une autre condition.',
     title: 'Filtres',
     add: 'Filtre',
     newFilter: 'Nouveau filtre',
@@ -236,6 +255,8 @@ export const fr = {
   },
 
   columns: {
+    useAsCorrelation: 'Utiliser comme identifiant de corrélation',
+    stopCorrelation: 'Ne plus utiliser comme identifiant de corrélation',
     raw: 'Évènement complet',
     line: 'N° de ligne',
     source: 'Source',
@@ -263,6 +284,7 @@ export const fr = {
     exclude: 'Exclure « {value} »',
     windowAround: 'Fenêtre ±{window} autour',
     followId: 'Suivre cet identifiant',
+    showTrace: 'Voir la trace (cascade de la requête)',
     copyValue: 'Copier la valeur',
   },
 
@@ -303,6 +325,8 @@ export const fr = {
     relatedMore: '… et {count} de plus',
     relatedHidden: 'Masqué par les filtres',
     relatedFollow: 'Filtrer sur cet identifiant',
+    relatedTrace: 'Trace',
+    relatedTraceHint: 'Voir la cascade de la requête dans le panneau Trace',
     relatedSelf: 'cet évènement',
   },
 
@@ -318,10 +342,12 @@ export const fr = {
     panels: 'Panneaux',
     left: 'à gauche',
     right: 'à droite',
-    bottom: 'en bas',
+    bottom: 'sous la grille',
+    footer: 'en bas de la fenêtre',
     dockLeft: 'Ancrer à gauche',
     dockRight: 'Ancrer à droite',
-    dockBottom: 'Ancrer en bas',
+    dockBottom: 'Ancrer sous la grille',
+    dockFooter: 'Ancrer en bas de la fenêtre',
     hidePanel: 'Masquer le panneau',
     splitStacked: 'Afficher séparément, en dessous',
     splitBeside: 'Afficher séparément, à droite',
@@ -339,6 +365,42 @@ export const fr = {
     sources: 'Sources',
     detail: 'Détail',
     stats: 'Statistiques',
+    trace: 'Trace',
+  },
+
+  /** Panneau Trace : cascade d'une requête (spans OpenTelemetry et logs liés). */
+  trace: {
+    placeholder:
+      'Sélectionnez un span ou un log portant un traceId pour voir le déroulement de sa requête.',
+    noTraceId: 'Cet évènement n’a pas d’identifiant de trace (traceId).',
+    noSpans:
+      'Aucun span pour cette trace : seuls ses logs sont affichés. Envoyez les traces OpenTelemetry de l’application pour voir la cascade.',
+    setup: 'Configurer OpenTelemetry',
+    truncated: 'Trace très longue : seuls les {count} premiers évènements sont affichés.',
+    copyId: 'Copier l’identifiant de trace',
+    spans: { one: '{count} span', other: '{count} spans' },
+    services: { one: '{count} service', other: '{count} services' },
+    errors: { one: '{count} erreur', other: '{count} erreurs' },
+    critical: 'Chemin critique',
+    criticalHint: 'Met en évidence les spans qui déterminent la durée totale de la requête.',
+    zoomIn: 'Zoomer (Ctrl + molette)',
+    zoomOut: 'Dézoomer',
+    zoomReset: 'Revenir à la trace entière',
+    zoomHint: 'Ctrl + molette pour zoomer · clic : sélectionner dans la grille',
+    follow: 'Filtrer la grille',
+    followHint: 'Ne garder dans la grille que les évènements de cette trace',
+    logs: 'Logs',
+    expand: 'Déplier',
+    collapse: 'Replier',
+    at: 'à +{offset}',
+    error: 'Erreur',
+    operation: {
+      http: 'HTTP',
+      db: 'Base de données',
+      rpc: 'RPC',
+      messaging: 'Messages',
+      internal: 'Interne',
+    },
   },
 
   sources: {
@@ -484,6 +546,11 @@ export const fr = {
       title: 'Colonnes de la vue « {title} »',
       hint: 'Les propriétés découvertes dans les fichiers (log4j, IIS…) sont masquées par défaut. Les choix s’appliquent à toutes les vues ; les largeurs se règlent en glissant le bord des en-têtes.',
       resetWidths: 'Réinitialiser les largeurs',
+      correlation: 'Corrélation',
+      correlationHint:
+        'Identifiant de corrélation : réuni dans la colonne « Corrélation » et suivi d’une source à l’autre',
+      correlationVia:
+        'Reconnue comme identifiant de corrélation par le nom « {name} » (cliquer pour le retirer)',
       kinds: {
         pattern: 'format',
         custom: 'regex personnalisée',
@@ -623,6 +690,7 @@ export const fr = {
     invalidArguments: 'Requête invalide',
     accessDenied: 'Accès refusé : {subject} est hors des dossiers autorisés',
     unauthorized: 'Jeton d’accès absent ou incorrect',
+    cancelled: 'Ouverture annulée',
     unknown: 'Erreur inattendue',
     withDetail: '{message} : {detail}',
   },

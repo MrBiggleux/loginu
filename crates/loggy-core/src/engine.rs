@@ -284,6 +284,10 @@ impl Engine {
             }
             "list_streams" => json(stream::list()),
             "progress" => json(progress::snapshot()),
+            "cancel_progress" => {
+                progress::cancel();
+                json(())
+            }
             "remove_stream" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -398,6 +402,17 @@ impl Engine {
                 let a: A = parse(args)?;
                 json(self.with(a.id, |v| v.related(a.source, a.index, a.limit))?)
             }
+            "trace" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: u32,
+                    source: usize,
+                    index: usize,
+                    limit: usize,
+                }
+                let a: A = parse(args)?;
+                json(self.with(a.id, |v| v.trace(a.source, a.index, a.limit))?)
+            }
             "distinct_values" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -406,9 +421,13 @@ impl Engine {
                     limit: usize,
                     #[serde(default)]
                     filtered: bool,
+                    #[serde(default)]
+                    search: Option<String>,
                 }
                 let a: A = parse(args)?;
-                json(self.with(a.id, |v| v.distinct_values(&a.column, a.limit, a.filtered))?)
+                json(self.with(a.id, |v| {
+                    v.distinct_values_matching(&a.column, a.limit, a.filtered, a.search.as_deref())
+                })?)
             }
             "histogram" => {
                 #[derive(Deserialize)]

@@ -14,6 +14,9 @@ import { Toasts } from './components/Toasts';
 import { BusyIndicator } from './components/BusyIndicator';
 import { TooltipLayer } from './components/TooltipLayer';
 import { ServerFileBrowser } from './components/ServerFileBrowser';
+import { HelpDialog } from './components/help/HelpDialog';
+import { useHelp } from './store/help';
+import { useLayout } from './store/layout';
 
 export function App() {
   const theme = useTheme();
@@ -21,6 +24,14 @@ export function App() {
   const animate = useSettings((s) => s.animateNewLines);
   const pollInterval = useSettings((s) => s.pollInterval);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const helpOpen = useHelp((s) => s.open);
+  // Mode focus : seulement pour un onglet qui affiche des évènements.
+  const canFocus = !!tab && tab.sources.length > 0;
+  const focus = useLayout((s) => s.focus) && canFocus;
+
+  useEffect(() => {
+    if (!canFocus) useLayout.getState().setFocus(false);
+  }, [canFocus]);
 
   // Abonnements au moteur : mises à jour des fichiers et glisser-déposer.
   useEffect(() => {
@@ -60,6 +71,18 @@ export function App() {
       } else if (matches(e, 'settings')) {
         e.preventDefault();
         setSettingsOpen((v) => !v);
+      } else if (matches(e, 'focus')) {
+        e.preventDefault();
+        const layout = useLayout.getState();
+        layout.setFocus(!layout.focus);
+      } else if (e.key === 'Escape' && leavesFocus(e)) {
+        e.preventDefault();
+        useLayout.getState().setFocus(false);
+      } else if (e.key === 'F1') {
+        e.preventDefault();
+        const help = useHelp.getState();
+        if (help.open) help.close();
+        else help.show();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => (dropIntoActive = e.shiftKey);
@@ -72,12 +95,15 @@ export function App() {
   }, []);
 
   return (
-    <div className={`app${animate ? '' : ' reduce-motion'}`}>
+    <div className={`app${animate ? '' : ' reduce-motion'}${focus ? ' focus-mode' : ''}`}>
       <BusyIndicator />
       <TooltipLayer />
-      <TitleBar isDark={theme === 'dark'} onOpenSettings={() => setSettingsOpen(true)} />
+      {!focus && (
+        <TitleBar isDark={theme === 'dark'} onOpenSettings={() => setSettingsOpen(true)} />
+      )}
       {tab ? <Workspace key={tab.id} tab={tab} /> : <EmptyState />}
       {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
+      {helpOpen && <HelpDialog />}
       <Toasts />
       {backend.kind === 'server' && <ServerFileBrowser />}
     </div>
@@ -85,3 +111,14 @@ export function App() {
 }
 
 let dropIntoActive = false;
+
+/**
+ * Échap quitte le mode focus, sauf s'il sert déjà ailleurs : champ de saisie, menu, boîte
+ * de dialogue, ouverture à annuler, sélection de lignes à effacer (`preventDefault`).
+ */
+function leavesFocus(e: KeyboardEvent) {
+  if (!useLayout.getState().focus || e.defaultPrevented || useViews.getState().busy) return false;
+  const target = e.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable="true"]')) return false;
+  return !document.querySelector('.popover, [role="dialog"]');
+}

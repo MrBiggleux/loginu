@@ -4,7 +4,8 @@ import { columnLabel } from '../lib/labels';
 import { spanCount, toSpans } from '../lib/groupLayout';
 import { TEXT_COLUMN, type ExportFormat } from '../lib/types';
 import { isColumnVisible, useSettings } from './settings';
-import { tabTitle, useViews, type ViewTab } from './views';
+import { useLayout } from './layout';
+import { tabTitle, useViews, type Selection, type ViewTab } from './views';
 
 /** Groupe du filtre « Suivre cet identifiant » (un seul à la fois). */
 export const CORRELATION_GROUP = 'correlation';
@@ -25,6 +26,14 @@ export async function openFolder(addToActive = false) {
   if (!path) return;
   const { activeId, openPaths } = useViews.getState();
   await openPaths([path], addToActive ? (activeId ?? undefined) : undefined);
+}
+
+/** Sélectionne un évènement et affiche sa trace dans le panneau Trace. */
+export function showTrace(tab: ViewTab, selection: Selection) {
+  useViews.getState().select(tab.id, selection);
+  // La trace demandée doit être visible : le mode focus masque les panneaux.
+  useLayout.getState().setFocus(false);
+  useLayout.getState().reveal('trace');
 }
 
 /**

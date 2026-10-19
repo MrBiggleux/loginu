@@ -5,6 +5,7 @@ import {
   Copy,
   Filter,
   FilterX,
+  GanttChart,
   ListTree,
   Eye,
   EyeOff,
@@ -21,6 +22,7 @@ import { useRows } from '../hooks/useRows';
 import { backend } from '../lib/backend';
 import { rowHeight } from '../hooks/useTheme';
 import { languageInfo, useT } from '../i18n';
+import { canCorrelate, correlationMatch, toggleCorrelation } from '../lib/correlation';
 import { columnLabel } from '../lib/labels';
 import { sourceColor } from '../lib/presets';
 import { compileRules, levelTone, styleToCss, type RowFormat } from '../lib/rules';
@@ -36,7 +38,7 @@ import { durationLabel, timeWindow, TIME_GROUP } from '../lib/timeWindow';
 import { groupLayout, itemAt } from '../lib/groupLayout';
 import { isMarked, normalize, toggleMark } from '../lib/marks';
 import { isModKey } from '../lib/shortcuts';
-import { copyMarked, followId, markedCount } from '../store/actions';
+import { copyMarked, followId, markedCount, showTrace } from '../store/actions';
 import {
   CORRELATION_COLUMN,
   PARSER_COLUMN,
@@ -270,8 +272,14 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     if (e.key === 'Escape') {
       // Échap ferme d'abord un menu ouvert (géré par le menu lui-même).
       if (document.querySelector('.popover')) return;
-      if (tab.marked.length > 0) setMarks(tab.id, [], null);
-      else select(tab.id, null);
+      // `preventDefault` : Échap a servi (le mode focus n'est pas quitté du même coup).
+      if (tab.marked.length > 0) {
+        e.preventDefault();
+        setMarks(tab.id, [], null);
+      } else if (tab.selected) {
+        e.preventDefault();
+        select(tab.id, null);
+      }
       return;
     }
     if (isModKey(e) && !e.shiftKey && e.key.toLowerCase() === 'a' && count > 0) {
@@ -662,6 +670,14 @@ export function Highlighted({ text, ranges }: { text: string; ranges?: Range16[]
   );
 }
 
+/** La ligne porte-t-elle un identifiant de trace (colonne `traceId` ou de corrélation) ? */
+function hasTraceId(tab: ViewTab, row: LogRow) {
+  return tab.columns.some(
+    (c, i) =>
+      (c.name === CORRELATION_COLUMN || c.name.toLowerCase() === 'traceid') && !!row.cells[i],
+  );
+}
+
 /** Menu contextuel d'une cellule : filtrer sur la valeur, fenêtre de temps, copie. */
 function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClose: () => void }) {
   const value = menu.row.cells[menu.column.index] ?? '';
@@ -716,6 +732,13 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
             icon={<Waypoints size={13} />}
             label={t('table.followId')}
             onClick={run(() => followId(tab, value.trim()))}
+          />
+        )}
+        {hasTraceId(tab, menu.row) && (
+          <MenuItem
+            icon={<GanttChart size={13} />}
+            label={t('table.showTrace')}
+            onClick={run(() => showTrace(tab, { source: menu.row.source, index: menu.row.index }))}
           />
         )}
         <MenuItem
@@ -825,6 +848,21 @@ function HeaderMenu({
           label={t('columns.hide')}
           onClick={run(() => settings.setColumnVisible(column.name, false))}
         />
+        {canCorrelate(column.name) && (
+          <MenuItem
+            icon={<Waypoints size={13} />}
+            label={
+              correlationMatch(column.name, settings.correlationColumns)
+                ? t('columns.stopCorrelation')
+                : t('columns.useAsCorrelation')
+            }
+            onClick={run(() =>
+              settings.set({
+                correlationColumns: toggleCorrelation(column.name, settings.correlationColumns),
+              }),
+            )}
+          />
+        )}
         {hidden.length > 0 && (
           <>
             <div className="menu-separator" />

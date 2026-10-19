@@ -284,6 +284,10 @@ impl Source {
         file.seek(SeekFrom::Start(self.offset))?;
         let mut buffer = Vec::new();
         while self.offset < len {
+            // Ouverture annulée par l'utilisateur : la source, incomplète, est abandonnée.
+            if progress::cancelled() {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            }
             let want = (len - self.offset).min(READ_CHUNK);
             buffer.clear();
             let read = (&mut file).take(want).read_to_end(&mut buffer)?;

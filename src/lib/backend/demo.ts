@@ -21,6 +21,7 @@ import type {
   Range16,
   IngestStatus,
   Related,
+  Trace,
   StreamInfo,
   SourceInfo,
   SourceSpec,
@@ -530,6 +531,28 @@ function generateSpans(count: number, from: number) {
       });
       offset += duration + Math.random() * 4;
     }
+    // Requête en échec : la dernière requête SQL échoue, et l'application le journalise.
+    if (failed) {
+      const last = children[children.length - 1];
+      Object.assign(last, { '@l': 'Error', status: 'error' });
+      last['@x'] = 'Microsoft.Data.SqlClient.SqlException: Timeout expired';
+    }
+    const logs = [
+      {
+        '@t': new Date(time + offset * 0.6).toISOString(),
+        ...(failed ? { '@l': 'Error' } : slow ? { '@l': 'Warning' } : {}),
+        '@m': failed
+          ? 'Échec du traitement de la requête'
+          : slow
+            ? 'Requête lente : stock indisponible en cache'
+            : 'Commande chargée',
+        SourceContext: 'Acme.Orders.OrderService',
+        type: 'log',
+        service: 'api-commandes',
+        traceId,
+        spanId: server,
+      },
+    ];
     const total = offset + Math.random() * 6;
     lines.push(
       JSON.stringify({
@@ -550,7 +573,9 @@ function generateSpans(count: number, from: number) {
         'http.request.method': method,
         'http.response.status_code': status,
       }),
-      ...children.map((c) => JSON.stringify(c)),
+      ...[...children, ...logs]
+        .sort((a, b) => String(a['@t']).localeCompare(String(b['@t'])))
+        .map((c) => JSON.stringify(c)),
     );
     time += Math.ceil(total);
   }
@@ -807,18 +832,23 @@ const get = (id: number) => {
 };
 
 /** Lecture simulée, pour voir la barre de progression : quelques étapes par fichier. */
-let demoProgress: Progress = { active: false, done: 0, total: 0, current: '' };
+const idleProgress: Progress = { active: false, done: 0, total: 0, current: '', cancelled: false };
+let demoProgress = { ...idleProgress };
 async function simulateRead(paths: string[]) {
   const size = 2_400_000;
-  demoProgress = { active: true, done: 0, total: size * paths.length, current: '' };
-  for (const path of paths) {
-    demoProgress.current = baseName(path);
-    for (let step = 0; step < 4; step++) {
-      await new Promise((r) => setTimeout(r, 60));
-      demoProgress.done += size / 4;
+  demoProgress = { ...idleProgress, active: true, total: size * paths.length };
+  try {
+    for (const path of paths) {
+      demoProgress.current = baseName(path);
+      for (let step = 0; step < 4; step++) {
+        await new Promise((r) => setTimeout(r, 60));
+        if (demoProgress.cancelled) throw { code: 'cancelled' };
+        demoProgress.done += size / 4;
+      }
     }
+  } finally {
+    demoProgress = { ...idleProgress };
   }
-  demoProgress = { active: false, done: 0, total: 0, current: '' };
 }
 
 const later = <T>(value: T) => new Promise<T>((r) => setTimeout(() => r(value), 15));
@@ -917,6 +947,74 @@ export const demoBackend: Backend = {
     };
   },
 
+  async trace(id, source, index, limit): Promise<Trace | null> {
+    const view = get(id);
+    // Colonnes d'identifiant de trace : `traceId` (sans casse) ou la corrélation.
+    const idColumns = view.columns
+      .map((c) => c.name)
+      .filter((name) => name === CORRELATION_COLUMN || name.toLowerCase() === 'traceid');
+    const idOf = (r: Ref) => idColumns.map((c) => cell(view, c, r)).find(Boolean) ?? '';
+    if (!view.sources[source]?.entries[index]) return null;
+    const traceId = idOf({ src: source, idx: index });
+    if (!traceId) return null;
+    const filtered = new Map(view.filtered.map((pos, i) => [pos, i]));
+    const matching = view.order.flatMap((r, pos) => (idOf(r) === traceId ? [pos] : []));
+    const known = new Set([
+      'timestamp',
+      'level',
+      'message',
+      'type',
+      'service',
+      'name',
+      'kind',
+      'operation',
+      'duration',
+      'status',
+      'traceId',
+      'spanId',
+      'parentSpanId',
+      CORRELATION_COLUMN,
+      SOURCE_COLUMN,
+      PARSER_COLUMN,
+    ]);
+    const trace: Trace = { traceId, spans: [], logs: [], truncated: matching.length > limit };
+    for (const pos of matching.slice(0, limit)) {
+      const r = view.order[pos];
+      const text = (name: string) => cell(view, name, r);
+      const ts = entryTs(view, r);
+      const spanId = text('spanId');
+      const duration = Number(text('duration'));
+      const base = { source: r.src, index: r.idx, position: filtered.get(pos) ?? null };
+      if (spanId && text('duration') && Number.isFinite(duration) && ts !== null) {
+        trace.spans.push({
+          ...base,
+          spanId,
+          parentSpanId: text('parentSpanId'),
+          name: text('message'),
+          service: text('service'),
+          kind: text('kind'),
+          operation: text('operation'),
+          status: text('status'),
+          level: text('level'),
+          start: ts,
+          duration,
+          attributes: view.columns
+            .filter((c) => !known.has(c.name) && text(c.name))
+            .map((c): [string, string] => [c.name, text(c.name)]),
+        });
+      } else {
+        trace.logs.push({
+          ...base,
+          spanId,
+          ts,
+          level: text('level'),
+          message: text('message') || view.sources[r.src].entries[r.idx].raw.split('\n')[0],
+        });
+      }
+    }
+    return trace;
+  },
+
   async startIngest(config) {
     ingest = {
       http: config.http,
@@ -976,6 +1074,10 @@ export const demoBackend: Backend = {
   // Démonstration : les fichiers générés existent, les espaces de travail s'ils ont été
   // enregistrés, et aucun autre chemin.
   progress: async () => ({ ...demoProgress }),
+
+  async cancelProgress() {
+    if (demoProgress.active) demoProgress.cancelled = true;
+  },
 
   pathsExist: async (paths) =>
     paths.map((p) =>
@@ -1152,12 +1254,14 @@ export const demoBackend: Backend = {
     };
   },
 
-  async distinctValues(id, column, limit, filtered = false) {
+  async distinctValues(id, column, limit, filtered = false, search) {
     const view = get(id);
     const counts = new Map<string, number>();
     const refs = filtered ? view.filtered.map((pos) => view.order[pos]) : view.order;
+    const needle = search?.trim().toLowerCase();
     for (const r of refs) {
       const v = cell(view, column, r);
+      if (needle && !v.toLowerCase().includes(needle)) continue;
       counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     return [...counts]

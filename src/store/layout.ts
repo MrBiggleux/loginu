@@ -2,11 +2,19 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 /** Panneaux disponibles (voir components/dock/panels.tsx). */
-export type PanelId = 'sources' | 'detail' | 'stats';
-export type DockSide = 'left' | 'right' | 'bottom';
+export type PanelId = 'sources' | 'detail' | 'stats' | 'trace';
+/**
+ * Zones d'ancrage : à gauche, à droite, sous la grille (`bottom`, largeur partagée avec la
+ * grille, entre les zones latérales) et en bas de la fenêtre (`footer`, toute la largeur,
+ * sous les zones latérales), comme dans Visual Studio.
+ */
+export type DockSide = 'left' | 'right' | 'bottom' | 'footer';
 
-export const PANEL_IDS: PanelId[] = ['sources', 'detail', 'stats'];
-export const DOCK_SIDES: DockSide[] = ['left', 'right', 'bottom'];
+export const PANEL_IDS: PanelId[] = ['sources', 'detail', 'stats', 'trace'];
+export const DOCK_SIDES: DockSide[] = ['left', 'right', 'bottom', 'footer'];
+
+/** Zones du bas : groupes côte à côte, taille = hauteur. */
+export const isHorizontal = (side: DockSide) => side === 'bottom' || side === 'footer';
 
 /**
  * Groupe de panneaux : des onglets, dont un seul est affiché. Les groupes d'une zone sont
@@ -57,7 +65,13 @@ interface LayoutState {
   /** Part des propriétés dans le panneau Détail (0 à 1), pour chaque disposition. */
   detailSplit: Record<DetailLayout, number>;
   drag: Drag | null;
+  /**
+   * Mode focus : la liste des évènements seule, sur toute la fenêtre (sans onglets, barre
+   * d'activité, panneaux ni barre d'état). Non enregistré : chaque démarrage le quitte.
+   */
+  focus: boolean;
 
+  setFocus: (focus: boolean) => void;
   /** Affiche un panneau (groupe ouvert, onglet actif). */
   reveal: (panel: PanelId) => void;
   /** Clic dans la barre d'activité : affiche le panneau, ou replie son groupe s'il est visible. */
@@ -78,6 +92,7 @@ export const SIZE_LIMITS: Record<DockSide, [number, number]> = {
   left: [200, 720],
   right: [200, 720],
   bottom: [110, 900],
+  footer: [110, 900],
 };
 
 /** Part minimale d'un groupe quand on répartit la place entre deux groupes voisins. */
@@ -93,7 +108,8 @@ const group = (panels: PanelId[], open = true): DockGroup => ({
 const defaultAreas = (): Areas => ({
   left: { groups: [group(['sources'])], size: 300 },
   right: { groups: [group(['stats'], false)], size: 340 },
-  bottom: { groups: [group(['detail'], false)], size: 250 },
+  bottom: { groups: [group(['detail', 'trace'], false)], size: 250 },
+  footer: { groups: [], size: 220 },
 });
 
 export const DEFAULT_DETAIL_SPLIT: Record<DetailLayout, number> = { beside: 0.34, stacked: 0.4 };
@@ -116,6 +132,16 @@ export const isPanelVisible = (areas: Areas, panel: PanelId) => {
   const g = at && areas[at.side].groups[at.group];
   return !!g && g.open && g.active === panel;
 };
+
+/**
+ * Part de la zone (0 à 1) de chaque groupe ouvert, dans l'ordre des groupes. Les poids sont
+ * relatifs : un groupe seul occupe toute la zone, quel que soit son poids.
+ */
+export function groupShares(groups: DockGroup[]) {
+  const open = groups.filter((g) => g.open);
+  const total = open.reduce((sum, g) => sum + g.weight, 0);
+  return open.map((g) => (total > 0 ? g.weight / total : 1 / open.length));
+}
 
 /** Une zone est affichée si l'un de ses groupes est ouvert. */
 export const isAreaOpen = (area: DockAreaState) => area.groups.some((g) => g.open);
@@ -151,8 +177,14 @@ export function movePanel(areas: Areas, panel: PanelId, target: DropTarget): Are
   const result: Areas = { ...areas };
   const remaining = source.panels.filter((p) => p !== panel);
   const fromGroups = [...areas[from.side].groups];
-  if (remaining.length === 0) fromGroups.splice(from.group, 1);
-  else
+  if (remaining.length === 0) {
+    fromGroups.splice(from.group, 1);
+    // Sa place revient au groupe voisin (le précédent, sinon le suivant), comme dans
+    // Visual Studio : les autres groupes gardent leur taille.
+    const heir = from.group > 0 ? from.group - 1 : 0;
+    if (fromGroups[heir])
+      fromGroups[heir] = { ...fromGroups[heir], weight: fromGroups[heir].weight + source.weight };
+  } else
     fromGroups[from.group] = {
       ...source,
       panels: remaining,
@@ -203,6 +235,9 @@ export const useLayout = create<LayoutState>()(
         areas: defaultAreas(),
         detailSplit: DEFAULT_DETAIL_SPLIT,
         drag: null,
+        focus: false,
+
+        setFocus: (focus) => set({ focus }),
 
         reveal: (panel) => patch(panel, () => ({ active: panel, open: true })),
 
@@ -255,34 +290,47 @@ export const useLayout = create<LayoutState>()(
       version: 2,
       partialize: (s) => ({ areas: s.areas, detailSplit: s.detailSplit }),
       migrate: (persisted, version) => migrateLayout(persisted, version),
-      // Un panneau ajouté dans une version future rejoint sa zone par défaut.
-      merge: (persisted, current) => {
-        const saved = persisted as Partial<LayoutState> | undefined;
-        const detailSplit = { ...DEFAULT_DETAIL_SPLIT, ...saved?.detailSplit };
-        const areas = saved?.areas;
-        if (!areas || DOCK_SIDES.some((side) => !Array.isArray(areas[side]?.groups))) {
-          return { ...current, detailSplit };
-        }
-        for (const side of DOCK_SIDES) {
-          areas[side].groups = areas[side].groups
-            .map((g) => {
-              const panels = g.panels.filter((p) => PANEL_IDS.includes(p));
-              return { ...g, panels, active: panels.includes(g.active) ? g.active : panels[0] };
-            })
-            .filter((g) => g.panels.length > 0);
-        }
-        const defaults = defaultAreas();
-        for (const panel of PANEL_IDS) {
-          if (!locate(areas, panel)) {
-            const side = sideOf(defaults, panel)!;
-            areas[side].groups.push(group([panel], false));
-          }
-        }
-        return { ...current, areas, detailSplit };
-      },
+      merge: (persisted, current) => mergeLayout(persisted, current),
     },
   ),
 );
+
+/**
+ * Disposition enregistrée, complétée : un panneau ajouté depuis rejoint sa zone par défaut
+ * (replié), une zone ajoutée depuis (bas de la fenêtre) est vide.
+ */
+export function mergeLayout<T extends Pick<LayoutState, 'areas' | 'detailSplit'>>(
+  persisted: unknown,
+  current: T,
+): T {
+  const saved = persisted as Partial<LayoutState> | undefined;
+  const detailSplit = { ...DEFAULT_DETAIL_SPLIT, ...saved?.detailSplit };
+  const areas = saved?.areas;
+  const defaults = defaultAreas();
+  const original: DockSide[] = ['left', 'right', 'bottom'];
+  if (!areas || original.some((side) => !Array.isArray(areas[side]?.groups))) {
+    return { ...current, detailSplit };
+  }
+  // Zone ajoutée depuis (bas de la fenêtre) : vide.
+  for (const side of DOCK_SIDES) {
+    if (!Array.isArray(areas[side]?.groups)) areas[side] = defaults[side];
+  }
+  for (const side of DOCK_SIDES) {
+    areas[side].groups = areas[side].groups
+      .map((g) => {
+        const panels = g.panels.filter((p) => PANEL_IDS.includes(p));
+        return { ...g, panels, active: panels.includes(g.active) ? g.active : panels[0] };
+      })
+      .filter((g) => g.panels.length > 0);
+  }
+  for (const panel of PANEL_IDS) {
+    if (!locate(areas, panel)) {
+      const side = sideOf(defaults, panel)!;
+      areas[side].groups.push(group([panel], false));
+    }
+  }
+  return { ...current, areas, detailSplit };
+}
 
 /** Version 1 : une zone = un seul groupe d'onglets (`panels`, `active`, `open`). */
 interface AreaV1 {
@@ -297,7 +345,8 @@ export function migrateLayout(persisted: unknown, version: number) {
   const state = persisted as { areas?: Record<DockSide, AreaV1> } | undefined;
   if (version >= 2 || !state?.areas) return persisted;
   const areas = {} as Areas;
-  for (const side of DOCK_SIDES) {
+  // Zones de la version 1 (la zone du bas de la fenêtre est ajoutée par `merge`).
+  for (const side of ['left', 'right', 'bottom'] as const) {
     const old = state.areas[side];
     if (!old) return { ...state, areas: undefined };
     areas[side] = {

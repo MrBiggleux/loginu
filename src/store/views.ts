@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
 import { t, type Translate } from '../i18n';
+import { isEngineError } from '../i18n/errors';
 import {
   DEFAULT_FOLDER_PATTERN,
   RAW_PROFILE_ID,
@@ -119,7 +120,12 @@ interface ViewsState {
   busy: boolean;
   /** Opération longue en cours (indicateur d'avancement). */
   busyLabel: string | null;
+  /** Annulation demandée par l'utilisateur pendant l'opération longue. */
+  cancelling: boolean;
   toasts: Toast[];
+
+  /** Annule l'opération longue en cours : les onglets déjà ouverts restent. */
+  cancelBusy: () => Promise<void>;
 
   /**
    * Ouvre des fichiers ou des dossiers (suivis) dans une nouvelle vue, ou dans `into`, ou
@@ -322,7 +328,14 @@ export const useViews = create<ViewsState>()((set, get) => {
     activeId: null,
     busy: false,
     busyLabel: null,
+    cancelling: false,
     toasts: [],
+
+    async cancelBusy() {
+      if (!get().busy || get().cancelling) return;
+      set({ cancelling: true });
+      await backend.cancelProgress().catch(() => undefined);
+    },
 
     async openPaths(paths, into) {
       if (paths.length === 0) return;
@@ -333,6 +346,7 @@ export const useViews = create<ViewsState>()((set, get) => {
             ? t('progress.openFile', { name: baseName(paths[0]) })
             : t('progress.openFiles', { count: paths.length }),
       });
+      let target: ViewTab | undefined;
       try {
         // Un dossier déposé ou choisi est suivi ; un fichier est ouvert.
         const isDir = await backend.classifyPaths(paths);
@@ -346,7 +360,7 @@ export const useViews = create<ViewsState>()((set, get) => {
         );
 
         const active = get().activeId !== null ? tab(get().activeId!) : undefined;
-        let target =
+        target =
           into !== undefined
             ? tab(into)
             : active?.sources.length === 0 && active.folders.length === 0
@@ -354,20 +368,30 @@ export const useViews = create<ViewsState>()((set, get) => {
               : undefined;
         if (target) {
           let info: ViewInfo | undefined;
-          for (const spec of specs) info = await backend.addSource(target.id, spec);
-          if (info) applyInfo(info);
+          try {
+            for (const spec of specs) info = await backend.addSource(target.id, spec);
+          } finally {
+            // Ajout annulé en cours de route : les fichiers déjà ajoutés restent affichés.
+            if (info) applyInfo(info);
+          }
         } else {
           const info = await backend.openView(specs);
           target = newTabState(info);
           const created = target;
           set((s) => ({ tabs: [...s.tabs, created], activeId: info.id }));
         }
-        for (const folder of folders) await get().followFolder(target.id, folder);
+        for (const folder of folders) {
+          if (get().cancelling) throw { code: 'cancelled' };
+          await get().followFolder(target.id, folder);
+        }
         await sendQuery(target.id);
       } catch (error) {
-        get().toast(error);
+        if (isCancelled(error)) {
+          get().toast(t('progress.cancelled'), 'info');
+          if (target) await sendQuery(target.id);
+        } else get().toast(error);
       } finally {
-        set({ busy: false, busyLabel: null });
+        set({ busy: false, busyLabel: null, cancelling: false });
       }
     },
 
@@ -375,12 +399,18 @@ export const useViews = create<ViewsState>()((set, get) => {
       set({ busy: true });
       const missing: string[] = [];
       const created: ViewTab[] = [];
+      let cancelled = false;
       try {
         for (const [index, saved] of file.tabs.entries()) {
           set({
             busyLabel: t('progress.restore', { current: index + 1, total: file.tabs.length }),
           });
-          const view = await openSaved(saved, missing);
+          const view = get().cancelling ? null : await openSaved(saved, missing);
+          // Annulation : les onglets déjà rouverts restent, les suivants sont abandonnés.
+          if (!view) {
+            cancelled = true;
+            break;
+          }
           created.push({
             ...newTabState(view.info),
             customTitle: saved.title || undefined,
@@ -403,10 +433,15 @@ export const useViews = create<ViewsState>()((set, get) => {
           };
         });
         for (const tab of created) await sendQuery(tab.id);
+        if (cancelled)
+          get().toast(
+            t('progress.restoreCancelled', { count: created.length, total: file.tabs.length }),
+            'info',
+          );
       } catch (error) {
         get().toast(error);
       } finally {
-        set({ busy: false, busyLabel: null });
+        set({ busy: false, busyLabel: null, cancelling: false });
       }
       return missing;
     },
@@ -668,6 +703,8 @@ export const useViews = create<ViewsState>()((set, get) => {
         applyInfo(await backend.addFolder(id, spec));
         await sendQuery(id);
       } catch (error) {
+        // Annulé pendant une ouverture : `openPaths` le signale une seule fois.
+        if (isCancelled(error) && get().busy) throw error;
         get().toast(error);
       }
     },
@@ -789,6 +826,18 @@ export const useViews = create<ViewsState>()((set, get) => {
  * dossiers suivis, la pause et le regroupement. Les chemins introuvables vont dans `missing`.
  */
 async function openSaved(saved: WorkspaceTab, missing: string[]) {
+  try {
+    return await openSavedView(saved, missing);
+  } catch (error) {
+    if (isCancelled(error)) return null;
+    throw error;
+  }
+}
+
+/** Erreur du moteur levée par une ouverture annulée (`cancelProgress`). */
+const isCancelled = (error: unknown) => isEngineError(error) && error.code === 'cancelled';
+
+async function openSavedView(saved: WorkspaceTab, missing: string[]) {
   const profiles = useSettings.getState().profiles;
   const specs = await Promise.all(
     saved.sources.map(async (source): Promise<SourceSpec> => {
@@ -804,12 +853,14 @@ async function openSaved(saved: WorkspaceTab, missing: string[]) {
   let info: ViewInfo;
   try {
     info = await backend.openView(specs);
-  } catch {
+  } catch (error) {
+    if (isCancelled(error)) throw error;
     info = await backend.openView([]);
     for (const spec of specs) {
       try {
         info = await backend.addSource(info.id, spec);
-      } catch {
+      } catch (error) {
+        if (isCancelled(error)) return discard(info.id, error);
         // Un flux réseau n'existe qu'une fois reçu : il n'est pas signalé.
         if (!isStreamPath(spec.path)) missing.push(spec.path);
       }
@@ -818,7 +869,8 @@ async function openSaved(saved: WorkspaceTab, missing: string[]) {
   for (const folder of saved.folders) {
     try {
       info = await backend.addFolder(info.id, folderSpec(folder.path, folder));
-    } catch {
+    } catch (error) {
+      if (isCancelled(error)) return discard(info.id, error);
       missing.push(folder.path);
     }
   }
@@ -834,6 +886,12 @@ async function openSaved(saved: WorkspaceTab, missing: string[]) {
     }
   }
   return { info, grouping };
+}
+
+/** Ferme la vue d'un onglet abandonné en cours d'ouverture, puis relève l'erreur. */
+async function discard(id: number, error: unknown): Promise<never> {
+  await backend.closeView(id).catch(() => undefined);
+  throw error;
 }
 
 /** Onglet suivant (`null` : dernier). */

@@ -1,6 +1,7 @@
-import { RotateCcw, X } from 'lucide-react';
+import { RotateCcw, Waypoints, X } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
+import { canCorrelate, correlationMatch, toggleCorrelation } from '../../lib/correlation';
 import { columnLabel } from '../../lib/labels';
 import { DEFAULT_CORRELATION_COLUMNS, isColumnVisible, useSettings } from '../../store/settings';
 import { tabTitle, useActiveTab } from '../../store/views';
@@ -27,17 +28,39 @@ function VisibleColumns() {
     <section className="section">
       <h3>{t('settings.columns.title', { title: tabTitle(tab, t) })}</h3>
       <p className="hint">{t('settings.columns.hint')}</p>
-      {tab.columns.map((c) => (
-        <div key={c.name} className="column-toggle">
-          <Switch
-            on={isColumnVisible(settings, c.name, c.kind)}
-            onChange={(visible) => settings.setColumnVisible(c.name, visible)}
-            label={c.name}
-          />
-          <span>{columnLabel(c.name, t)}</span>
-          <span className="kind">{t(`settings.columns.kinds.${c.kind}`)}</span>
-        </div>
-      ))}
+      {tab.columns.map((c) => {
+        const match = correlationMatch(c.name, settings.correlationColumns);
+        return (
+          <div key={c.name} className="column-toggle">
+            <Switch
+              on={isColumnVisible(settings, c.name, c.kind)}
+              onChange={(visible) => settings.setColumnVisible(c.name, visible)}
+              label={c.name}
+            />
+            <span>{columnLabel(c.name, t)}</span>
+            <span className="kind">{t(`settings.columns.kinds.${c.kind}`)}</span>
+            {canCorrelate(c.name) && (
+              <button
+                className={`correlation-toggle${match ? ' on' : ''}`}
+                aria-pressed={!!match}
+                data-tip={
+                  match && match !== c.name
+                    ? t('settings.columns.correlationVia', { name: match })
+                    : t('settings.columns.correlationHint')
+                }
+                onClick={() =>
+                  settings.set({
+                    correlationColumns: toggleCorrelation(c.name, settings.correlationColumns),
+                  })
+                }
+              >
+                <Waypoints size={12} />
+                {t('settings.columns.correlation')}
+              </button>
+            )}
+          </div>
+        );
+      })}
       <div className="form-actions">
         <button className="btn small" onClick={() => settings.set({ columnWidths: {} })}>
           {t('settings.columns.resetWidths')}

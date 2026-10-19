@@ -4,9 +4,14 @@
 //! Une opération déclare les fichiers qu'elle va lire ([`begin`]) ; les sources signalent
 //! les octets lus et décodés au fil de la lecture. Les opérations simultanées s'additionnent,
 //! et le compteur repart de zéro quand la dernière se termine.
+//!
+//! Une ouverture demandée par l'utilisateur ([`begin_cancellable`]) peut être annulée
+//! ([`cancel`]) : les sources lues par ce fil s'arrêtent entre deux blocs. La surveillance
+//! des fichiers, sur un autre fil, n'est jamais interrompue.
 
+use std::cell::Cell;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -17,6 +22,13 @@ static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static TOTAL: AtomicU64 = AtomicU64::new(0);
 static DONE: AtomicU64 = AtomicU64::new(0);
 static CURRENT: Mutex<String> = Mutex::new(String::new());
+/// Annulation demandée : effacée quand la dernière opération se termine.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// Opérations annulables en cours sur ce fil (elles peuvent s'imbriquer).
+    static CANCELLABLE: Cell<u32> = const { Cell::new(0) };
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,16 +39,24 @@ pub struct Progress {
     pub total: u64,
     /// Fichier en cours de lecture.
     pub current: String,
+    /// Annulation demandée, en cours.
+    pub cancelled: bool,
 }
 
 /// Opération en cours ; elle se termine quand la valeur est abandonnée.
-pub struct Task(());
+pub struct Task {
+    cancellable: bool,
+}
 
 impl Drop for Task {
     fn drop(&mut self) {
+        if self.cancellable {
+            CANCELLABLE.with(|c| c.set(c.get().saturating_sub(1)));
+        }
         if ACTIVE.fetch_sub(1, Ordering::AcqRel) == 1 {
             TOTAL.store(0, Ordering::Relaxed);
             DONE.store(0, Ordering::Relaxed);
+            CANCEL.store(false, Ordering::Release);
             CURRENT.lock().unwrap_or_else(|p| p.into_inner()).clear();
         }
     }
@@ -58,7 +78,28 @@ pub fn begin<'a>(paths: impl IntoIterator<Item = &'a str>) -> Task {
     ACTIVE.fetch_add(1, Ordering::AcqRel);
     let total: u64 = paths.into_iter().map(size_of).sum();
     TOTAL.fetch_add(total, Ordering::Relaxed);
-    Task(())
+    Task { cancellable: false }
+}
+
+/// Comme [`begin`], pour une ouverture que l'utilisateur peut annuler : les lectures de ce
+/// fil s'arrêtent dès que [`cancel`] est appelé.
+pub fn begin_cancellable<'a>(paths: impl IntoIterator<Item = &'a str>) -> Task {
+    let mut task = begin(paths);
+    task.cancellable = true;
+    CANCELLABLE.with(|c| c.set(c.get() + 1));
+    task
+}
+
+/// Demande l'annulation des ouvertures en cours (sans effet s'il n'y en a pas).
+pub fn cancel() {
+    if ACTIVE.load(Ordering::Acquire) > 0 {
+        CANCEL.store(true, Ordering::Release);
+    }
+}
+
+/// La lecture en cours sur ce fil doit-elle s'arrêter ?
+pub(crate) fn cancelled() -> bool {
+    CANCEL.load(Ordering::Acquire) && CANCELLABLE.with(Cell::get) > 0
 }
 
 /// Octets lus et décodés (sans effet hors d'une opération déclarée).
@@ -82,6 +123,7 @@ pub fn snapshot() -> Progress {
         done: DONE.load(Ordering::Relaxed).min(total),
         total,
         current: CURRENT.lock().unwrap_or_else(|p| p.into_inner()).clone(),
+        cancelled: active && CANCEL.load(Ordering::Acquire),
     }
 }
 

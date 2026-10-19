@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  groupShares,
   isAreaOpen,
   isPanelVisible,
   locate,
+  mergeLayout,
   migrateLayout,
   movePanel,
   sideOf,
@@ -70,6 +72,27 @@ describe('disposition des panneaux', () => {
     expect(groups(state().areas, 'right')).toEqual([['stats', 'detail']]);
   });
 
+  it('rend toute la place au groupe restant quand deux groupes côte à côte fusionnent', () => {
+    state().move('trace', { side: 'bottom', place: 'after', group: 0 });
+    expect(state().areas.bottom.groups.map((g) => g.weight)).toEqual([0.5, 0.5]);
+    state().move('trace', { side: 'bottom', place: 'tab', group: 0 });
+    expect(groups(state().areas, 'bottom')).toEqual([['detail', 'trace']]);
+    expect(state().areas.bottom.groups[0].weight).toBe(1);
+    expect(groupShares(state().areas.bottom.groups)).toEqual([1]);
+  });
+
+  it('partage la zone entre les groupes ouverts, quels que soient leurs poids', () => {
+    const g = (weight: number, open = true) => ({
+      panels: ['stats' as const],
+      active: 'stats' as const,
+      open,
+      weight,
+    });
+    expect(groupShares([g(0.5)])).toEqual([1]);
+    expect(groupShares([g(0.5), g(1.5)])).toEqual([0.25, 0.75]);
+    expect(groupShares([g(0.5), g(0.5, false)])).toEqual([1]);
+  });
+
   it('ignore un dépôt qui ne change rien', () => {
     const { areas } = state();
     expect(movePanel(areas, 'sources', { side: 'left', place: 'tab', group: 0 })).toBe(areas);
@@ -94,6 +117,37 @@ describe('disposition des panneaux', () => {
     expect(state().detailSplit).toEqual({ beside: 0.88, stacked: 0.25 });
     state().reset();
     expect(state().detailSplit).toEqual({ beside: 0.34, stacked: 0.4 });
+  });
+
+  it('ancre un panneau en bas de la fenêtre, sur toute la largeur', () => {
+    state().move('trace', { side: 'footer', place: 'area' });
+    expect(locate(state().areas, 'trace')).toEqual({ side: 'footer', group: 0 });
+    expect(isPanelVisible(state().areas, 'trace')).toBe(true);
+    expect(groups(state().areas, 'bottom')).toEqual([['detail']]);
+    state().resize('footer', 5000);
+    expect(state().areas.footer.size).toBe(900);
+  });
+
+  it('complète une disposition enregistrée avant la zone du bas de la fenêtre', () => {
+    const saved = {
+      areas: {
+        left: {
+          groups: [{ panels: ['sources'], active: 'sources', open: true, weight: 1 }],
+          size: 300,
+        },
+        right: { groups: [], size: 340 },
+        bottom: {
+          groups: [{ panels: ['detail'], active: 'detail', open: true, weight: 1 }],
+          size: 250,
+        },
+      },
+    };
+    const merged = mergeLayout(saved, state());
+    expect(merged.areas.footer).toEqual({ groups: [], size: 220 });
+    expect(groups(merged.areas, 'left')).toEqual([['sources']]);
+    // Panneaux ajoutés depuis : dans leur zone par défaut, repliés.
+    expect(sideOf(merged.areas, 'trace')).toBe('bottom');
+    expect(sideOf(merged.areas, 'stats')).toBe('right');
   });
 
   it('reprend une disposition enregistrée par la version 1', () => {

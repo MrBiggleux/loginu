@@ -1,4 +1,5 @@
-import { FolderOpen, Moon, Settings, Sun } from 'lucide-react';
+import { CircleHelp, FolderOpen, Moon, Settings, Sun } from 'lucide-react';
+import { useHelp } from '../store/help';
 import { openFiles } from '../store/actions';
 import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
@@ -38,6 +39,13 @@ export function TitleBar({
           onClick={() => useSettings.getState().set({ theme: isDark ? 'light' : 'dark' })}
         >
           {isDark ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+        <button
+          className="icon-btn"
+          title={t('titlebar.help')}
+          onClick={() => useHelp.getState().show()}
+        >
+          <CircleHelp size={16} />
         </button>
         <button
           className="icon-btn"

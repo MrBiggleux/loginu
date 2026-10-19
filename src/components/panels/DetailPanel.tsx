@@ -1,4 +1,13 @@
-import { Copy, Crosshair, EyeOff, MousePointerClick, Timer, Waypoints, X } from 'lucide-react';
+import {
+  Copy,
+  Crosshair,
+  EyeOff,
+  GanttChart,
+  MousePointerClick,
+  Timer,
+  Waypoints,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { backend } from '../../lib/backend';
 import { useLocale, useT } from '../../i18n';
@@ -8,9 +17,10 @@ import { levelTone } from '../../lib/rules';
 import { durationLabel, timeWindow, TIME_GROUP } from '../../lib/timeWindow';
 import { formatCount, formatOffset } from '../../lib/text';
 import { CORRELATION_COLUMN, SOURCE_COLUMN, type EntryDetail, type Related } from '../../lib/types';
-import { followId } from '../../store/actions';
+import { followId, showTrace } from '../../store/actions';
 import {
   DEFAULT_DETAIL_SPLIT,
+  isHorizontal,
   useLayout,
   type DetailLayout,
   type DockSide,
@@ -42,7 +52,7 @@ export function DetailPanel({ tab, side }: { tab: ViewTab; side: DockSide }) {
       tab={tab}
       source={tab.selected.source}
       index={tab.selected.index}
-      initialLayout={side === 'bottom' ? 'beside' : 'stacked'}
+      initialLayout={isHorizontal(side) ? 'beside' : 'stacked'}
     />
   );
 }
@@ -281,6 +291,14 @@ function RelatedEvents({ tab, detail }: { tab: ViewTab; detail: EntryDetail }) {
         </code>
         <span className="count">{t('detail.relatedCount', { count: related.total })}</span>
         <div className="spacer" />
+        <button
+          className="btn ghost small"
+          data-tip={t('detail.relatedTraceHint')}
+          onClick={() => showTrace(tab, { source: detail.source, index: detail.index })}
+        >
+          <GanttChart size={12} />
+          {t('detail.relatedTrace')}
+        </button>
         <button className="btn ghost small" onClick={() => void followId(tab, related.value)}>
           {t('detail.relatedFollow')}
         </button>

@@ -16,6 +16,7 @@ import type {
   Progress,
   Query,
   Related,
+  Trace,
   StreamInfo,
   SourceSpec,
   UpdateEvent,
@@ -61,6 +62,11 @@ export interface Backend {
   removeStream(name: string): Promise<boolean>;
   /** Avancement des lectures en cours (barre de progression des ouvertures). */
   progress(): Promise<Progress>;
+  /**
+   * Annule les ouvertures en cours (fichiers, dossiers, espace de travail) : elles échouent
+   * avec l'erreur `cancelled`. La surveillance des vues déjà ouvertes continue.
+   */
+  cancelProgress(): Promise<void>;
   /** Pour chaque chemin, `true` s'il existe encore (éléments récents de l'accueil). */
   pathsExist(paths: string[]): Promise<boolean[]>;
   /** Pour chaque chemin, `true` s'il s'agit d'un dossier. */
@@ -87,12 +93,18 @@ export interface Backend {
   setCorrelation(names: string[]): Promise<ViewInfo[]>;
   /** Évènements de la vue portant le même identifiant de corrélation (`null` : aucun). */
   related(id: number, source: number, index: number, limit: number): Promise<Related | null>;
-  /** Valeurs les plus fréquentes d'une colonne, sur toute la vue ou la vue filtrée. */
+  /** Trace de l'évènement : spans et logs de même `traceId` (`null` : pas d'identifiant). */
+  trace(id: number, source: number, index: number, limit: number): Promise<Trace | null>;
+  /**
+   * Valeurs les plus fréquentes d'une colonne, sur toute la vue ou la vue filtrée ;
+   * `search` : seulement celles qui le contiennent (sans tenir compte de la casse).
+   */
   distinctValues(
     id: number,
     column: string,
     limit: number,
     filtered?: boolean,
+    search?: string,
   ): Promise<ValueCount[]>;
   /** Répartition dans le temps de la vue filtrée, en `buckets` intervalles au plus. */
   histogram(id: number, buckets: number): Promise<Histogram>;

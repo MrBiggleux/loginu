@@ -337,7 +337,10 @@ const JSON_EXCEPTION: [&str; 6] = [
     "full_message",
 ];
 /// Clés techniques de Serilog, sans intérêt à l'affichage.
-const JSON_SKIPPED: [&str; 3] = ["@r", "@i", "@tr"];
+const JSON_SKIPPED: [&str; 2] = ["@r", "@i"];
+/// Serilog CLEF (3.1 et plus) : identifiants de l'activité en cours, sous leur nom
+/// OpenTelemetry, pour relier les logs aux traces.
+const JSON_RENAMED: [(&str, &str); 2] = [("@tr", "traceId"), ("@sp", "spanId")];
 
 /// Texte JSON d'une ligne : sans espaces autour, ni le séparateur RS (0x1E) qui précède
 /// chaque objet d'un flux JSON Text Sequences (RFC 7464, `journalctl -o json-seq`).
@@ -664,6 +667,11 @@ fn decode_props(mut props: Vec<(String, String)>, line_no: u32) -> Decoded {
     let logger = take(&mut props, &JSON_LOGGER).unwrap_or_default();
     let exception = take(&mut props, &JSON_EXCEPTION).filter(|x| !x.trim().is_empty());
     props.retain(|(k, _)| !JSON_SKIPPED.contains(&k.as_str()));
+    for (key, _) in &mut props {
+        if let Some((_, name)) = JSON_RENAMED.iter().find(|(from, _)| key == from) {
+            *key = (*name).to_owned();
+        }
+    }
     let message = take(&mut props, &JSON_MESSAGE)
         .or_else(|| template.as_deref().map(|t| render_template(t, &props)))
         .unwrap_or_default();
@@ -1513,7 +1521,7 @@ FROM T</log4j:message><log4j:properties><log4j:data name="service:name" value="I
 
     #[test]
     fn decodes_json_lines() {
-        let clef = r#"{"@t":"2024-06-16T09:00:05.123Z","@mt":"Commande {OrderId} créée par {User}","OrderId":42,"User":"alice","SourceContext":"Shop.Orders","RequestPath":"/api","Http":{"Method":"POST"},"@r":["x"]}"#;
+        let clef = r#"{"@t":"2024-06-16T09:00:05.123Z","@mt":"Commande {OrderId} créée par {User}","OrderId":42,"User":"alice","SourceContext":"Shop.Orders","RequestPath":"/api","Http":{"Method":"POST"},"@r":["x"],"@tr":"0af7651916cd43dd8448eb211c80319c","@sp":"b7ad6b7169203331"}"#;
         let d = decode_json_line(clef, 3).unwrap();
         assert_eq!(d.ts, Some(1_718_528_405_123));
         assert_eq!(field(&d, d.fixed[1]), "Information");
@@ -1522,6 +1530,9 @@ FROM T</log4j:message><log4j:properties><log4j:data name="service:name" value="I
         assert_eq!(dynamic(&d, "Http:Method"), "POST");
         assert_eq!(dynamic(&d, "OrderId"), "42");
         assert!(d.dynamic.iter().all(|(n, _)| n != "@r"));
+        // Activité en cours (Serilog 3.1 et plus) : reliée aux traces OpenTelemetry.
+        assert_eq!(dynamic(&d, "traceId"), "0af7651916cd43dd8448eb211c80319c");
+        assert_eq!(dynamic(&d, "spanId"), "b7ad6b7169203331");
 
         let plain = r#"{"time":1718528405,"level":"warn","msg":"lent","err":null,"exception":"Boom\n at X"}"#;
         let d = decode_json_line(plain, 1).unwrap();

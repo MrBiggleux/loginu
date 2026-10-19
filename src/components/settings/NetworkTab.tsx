@@ -1,6 +1,7 @@
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { useSettings, type IngestSettings } from '../../store/settings';
+import { useHelp } from '../../store/help';
 import { ingestConfig, useStreams } from '../../store/streams';
 import { Setting, Switch } from '../ui';
 
@@ -121,6 +122,11 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
 
       <section className="section">
         <h3>{t('ingest.examples')}</h3>
+        <p className="hint">
+          <button className="help-link" onClick={() => useHelp.getState().show('overview')}>
+            {t('ingest.guides')}
+          </button>
+        </p>
         <pre className="code-sample">{`# curl
 curl -X POST "${http}/ingest?source=mon-api" \\
   -d '{"@t":"2026-10-19T09:41:02Z","@l":"Warning","@m":"Stock faible"}'

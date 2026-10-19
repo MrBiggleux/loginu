@@ -32,6 +32,6 @@ pub use stats::{Bucket, Histogram};
 pub use stream::{StreamInfo, STREAM_SCHEME};
 pub use view::{
     EntryDetail, FolderInfo, FolderSpec, Profile, Related, RelatedEvent, Row, SourceInfo,
-    SourceSpec, ValueCount, View, ViewChange, ViewStats, CORRELATION_COLUMN, PARSER_COLUMN,
-    SOURCE_COLUMN,
+    SourceSpec, Trace, TraceLog, TraceSpan, ValueCount, View, ViewChange, ViewStats,
+    CORRELATION_COLUMN, PARSER_COLUMN, SOURCE_COLUMN,
 };

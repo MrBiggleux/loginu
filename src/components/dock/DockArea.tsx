@@ -4,13 +4,16 @@ import {
   ArrowRightToLine,
   Columns2,
   Ellipsis,
+  PanelBottom,
   Rows2,
   X,
 } from 'lucide-react';
 import { Fragment, useState, type CSSProperties } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import {
+  groupShares,
   isAreaOpen,
+  isHorizontal,
   useLayout,
   type DockGroup,
   type DockSide,
@@ -24,15 +27,20 @@ import { PANELS } from './panels';
 const DRAG_THRESHOLD = 5;
 
 /**
- * Une zone d'ancrage (gauche, droite ou bas) : ses groupes de panneaux ouverts, superposés
- * (zones latérales) ou côte à côte (zone du bas), séparés par des poignées.
+ * Une zone d'ancrage (gauche, droite, sous la grille ou bas de la fenêtre) : ses groupes de
+ * panneaux ouverts, superposés (zones latérales) ou côte à côte (zones du bas), séparés par
+ * des poignées.
  */
 export function DockArea({ side, tab }: { side: DockSide; tab: ViewTab }) {
   const area = useLayout((s) => s.areas[side]);
   if (!isAreaOpen(area)) return null;
 
-  const style: CSSProperties = side === 'bottom' ? { height: area.size } : { width: area.size };
+  const style: CSSProperties = isHorizontal(side) ? { height: area.size } : { width: area.size };
   const open = area.groups.map((g, index) => ({ g, index })).filter(({ g }) => g.open);
+  // Astuce CSS : des `flex-grow` dont la somme est inférieure à 1 ne distribuent qu'une
+  // partie de la place libre (un groupe seul de poids 0,5 n'occuperait que la moitié de la
+  // zone) ; les parts, normalisées, se partagent toute la zone.
+  const shares = groupShares(area.groups);
 
   return (
     <section className={`dock dock-${side}`} style={style}>
@@ -40,7 +48,7 @@ export function DockArea({ side, tab }: { side: DockSide; tab: ViewTab }) {
       {open.map(({ g, index }, i) => (
         <Fragment key={g.panels.join('+')}>
           {i > 0 && <GroupSplitter side={side} first={open[i - 1].index} second={index} />}
-          <DockGroupView side={side} group={g} index={index} tab={tab} />
+          <DockGroupView side={side} group={g} index={index} share={shares[i]} tab={tab} />
         </Fragment>
       ))}
     </section>
@@ -51,11 +59,14 @@ function DockGroupView({
   side,
   group,
   index,
+  share,
   tab,
 }: {
   side: DockSide;
   group: DockGroup;
   index: number;
+  /** Part de la zone occupée par le groupe (0 à 1). */
+  share: number;
   tab: ViewTab;
 }) {
   const hideGroup = useLayout((s) => s.hideGroup);
@@ -63,12 +74,7 @@ function DockGroupView({
   const Panel = PANELS[group.active].component;
 
   return (
-    <div
-      className="dock-group"
-      data-side={side}
-      data-group={index}
-      style={{ flexGrow: group.weight }}
-    >
+    <div className="dock-group" data-side={side} data-group={index} style={{ flexGrow: share }}>
       <header className="dock-head">
         <div className="dock-tabs">
           {group.panels.map((id) => (
@@ -141,7 +147,8 @@ function DockTab({ id, active }: { id: PanelId; active: boolean }) {
 const MOVES: { side: DockSide; label: MessageKey; icon: typeof ArrowLeftToLine }[] = [
   { side: 'left', label: 'dock.dockLeft', icon: ArrowLeftToLine },
   { side: 'right', label: 'dock.dockRight', icon: ArrowRightToLine },
-  { side: 'bottom', label: 'dock.dockBottom', icon: ArrowDownToLine },
+  { side: 'bottom', label: 'dock.dockBottom', icon: PanelBottom },
+  { side: 'footer', label: 'dock.dockFooter', icon: ArrowDownToLine },
 ];
 
 /** Alternative au glisser-déposer : déplacer le panneau par un menu. */
@@ -181,8 +188,8 @@ function PanelMenu({
                 className="btn ghost small"
                 onClick={() => run(() => move(panel, { side, place: 'after', group: index }))}
               >
-                {side === 'bottom' ? <Columns2 size={13} /> : <Rows2 size={13} />}{' '}
-                {t(side === 'bottom' ? 'dock.splitBeside' : 'dock.splitStacked')}
+                {isHorizontal(side) ? <Columns2 size={13} /> : <Rows2 size={13} />}{' '}
+                {t(isHorizontal(side) ? 'dock.splitBeside' : 'dock.splitStacked')}
               </button>
             )}
             {MOVES.filter((m) => m.side !== side).map(({ side: target, label, icon: Icon }) => (
@@ -205,12 +212,13 @@ function PanelMenu({
 function Resizer({ side }: { side: DockSide }) {
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const start = side === 'bottom' ? e.clientY : e.clientX;
+    const horizontal = isHorizontal(side);
+    const start = horizontal ? e.clientY : e.clientX;
     const startSize = useLayout.getState().areas[side].size;
-    const stop = beginDrag(e.currentTarget, side === 'bottom' ? 'row' : 'col');
+    const stop = beginDrag(e.currentTarget, horizontal ? 'row' : 'col');
 
     const move = (ev: PointerEvent) => {
-      const delta = (side === 'bottom' ? ev.clientY : ev.clientX) - start;
+      const delta = (horizontal ? ev.clientY : ev.clientX) - start;
       useLayout.getState().resize(side, side === 'left' ? startSize + delta : startSize - delta);
     };
     const up = () => {
@@ -231,7 +239,7 @@ function Resizer({ side }: { side: DockSide }) {
  */
 function GroupSplitter({ side, first, second }: { side: DockSide; first: number; second: number }) {
   const t = useT();
-  const vertical = side !== 'bottom';
+  const vertical = !isHorizontal(side);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
