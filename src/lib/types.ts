@@ -12,7 +12,8 @@ export const SOURCE_COLUMN = '@source';
 /** Format (parser) du fichier d'origine, dans une vue à plusieurs sources. */
 export const PARSER_COLUMN = '@parser';
 
-export type FormatKind = 'regex' | 'log4jXml' | 'w3c' | 'json';
+export type FormatKind =
+  'regex' | 'log4jXml' | 'w3c' | 'json' | 'syslog5424' | 'logfmt' | 'cri' | 'journalExport';
 
 export interface CustomColumn {
   name: string;
@@ -170,6 +171,15 @@ export interface ValueCount {
 
 export type ExportFormat = 'text' | 'csv';
 
+/** Avancement des lectures longues (ouverture, ajout ou relecture de fichiers), en octets. */
+export interface Progress {
+  active: boolean;
+  done: number;
+  total: number;
+  /** Fichier en cours de lecture. */
+  current: string;
+}
+
 /** Préfixe des flux reçus par le réseau, ouverts comme des fichiers (`stream://nom`). */
 export const STREAM_SCHEME = 'stream://';
 
@@ -180,7 +190,7 @@ export interface StreamInfo {
   name: string;
   path: string;
   format: FormatKind;
-  protocol: 'http' | 'udp';
+  protocol: 'http' | 'udp' | 'tcp';
   remote: string;
   events: number;
   bytes: number;
@@ -192,11 +202,15 @@ export interface StreamInfo {
 export interface IngestConfig {
   http: string | null;
   udp: string | null;
+  /** Syslog : même adresse en UDP et en TCP. */
+  syslog: string | null;
 }
 
 export interface IngestStatus {
   http: string | null;
   udp: string | null;
+  syslog: string | null;
+  syslogTcp: string | null;
   error: string | null;
 }
 

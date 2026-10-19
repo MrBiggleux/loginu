@@ -24,7 +24,7 @@ import type {
   ViewStats,
 } from '../lib/types';
 import { emptyQuery, isStreamPath } from '../lib/types';
-import type { WorkspaceFile, WorkspaceTab } from '../lib/workspaceFile';
+import { baseName, type WorkspaceFile, type WorkspaceTab } from '../lib/workspaceFile';
 import { useRecent } from './recent';
 import { useSettings } from './settings';
 import {
@@ -117,6 +117,8 @@ interface ViewsState {
   tabGroups: TabGroup[];
   activeId: number | null;
   busy: boolean;
+  /** Opération longue en cours (indicateur d'avancement). */
+  busyLabel: string | null;
   toasts: Toast[];
 
   /**
@@ -319,11 +321,18 @@ export const useViews = create<ViewsState>()((set, get) => {
     tabGroups: [],
     activeId: null,
     busy: false,
+    busyLabel: null,
     toasts: [],
 
     async openPaths(paths, into) {
       if (paths.length === 0) return;
-      set({ busy: true });
+      set({
+        busy: true,
+        busyLabel:
+          paths.length === 1
+            ? t('progress.openFile', { name: baseName(paths[0]) })
+            : t('progress.openFiles', { count: paths.length }),
+      });
       try {
         // Un dossier déposé ou choisi est suivi ; un fichier est ouvert.
         const isDir = await backend.classifyPaths(paths);
@@ -358,7 +367,7 @@ export const useViews = create<ViewsState>()((set, get) => {
       } catch (error) {
         get().toast(error);
       } finally {
-        set({ busy: false });
+        set({ busy: false, busyLabel: null });
       }
     },
 
@@ -367,7 +376,10 @@ export const useViews = create<ViewsState>()((set, get) => {
       const missing: string[] = [];
       const created: ViewTab[] = [];
       try {
-        for (const saved of file.tabs) {
+        for (const [index, saved] of file.tabs.entries()) {
+          set({
+            busyLabel: t('progress.restore', { current: index + 1, total: file.tabs.length }),
+          });
           const view = await openSaved(saved, missing);
           created.push({
             ...newTabState(view.info),
@@ -394,7 +406,7 @@ export const useViews = create<ViewsState>()((set, get) => {
       } catch (error) {
         get().toast(error);
       } finally {
-        set({ busy: false });
+        set({ busy: false, busyLabel: null });
       }
       return missing;
     },

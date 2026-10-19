@@ -11,6 +11,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { FORMAT_KINDS, formatLabel, profileLabel, type ParserProfile } from '../../lib/presets';
+import { checkRegex, groupNames, testProfile } from '../../lib/profileTest';
 import { uid } from '../../lib/text';
 import { RAW_COLUMN, type CustomColumn, type FormatKind } from '../../lib/types';
 import { useSettings } from '../../store/settings';
@@ -331,48 +332,4 @@ function Tester({ profile, onSample }: { profile: ParserProfile; onSample: (s: s
       )}
     </div>
   );
-}
-
-const groupNames = (pattern: string) =>
-  [...pattern.matchAll(/\(\?P?<([A-Za-z_]\w*)>/g)].map((m) => m[1]);
-
-const jsRegex = (pattern: string) => new RegExp(pattern.replace(/\(\?P</g, '(?<'));
-
-function checkRegex(pattern: string) {
-  try {
-    jsRegex(pattern);
-    return null;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
-}
-
-/** Résultat du test : [colonne, valeur, colonne regex ?]. */
-type TestField = [string, string, boolean];
-
-function testProfile(profile: ParserProfile): { ok: boolean; fields: TestField[] } | null {
-  if (profile.format !== 'regex' || !profile.sample) return null;
-  try {
-    const firstLine = profile.sample.split('\n')[0];
-    const fields: TestField[] = [];
-    let ok = true;
-    if (profile.pattern.trim()) {
-      const m = jsRegex(profile.pattern).exec(firstLine);
-      ok = !!m;
-      for (const name of groupNames(profile.pattern)) {
-        fields.push([name, m?.groups?.[name] ?? '', false]);
-      }
-    }
-    for (const c of profile.customColumns.filter((c) => c.name && c.pattern)) {
-      const source =
-        c.source === RAW_COLUMN
-          ? profile.sample
-          : (fields.find(([k]) => k === c.source)?.[1] ?? '');
-      const m = jsRegex(c.pattern).exec(source);
-      fields.push([c.name, m ? (m.groups?.value ?? m[1] ?? m[0]) : '', true]);
-    }
-    return { ok, fields };
-  } catch {
-    return null;
-  }
 }

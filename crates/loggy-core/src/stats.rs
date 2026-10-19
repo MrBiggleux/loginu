@@ -40,8 +40,10 @@ pub enum Severity {
     Other,
 }
 
-const ERROR_LEVELS: [&str; 11] = [
-    "ERROR", "ERR", "FATAL", "FTL", "CRITICAL", "CRIT", "SEVERE", "EMERG", "ALERT", "E", "F",
+/// `FAIL` : niveau « erreur » abrégé de la console .NET (Microsoft.Extensions.Logging).
+const ERROR_LEVELS: [&str; 12] = [
+    "ERROR", "ERR", "FATAL", "FTL", "CRITICAL", "CRIT", "FAIL", "SEVERE", "EMERG", "ALERT", "E",
+    "F",
 ];
 const WARNING_LEVELS: [&str; 4] = ["WARN", "WARNING", "WRN", "W"];
 

@@ -11,12 +11,13 @@ import { EmptyState } from './components/EmptyState';
 import { Workspace } from './components/Workspace';
 import { SettingsDrawer } from './components/settings/SettingsDrawer';
 import { Toasts } from './components/Toasts';
+import { BusyIndicator } from './components/BusyIndicator';
+import { TooltipLayer } from './components/TooltipLayer';
 import { ServerFileBrowser } from './components/ServerFileBrowser';
 
 export function App() {
   const theme = useTheme();
   const tab = useActiveTab();
-  const busy = useViews((s) => s.busy);
   const animate = useSettings((s) => s.animateNewLines);
   const pollInterval = useSettings((s) => s.pollInterval);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -72,7 +73,8 @@ export function App() {
 
   return (
     <div className={`app${animate ? '' : ' reduce-motion'}`}>
-      {busy && <div className="busy-bar" />}
+      <BusyIndicator />
+      <TooltipLayer />
       <TitleBar isDark={theme === 'dark'} onOpenSettings={() => setSettingsOpen(true)} />
       {tab ? <Workspace key={tab.id} tab={tab} /> : <EmptyState />}
       {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}

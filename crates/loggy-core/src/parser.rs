@@ -27,6 +27,15 @@ pub enum FormatKind {
     W3c,
     /// Un objet JSON par ligne (Serilog CLEF, Serilog.Sinks.Http, pino, bunyan…).
     Json,
+    /// Syslog RFC 5424 : priorité (niveau, facility), en-tête et données structurées.
+    Syslog5424,
+    /// logfmt : paires `clé=valeur` (Go, Grafana, Heroku).
+    Logfmt,
+    /// Kubernetes CRI (containerd, CRI-O) : `horodatage flux F|P contenu`.
+    Cri,
+    /// Export du journal systemd (`journalctl -o export`) : champs `NOM=valeur` ou binaires,
+    /// une ligne vide entre deux entrées.
+    JournalExport,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

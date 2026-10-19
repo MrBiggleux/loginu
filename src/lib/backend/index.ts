@@ -13,6 +13,7 @@ import type {
   ParserConfig,
   IngestConfig,
   IngestStatus,
+  Progress,
   Query,
   Related,
   StreamInfo,
@@ -58,6 +59,10 @@ export interface Backend {
   stopIngest(): Promise<void>;
   listStreams(): Promise<StreamInfo[]>;
   removeStream(name: string): Promise<boolean>;
+  /** Avancement des lectures en cours (barre de progression des ouvertures). */
+  progress(): Promise<Progress>;
+  /** Pour chaque chemin, `true` s'il existe encore (éléments récents de l'accueil). */
+  pathsExist(paths: string[]): Promise<boolean[]>;
   /** Pour chaque chemin, `true` s'il s'agit d'un dossier. */
   classifyPaths(paths: string[]): Promise<boolean[]>;
   /** Index du profil le plus adapté au fichier, ou `null`. */

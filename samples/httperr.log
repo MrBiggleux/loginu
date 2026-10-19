@@ -1,0 +1,7 @@
+#Software: Microsoft HTTP API 2.0
+#Version: 1.0
+#Date: 2026-10-19 07:41:00
+#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri streamid sc-status s-siteid s-reason s-queuename
+2026-10-19 07:41:02 10.0.0.15 52114 10.0.0.10 80 HTTP/1.1 GET /api/commandes - 503 2 AppOffline DefaultAppPool
+2026-10-19 07:41:05 10.0.0.16 50001 10.0.0.10 443 - - - - - - Timer_ConnectionIdle -
+2026-10-19 07:41:09 10.0.0.17 50022 10.0.0.10 80 HTTP/1.1 GET /%c0%af - 400 - BadRequest -

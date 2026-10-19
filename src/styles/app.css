@@ -1082,17 +1082,56 @@ mark {
   color: var(--text-muted);
   font-size: 12px;
 }
+/*
+ * Propriétés et message, séparés par une poignée. Côte à côte dans la zone du bas (en
+ * largeur), empilés dans une zone latérale (en hauteur). `--fields` et `--main` sont les
+ * parts de chacun (en `fr`), réglées par la poignée.
+ */
 .detail-body {
   display: grid;
-  grid-template-columns: minmax(220px, 34%) 1fr;
   flex: 1;
   min-height: 0;
+}
+.detail-body.beside {
+  grid-template-columns: minmax(0, var(--fields)) 1px minmax(0, var(--main));
+}
+.detail-body.stacked {
+  grid-template-rows: minmax(0, var(--fields)) 1px minmax(0, var(--main));
 }
 .detail-fields {
   overflow: auto;
   padding: 6px 0;
-  border-right: 1px solid var(--border);
   user-select: text;
+}
+.detail-body.stacked .detail-field {
+  grid-template-columns: minmax(80px, 38%) 1fr;
+}
+.detail-split {
+  position: relative;
+  z-index: 2;
+  background: var(--border);
+  outline: none;
+  transition: background 0.15s;
+}
+/* Zone de saisie plus large que le trait. */
+.detail-split::before {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+.detail-body.beside .detail-split {
+  cursor: col-resize;
+}
+.detail-body.stacked .detail-split {
+  cursor: row-resize;
+}
+.detail-body.stacked .detail-split::before {
+  inset: -3px 0;
+}
+.detail-split:hover,
+.detail-split:focus-visible,
+.detail-split.dragging {
+  background: var(--accent);
 }
 .detail-field {
   display: grid;
@@ -1134,10 +1173,12 @@ mark {
   font-size: 12px;
   animation: fade-in 0.2s;
 }
+/* Passe à la ligne dans un panneau étroit (Détail ancré sur un côté). */
 .related header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 6px 12px;
   color: var(--text-muted);
 }
@@ -1145,7 +1186,12 @@ mark {
   color: var(--text);
   font-weight: 600;
 }
+.related header .title,
+.related header .count {
+  white-space: nowrap;
+}
 .related header .value {
+  min-width: 0;
   overflow: hidden;
   max-width: 220px;
   padding: 1px 6px;
@@ -1287,6 +1333,7 @@ mark {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 14px;
   max-width: 540px;
   padding: 48px 56px;
@@ -1365,7 +1412,7 @@ mark {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 7px 34px 7px 8px;
+  padding: 7px 60px 7px 8px;
   border: 0;
   border-radius: 10px;
   background: none;
@@ -1402,17 +1449,43 @@ mark {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.recent li .remove {
+/* Favori et retrait : visibles au survol (l'étoile d'un favori reste affichée). */
+.recent li .row-actions {
   position: absolute;
   top: 50%;
   right: 6px;
-  opacity: 0;
+  display: flex;
   transform: translateY(-50%);
-  transition: opacity 0.15s;
 }
-.recent li:hover .remove,
-.recent li .remove:focus-visible {
+.recent li .row-actions .icon-btn {
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    color 0.15s,
+    transform 0.2s var(--ease);
+}
+.recent li:hover .row-actions .icon-btn,
+.recent li .row-actions .icon-btn:focus-visible,
+.recent li .row-actions .pin.pinned {
   opacity: 1;
+}
+.recent .pin.pinned {
+  color: var(--warn);
+}
+.recent .pin.pinned svg {
+  fill: currentColor;
+}
+.recent .pin:active {
+  transform: scale(0.85);
+}
+.recent h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.recent.favorites h2 svg {
+  color: var(--warn);
+  fill: currentColor;
 }
 
 .empty-side {
@@ -1426,8 +1499,68 @@ mark {
   display: none;
 }
 .empty-side .recent {
-  flex: 1;
   width: auto;
+}
+.empty-side .recent ul {
+  max-height: 260px;
+}
+/*
+ * Côte à côte (fenêtre assez large) : la colonne de droite prend la hauteur de la zone de
+ * dépôt. `contain: size` l'empêche d'imposer sa propre hauteur, l'étirement de la ligne lui
+ * donne celle de la zone ; sa dernière section (fichiers récents, favoris ou espaces de
+ * travail, selon ce qui est affiché) occupe la place restante, et y fait défiler une longue
+ * liste. Les autres sections gardent leur hauteur (listes limitées, elles aussi défilantes).
+ */
+@media (min-width: 960px) {
+  .empty-side {
+    contain: size;
+  }
+  .empty-side > * {
+    flex: none;
+  }
+  .empty-side > :last-child {
+    flex: 1 1 0;
+    min-height: 140px;
+  }
+  .empty-side .recent ul {
+    max-height: 200px;
+  }
+  .empty-side > :last-child ul {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+.recent-item.session {
+  color: var(--accent);
+}
+.recent-item.session .name {
+  color: var(--accent-strong);
+}
+/* Élément récent qui n'existe plus : atténué, marqué « Introuvable ». */
+.recent-item.missing {
+  color: var(--warn);
+  cursor: default;
+}
+.recent-item.missing:hover {
+  background: none;
+}
+.recent-item.missing .name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+.missing-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: color-mix(in srgb, var(--warn) 75%, var(--text));
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+  text-decoration: none;
 }
 
 /* Flux reçus par le réseau (accueil, panneau Sources). */
@@ -1706,6 +1839,37 @@ mark {
 .file-browser .entry .size {
   min-width: 64px;
   text-align: right;
+}
+
+/* Infobulles (`data-tip`, voir TooltipLayer) : texte complet, chemins compris. */
+.tooltip {
+  position: fixed;
+  z-index: 100;
+  max-width: min(480px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: tooltip-in 0.15s var(--ease);
+}
+.tooltip.above {
+  transform: translateY(-100%);
+}
+/* La ligne du chemin, plus discrète. */
+.tooltip::first-line {
+  color: var(--text-muted);
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Barre de titre : espace de travail courant. */
@@ -2063,7 +2227,45 @@ input[type='color'] {
   border-left: 1px solid var(--border);
 }
 .dock-bottom {
+  flex-direction: row;
   border-top: 1px solid var(--border);
+}
+/* Groupe de panneaux : superposé aux autres (zones latérales) ou à côté (zone du bas). */
+.dock-group {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  animation: fade-in 0.2s;
+}
+.dock-split {
+  position: relative;
+  z-index: 7;
+  flex: none;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.dock-split.stacked {
+  height: 1px;
+  cursor: row-resize;
+}
+.dock-split.beside {
+  width: 1px;
+  cursor: col-resize;
+}
+/* Zone de saisie plus large que le trait. */
+.dock-split::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+.dock-split.beside::before {
+  inset: 0 -3px;
+}
+.dock-split:hover,
+.dock-split.dragging {
+  background: var(--accent);
 }
 .dock-head {
   display: flex;
@@ -2154,54 +2356,43 @@ body.resizing-row * {
 
 .drop-overlay {
   position: absolute;
-  inset: 0 0 0 44px;
+  inset: 0;
   z-index: 30;
   pointer-events: none;
 }
 .drop-overlay > div {
   position: absolute;
-  display: grid;
-  place-items: center;
+}
+.drop-hit {
+  pointer-events: auto;
+}
+/* Zone d'ancrage masquée : visible en pointillés pendant tout le glisser. */
+.drop-area {
   border: 2px dashed color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--bg) 35%, transparent);
-  color: var(--text-muted);
-  font-weight: 600;
-  pointer-events: auto;
-  transition:
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s;
-  animation: fade-in 0.15s;
 }
-.drop-overlay > div span {
+/* Place que prendra le panneau sous le pointeur. */
+.drop-preview {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-strong);
+  font-weight: 600;
+  animation: pop-in 0.15s var(--ease);
+  transition:
+    left 0.15s var(--ease),
+    top 0.15s var(--ease),
+    width 0.15s var(--ease),
+    height 0.15s var(--ease);
+}
+.drop-preview span {
   padding: 6px 12px;
   border-radius: 14px;
   background: var(--bg-elev);
   box-shadow: var(--shadow);
-}
-.drop-overlay > div.over {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-.drop-zone-left {
-  top: 8px;
-  bottom: 8px;
-  left: 8px;
-  width: 26%;
-}
-.drop-zone-right {
-  top: 8px;
-  bottom: 8px;
-  right: 8px;
-  width: 26%;
-}
-.drop-zone-bottom {
-  left: calc(26% + 16px);
-  right: calc(26% + 16px);
-  bottom: 8px;
-  height: 34%;
 }
 .drag-ghost {
   position: fixed;
@@ -2718,13 +2909,107 @@ body.resizing-row * {
   height: 2px;
   overflow: hidden;
 }
-.busy-bar::after {
+.busy-bar:not(.determinate)::after {
   content: '';
   position: absolute;
   inset: 0;
   width: 30%;
   background: var(--accent);
   animation: busy 1s infinite var(--ease);
+}
+.busy-bar.determinate span {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+
+/* Carte d'avancement d'une ouverture longue : apparaît après 350 ms seulement. */
+.busy-card {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  z-index: 70;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  transform: translateX(-50%);
+  animation: busy-card-in 0.25s var(--ease) 0.35s backwards;
+}
+@keyframes busy-card-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+.busy-card .text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.busy-card .label {
+  font-weight: 600;
+}
+.busy-card .detail,
+.busy-card .size {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.busy-card .size {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.busy-card .percent {
+  color: var(--text);
+  font-weight: 600;
+}
+.busy-card .progress {
+  position: relative;
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+}
+.busy-card .progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  transition: width 0.2s linear;
+}
+.busy-card .progress.indeterminate span {
+  width: 35%;
+  animation: busy 1.2s infinite var(--ease);
+}
+.spinner {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* --- Animations ----------------------------------------------------------------- */

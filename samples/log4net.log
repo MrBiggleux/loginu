@@ -1,0 +1,12 @@
+2026-10-19 09:41:00,012 [1] INFO  Acme.Shop.Global [(null)] - Démarrage de l'application (v2.4.1)
+2026-10-19 09:41:00,245 [1] DEBUG Acme.Shop.Data.DbContextFactory [(null)] - Chaîne de connexion « ShopDb » chargée
+2026-10-19 09:41:01,108 [7] INFO  Acme.Shop.Orders.OrderService [req-1001] - Commande 4242 créée pour le client 17
+2026-10-19 09:41:01,532 [7] WARN  Acme.Shop.Orders.StockService [req-1001] - Stock faible pour l'article 88 (3 restants)
+2026-10-19 09:41:02,903 [12] ERROR Acme.Shop.Payments.PaymentGateway [req-1002] - Échec du paiement de la commande 4243
+System.TimeoutException: Le service de paiement n'a pas répondu dans le délai imparti (30 s).
+   at Acme.Shop.Payments.PaymentGateway.Charge(Order order) in C:\src\Shop\Payments\PaymentGateway.cs:line 112
+   at Acme.Shop.Orders.OrderService.Checkout(Int32 orderId) in C:\src\Shop\Orders\OrderService.cs:line 64
+2026-10-19 09:41:03,017 [12] INFO  Acme.Shop.Orders.OrderService [req-1002] - Nouvelle tentative de paiement (1/3)
+2026-10-19 09:41:04,250 [.NET ThreadPool Worker] DEBUG Acme.Shop.Cache.MemoryCache [(null)] - 128 entrées expirées
+2026-10-19 09:41:05,671 [12] INFO  Acme.Shop.Payments.PaymentGateway [req-1002] - Paiement accepté pour la commande 4243 en 1240 ms
+2026-10-19 09:41:09,004 [3] FATAL Acme.Shop.Global [(null)] - Arrêt du pool d'applications : mémoire insuffisante

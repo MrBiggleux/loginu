@@ -42,8 +42,37 @@ fn millis(bytes: &[u8]) -> (u32, usize) {
     (ms, digits)
 }
 
-/// Décalage `Z`, `+02:00`, `+0200`, `-05` → secondes.
+/// Fuseaux nommés courants et non ambigus (PostgreSQL écrit `CEST`, `UTC`…), en heures.
+/// CST, IST… désignent plusieurs fuseaux : l'heure est alors considérée comme locale.
+const ZONES: [(&[u8], i32); 17] = [
+    (b"UTC", 0),
+    (b"GMT", 0),
+    (b"WET", 0),
+    (b"WEST", 1),
+    (b"BST", 1),
+    (b"CET", 1),
+    (b"CEST", 2),
+    (b"EET", 2),
+    (b"EEST", 3),
+    (b"MSK", 3),
+    (b"JST", 9),
+    (b"EST", -5),
+    (b"EDT", -4),
+    (b"MST", -7),
+    (b"MDT", -6),
+    (b"PST", -8),
+    (b"PDT", -7),
+];
+
+/// Décalage `Z`, `+02:00`, `+0200`, `-05`, ou fuseau nommé (`UTC`, `CEST`…) → secondes.
 fn offset(bytes: &[u8]) -> Option<i32> {
+    let word = bytes.iter().take_while(|b| b.is_ascii_alphabetic()).count();
+    if word >= 3 {
+        return ZONES
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(&bytes[..word]))
+            .map(|(_, hours)| hours * 3600);
+    }
     match bytes.first()? {
         b'Z' | b'z' => Some(0),
         sign @ (b'+' | b'-') => {
@@ -90,6 +119,7 @@ pub fn local_to_utc_ms(dt: NaiveDateTime) -> i64 {
 ///   `2026/06/12 10:38:46.307 +02:00` ;
 /// - accès HTTP : `12/Jun/2026:10:38:46 +0200` ;
 /// - syslog : `Jun 12 10:38:46` (année courante) ;
+/// - ctime (journal d'erreurs d'Apache) : `Fri Jun 12 10:38:46.307123 2026` ;
 /// - epoch en secondes (10 chiffres) ou millisecondes (13 chiffres).
 ///
 /// Sans fuseau, l'heure est considérée comme locale.
@@ -163,6 +193,30 @@ pub fn parse_timestamp(text: &str) -> Option<i64> {
     // fr-FR « 13/01/2023 16:05:52 »)
     if let Some(ms) = parse_slashed(text.trim()) {
         return Some(ms);
+    }
+
+    // Jjj Mmm JJ HH:MM:SS[.ffffff] AAAA (ctime, journal d'erreurs d'Apache)
+    if b.len() >= 24 && b[3] == b' ' && b[7] == b' ' && b[13] == b':' && b[16] == b':' {
+        let day_text = std::str::from_utf8(&b[8..10]).ok()?.trim();
+        let (ms, digits) = match b.get(19) {
+            Some(b'.') => millis(&b[20..]),
+            _ => (0, usize::MAX),
+        };
+        let year_at = if digits == usize::MAX {
+            20
+        } else {
+            21 + digits
+        };
+        let dt = naive(
+            num(b.get(year_at..year_at + 4)?)?,
+            month(&b[4..7])?,
+            day_text.parse().ok()?,
+            num(&b[11..13])?,
+            num(&b[14..16])?,
+            num(&b[17..19])?,
+            ms,
+        )?;
+        return Some(local_to_utc_ms(dt));
     }
 
     // Mmm JJ HH:MM:SS (syslog)
@@ -274,6 +328,33 @@ mod tests {
         );
         assert_eq!(parse_timestamp("2026/06/12 12:38:46.3071+0200"), Some(BASE));
         assert_eq!(parse_timestamp("2026-06-12 10:38:46Z"), Some(BASE - 307));
+    }
+
+    #[test]
+    fn ctime_and_named_utc_zones() {
+        let utc = |text: &str| parse_timestamp(text).unwrap();
+        // Journal d'erreurs d'Apache, avec ou sans fraction (heure locale).
+        assert_eq!(
+            parse_timestamp("Mon Oct 19 09:41:02.118000 2026"),
+            parse_timestamp("2026-10-19 09:41:02.118")
+        );
+        assert_eq!(
+            parse_timestamp("Mon Oct  5 09:41:02 2026"),
+            parse_timestamp("2026-10-05 09:41:02")
+        );
+        // PostgreSQL : fuseau nommé UTC ou GMT.
+        assert_eq!(
+            utc("2026-10-19 07:41:02.118 UTC"),
+            utc("2026-10-19T07:41:02.118Z")
+        );
+        assert_eq!(utc("2026-10-19 07:41:02 GMT"), utc("2026-10-19T07:41:02Z"));
+        assert_eq!(utc("2026-10-19 09:41:02 CEST"), utc("2026-10-19T07:41:02Z"));
+        assert_eq!(utc("2026-01-19 03:41:02 EST"), utc("2026-01-19T08:41:02Z"));
+        // Fuseau ambigu : heure locale.
+        assert_eq!(
+            parse_timestamp("2026-10-19 09:41:02 CST"),
+            parse_timestamp("2026-10-19 09:41:02")
+        );
     }
 
     #[test]

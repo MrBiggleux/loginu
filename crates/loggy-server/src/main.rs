@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \
-//!              --root /var/log --token "$TOKEN" --udp 0.0.0.0:7071
+//!              --root /var/log --token "$TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514
 //! ```
 
 use std::net::SocketAddr;
@@ -41,6 +41,11 @@ struct Args {
     /// Réception UDP (log4j XML), par exemple 0.0.0.0:7071.
     #[arg(long, env = "LOGGY_UDP")]
     udp: Option<SocketAddr>,
+
+    /// Réception syslog en UDP et en TCP (RFC 5424, RFC 3164), par exemple 0.0.0.0:514.
+    /// Un port inférieur à 1024 demande des droits d'administrateur hors conteneur.
+    #[arg(long, env = "LOGGY_SYSLOG")]
+    syslog: Option<SocketAddr>,
 
     /// Build de l'interface web (dossier `dist/`). Par défaut : `web` à côté de l'exécutable,
     /// sinon `dist` dans le dossier courant.
@@ -92,25 +97,31 @@ async fn main() {
         web,
         max_views: args.max_views,
         udp: args.udp,
+        syslog: args.syslog,
     });
     server.spawn_watcher();
 
-    // Réception UDP : l'écoute est gardée jusqu'à l'arrêt du serveur.
-    let _udp = match args.udp {
-        Some(addr) => {
-            let listener = loggy_ingest::listen(&IngestConfig {
-                http: None,
-                udp: Some(addr),
-            })
-            .await;
-            if let Some(error) = &listener.status().error {
-                eprintln!("{error}");
-                std::process::exit(1);
-            }
-            eprintln!("Réception UDP : {addr}");
-            Some(listener)
+    // Réception UDP et syslog : l'écoute est gardée jusqu'à l'arrêt du serveur.
+    let _ingest = if args.udp.is_some() || args.syslog.is_some() {
+        let listener = loggy_ingest::listen(&IngestConfig {
+            http: None,
+            udp: args.udp,
+            syslog: args.syslog,
+        })
+        .await;
+        if let Some(error) = &listener.status().error {
+            eprintln!("{error}");
+            std::process::exit(1);
         }
-        None => None,
+        if let Some(addr) = args.udp {
+            eprintln!("Réception UDP : {addr}");
+        }
+        if let Some(addr) = args.syslog {
+            eprintln!("Réception syslog (UDP et TCP) : {addr}");
+        }
+        Some(listener)
+    } else {
+        None
     };
 
     let app = router(server).into_make_service_with_connect_info::<SocketAddr>();

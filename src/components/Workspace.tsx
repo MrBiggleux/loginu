@@ -20,6 +20,10 @@ export function Workspace({ tab }: { tab: ViewTab }) {
   const empty = tab.sources.length === 0;
   const showTimeline = useSettings((s) => s.showTimeline);
 
+  // Onglet tout neuf (ni fichier ni dossier suivi) : l'accueil en plein écran, comme au
+  // démarrage, sans les panneaux qui n'auraient rien à montrer.
+  if (empty && tab.folders.length === 0) return <EmptyState intoTab />;
+
   return (
     <>
       <div className={`workspace${dragging ? ' dragging' : ''}`}>

@@ -6,6 +6,7 @@ import {
   parseWorkspace,
   relativePath,
   resolvePath,
+  shortenPath,
   snapshot,
   type TabLike,
 } from './workspaceFile';
@@ -47,6 +48,17 @@ describe('espaces de travail', () => {
     expect(file.tabGroups.map((g) => g.id)).toEqual(['g']);
     // Aller-retour par le texte.
     expect(parseWorkspace(JSON.stringify(file))).toEqual(file);
+  });
+
+  it('raccourcit un chemin par le début', () => {
+    expect(shortenPath('/var/log')).toBe('/var/log');
+    expect(shortenPath('/Users/jane.doe/Repositories/loggy/samples', 30)).toBe(
+      '…/Repositories/loggy/samples',
+    );
+    expect(shortenPath('C:\\Users\\moi\\Documents\\Projets\\api\\logs', 24)).toBe(
+      '…\\Projets\\api\\logs',
+    );
+    expect(shortenPath('/x/un-nom-de-dossier-vraiment-tres-long', 12)).toBe('…t-tres-long');
   });
 
   it('refuse un fichier qui n’est pas un espace de travail', () => {

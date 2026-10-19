@@ -1,0 +1,4 @@
+2026-10-19T07:41:00.012345Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.39) starting as process 1402
+2026-10-19T07:41:01.250000Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-10-19T07:41:02.118000Z 8 [Note] [MY-010914] [Server] Aborted connection 8 to db: 'boutique' user: 'app' host: '10.0.0.15' (Got an error reading communication packets).
+2026-10-19T07:41:03.502000Z 0 [ERROR] [MY-012592] [InnoDB] Operating system error number 28 in a file operation.

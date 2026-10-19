@@ -4,13 +4,16 @@
 //! filtres. Indépendant de l'interface, et testable seul.
 
 mod detect;
+pub mod encoding;
 pub mod engine;
 pub mod error;
 pub mod export;
 pub mod folder;
 mod formats;
 pub mod group;
+pub mod level;
 pub mod parser;
+pub mod progress;
 pub mod query;
 pub mod source;
 pub mod stats;

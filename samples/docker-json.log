@@ -1,0 +1,5 @@
+{"log":"Démarrage du service commandes v2.4.1\n","stream":"stdout","time":"2026-10-19T07:41:00.012345678Z"}
+{"log":"{\"@t\":\"2026-10-19T07:41:01.250Z\",\"@mt\":\"Commande {OrderId} lue en {Elapsed} ms\",\"OrderId\":42,\"Elapsed\":34,\"SourceContext\":\"Acme.Orders.Api\",\"TraceId\":\"9a8b7c6d5e4f\"}\n","stream":"stdout","time":"2026-10-19T07:41:01.251002000Z"}
+{"log":"WARN  Pool de connexions presque plein (18/20)\n","stream":"stdout","time":"2026-10-19T07:41:02.118000000Z"}
+{"log":"time=2026-10-19T07:41:03.502Z level=error msg=\"Paiement refusé\" order=43 gateway=stripe\n","stream":"stderr","time":"2026-10-19T07:41:03.502500000Z"}
+{"log":"fail: Microsoft.AspNetCore.Server.Kestrel[13]\n","stream":"stderr","time":"2026-10-19T07:41:04.009000000Z","attrs":{"tag":"commandes"}}

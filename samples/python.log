@@ -1,0 +1,7 @@
+2026-10-19 09:41:00,012 - exporteur - INFO - Démarrage de l'exporteur v2.4.1
+2026-10-19 09:41:02,118 - exporteur.collecte - WARNING - Cible lente : srv-db-01 (2,84 s)
+2026-10-19 09:41:03,502 - exporteur.collecte - ERROR - Échec de la collecte sur srv-db-02
+Traceback (most recent call last):
+  File "/opt/exporteur/collecte.py", line 42, in collecter
+ConnectionRefusedError: [Errno 111] Connection refused
+2026-10-19 09:41:05,777 - exporteur - CRITICAL - Arrêt : configuration illisible

@@ -1,5 +1,5 @@
 import { Copy, Crosshair, EyeOff, MousePointerClick, Timer, Waypoints, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { backend } from '../../lib/backend';
 import { useLocale, useT } from '../../i18n';
 import { columnLabel } from '../../lib/labels';
@@ -9,13 +9,25 @@ import { durationLabel, timeWindow, TIME_GROUP } from '../../lib/timeWindow';
 import { formatCount, formatOffset } from '../../lib/text';
 import { CORRELATION_COLUMN, SOURCE_COLUMN, type EntryDetail, type Related } from '../../lib/types';
 import { followId } from '../../store/actions';
+import {
+  DEFAULT_DETAIL_SPLIT,
+  useLayout,
+  type DetailLayout,
+  type DockSide,
+} from '../../store/layout';
 import { useViews, type ViewTab } from '../../store/views';
 import { Highlighted } from '../LogTable';
 
 const WINDOWS = [5, 30, 120];
+/** Largeur minimale (px) pour afficher les propriétés à côté du message. */
+const BESIDE_MIN_WIDTH = 640;
 
-/** Détail de l'évènement sélectionné : texte complet, toutes les colonnes, fenêtres de temps. */
-export function DetailPanel({ tab }: { tab: ViewTab }) {
+/**
+ * Détail de l'évènement sélectionné : texte complet, toutes les colonnes, fenêtres de temps.
+ * Dans un panneau en largeur (zone du bas), les propriétés sont à côté du message ; en
+ * hauteur ou étroit (zone latérale, groupe côte à côte), au-dessus.
+ */
+export function DetailPanel({ tab, side }: { tab: ViewTab; side: DockSide }) {
   const t = useT();
   if (!tab.selected) {
     return (
@@ -25,19 +37,48 @@ export function DetailPanel({ tab }: { tab: ViewTab }) {
       </div>
     );
   }
-  return <Detail tab={tab} source={tab.selected.source} index={tab.selected.index} />;
+  return (
+    <Detail
+      tab={tab}
+      source={tab.selected.source}
+      index={tab.selected.index}
+      initialLayout={side === 'bottom' ? 'beside' : 'stacked'}
+    />
+  );
+}
+
+/**
+ * Disposition selon la place réellement disponible, suivie par un `ResizeObserver`.
+ * Astuce React 19 : une ref fonction peut renvoyer son nettoyage, comme un effet.
+ */
+function useDetailLayout(initial: DetailLayout) {
+  const [layout, setLayout] = useState(initial);
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setLayout(width >= BESIDE_MIN_WIDTH && width >= height * 1.6 ? 'beside' : 'stacked');
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [layout, ref] as const;
 }
 
 function Detail({
   tab,
   source: sourceIndex,
   index,
+  initialLayout,
 }: {
   tab: ViewTab;
   source: number;
   index: number;
+  initialLayout: DetailLayout;
 }) {
   const [detail, setDetail] = useState<EntryDetail | null>(null);
+  const [layout, ref] = useDetailLayout(initialLayout);
+  const split = useLayout((s) => s.detailSplit[layout]);
   const { select, addFilters, scrollToPosition, revealSelected } = useViews.getState();
   const t = useT();
   const locale = useLocale();
@@ -53,7 +94,7 @@ function Detail({
     };
   }, [tab.id, sourceIndex, index, tab.generation, tab.dataVersion]);
 
-  if (!detail) return <section className="detail" />;
+  if (!detail) return <section className="detail" ref={ref} />;
 
   const source = tab.sources[detail.source];
   const levelIndex = tab.columns.findIndex((c) => c.name === 'level');
@@ -63,7 +104,7 @@ function Detail({
     .filter((f) => f.value.trim() && f.name !== SOURCE_COLUMN);
 
   return (
-    <section className="detail">
+    <section className="detail" ref={ref}>
       <div className="detail-head">
         {tab.sources.length > 1 && (
           <span className="dot" style={{ color: sourceColor(detail.source) }} />
@@ -115,7 +156,10 @@ function Detail({
           <X size={15} />
         </button>
       </div>
-      <div className="detail-body">
+      <div
+        className={`detail-body ${layout}`}
+        style={{ '--fields': `${split}fr`, '--main': `${1 - split}fr` } as CSSProperties}
+      >
         <div className="detail-fields">
           {fields.map((f) => (
             <div key={f.name} className="detail-field">
@@ -126,6 +170,7 @@ function Detail({
             </div>
           ))}
         </div>
+        <SplitHandle layout={layout} split={split} />
         <div className="detail-main">
           <pre className="detail-raw">
             <Highlighted text={detail.raw} ranges={detail.highlights} />
@@ -134,6 +179,66 @@ function Detail({
         </div>
       </div>
     </section>
+  );
+}
+
+/** Pas du clavier (flèches) sur le séparateur, en part du panneau. */
+const SPLIT_STEP = 0.05;
+
+/**
+ * Séparateur entre les propriétés et le message : vertical quand ils sont côte à côte,
+ * horizontal quand ils sont empilés. Glisser, flèches du clavier, double-clic pour revenir
+ * à la taille par défaut. La part est mémorisée pour chaque disposition.
+ */
+function SplitHandle({ layout, split }: { layout: DetailLayout; split: number }) {
+  const setSplit = useLayout((s) => s.setDetailSplit);
+  const t = useT();
+  const stacked = layout === 'stacked';
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const body = handle.parentElement!.getBoundingClientRect();
+    handle.classList.add('dragging');
+    document.body.classList.add(stacked ? 'resizing-row' : 'resizing-col');
+
+    const move = (ev: PointerEvent) =>
+      setSplit(
+        layout,
+        stacked ? (ev.clientY - body.top) / body.height : (ev.clientX - body.left) / body.width,
+      );
+    const up = () => {
+      handle.classList.remove('dragging');
+      document.body.classList.remove('resizing-row', 'resizing-col');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const keys = stacked ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    const direction = keys.indexOf(e.key);
+    if (direction < 0) return;
+    e.preventDefault();
+    setSplit(layout, split + (direction === 0 ? -SPLIT_STEP : SPLIT_STEP));
+  };
+
+  return (
+    <div
+      className="detail-split"
+      role="separator"
+      aria-orientation={stacked ? 'horizontal' : 'vertical'}
+      aria-valuenow={Math.round(split * 100)}
+      aria-label={t('detail.split')}
+      title={t('detail.split')}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDoubleClick={() => setSplit(layout, DEFAULT_DETAIL_SPLIT[layout])}
+    />
   );
 }
 

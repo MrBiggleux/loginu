@@ -1,0 +1,9 @@
+2026-10-19 07:58:12,004 [INFO] Facturation - Démarrage du service de facturation (v3.2)
+2026-10-19 07:58:12,310 [DEBUG] Configuration - Paramètres chargés depuis C:\Program Files\Acme\Facturation\config.ini
+2026-10-19 08:02:45,118 [INFO] Facturation - Facture F-2026-0412 générée : 1 249,90 €
+2026-10-19 08:05:03,772 [WARN] Imprimante - File d'impression saturée sur « Comptabilité-2 »
+2026-10-19 08:11:27,451 [ERROR] Export - Échec de l'export vers le partage réseau \\srv-compta\échanges
+System.IO.IOException: Le chemin réseau est introuvable.
+   à Acme.Facturation.Export.Copier(String destination)
+2026-10-19 08:11:28,002 [INFO] Export - Nouvelle tentative prévue à 08:16
+2026-10-19 08:16:30,640 [INFO] Export - Export réussi : 12 factures, total 18 734,15 €

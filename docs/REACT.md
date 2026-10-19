@@ -75,7 +75,12 @@ déclenchent qu'un seul calcul.
   `onPointerDown` sur l'onglet, puis écouteurs `pointermove` / `pointerup` posés sur `window`
   le temps du geste. L'état du glisser est dans le store (`drag`), ce qui permet au calque de
   dépôt ([`DropOverlay.tsx`](../src/components/dock/DropOverlay.tsx)) de réagir sans passer
-  de props. Même principe pour le redimensionnement des zones et des colonnes.
+  de props. Le calque mesure les groupes affichés (`getBoundingClientRect`) au début du geste
+  pour placer ses cibles (bords : superposer, centre : onglet) et montre un aperçu de la place
+  prise. Même principe pour le redimensionnement des zones, des groupes et des colonnes.
+- **`ResizeObserver` dans une ref fonction** ([`panels/DetailPanel.tsx`](../src/components/panels/DetailPanel.tsx)) :
+  le Détail choisit sa disposition (côte à côte ou empilée) selon sa taille réelle. Depuis
+  React 19, une ref fonction peut renvoyer son nettoyage, comme un effet.
 - **Capture du pointeur** ([`panels/Timeline.tsx`](../src/components/panels/Timeline.tsx)) :
   `setPointerCapture` fait recevoir à la chronologie tous les mouvements du geste, même
   hors de ses limites ; pas besoin d'écouteurs sur `window`. Le graphique est un simple SVG

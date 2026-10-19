@@ -1,0 +1,4 @@
+{"level":30,"time":1792395660012,"pid":2211,"hostname":"srv-api-01","msg":"Serveur prêt sur le port 3000"}
+{"level":40,"time":1792395662118,"pid":2211,"hostname":"srv-api-01","msg":"Requête lente","route":"/api/commandes","ms":2840}
+{"level":50,"time":1792395663502,"pid":2211,"hostname":"srv-api-01","msg":"Commande introuvable","err":{"type":"NotFoundError","message":"Commande 43 introuvable"}}
+{"level":60,"time":1792395669000,"pid":2211,"hostname":"srv-api-01","msg":"Arrêt : mémoire insuffisante"}

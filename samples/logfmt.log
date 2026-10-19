@@ -1,0 +1,5 @@
+time=2026-10-19T09:41:00.012+02:00 level=info msg="Démarrage de l'exporteur" version=2.4.1
+time=2026-10-19T09:41:01.250+02:00 level=debug msg="Lecture de la configuration" path=/etc/exporteur.yaml
+time=2026-10-19T09:41:02.118+02:00 level=warn msg="Cible lente" target=srv-db-01 duration=2.84s
+time=2026-10-19T09:41:03.502+02:00 level=error msg="Échec de la collecte" target=srv-db-02 err="connection refused" retry
+ts=2026-10-19T07:41:04.009Z lvl=info caller=main.go:142 msg="Collecte terminée" targets=12

@@ -1,7 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isPanelVisible, sideOf, useLayout } from './layout';
+import {
+  isAreaOpen,
+  isPanelVisible,
+  locate,
+  migrateLayout,
+  movePanel,
+  sideOf,
+  useLayout,
+  type Areas,
+} from './layout';
 
 const state = () => useLayout.getState();
+/** Panneaux de chaque groupe d'une zone. */
+const groups = (areas: Areas, side: keyof Areas) => areas[side].groups.map((g) => g.panels);
 
 describe('disposition des panneaux', () => {
   beforeEach(() => state().reset());
@@ -19,24 +30,86 @@ describe('disposition des panneaux', () => {
     state().toggle('detail');
     expect(isPanelVisible(state().areas, 'detail')).toBe(true);
     state().toggle('detail');
-    expect(state().areas.bottom.open).toBe(false);
+    expect(isAreaOpen(state().areas.bottom)).toBe(false);
   });
 
-  it('déplace un panneau et ferme la zone qu’il laisse vide', () => {
-    state().move('sources', 'right');
-    expect(sideOf(state().areas, 'sources')).toBe('right');
-    expect(state().areas.left).toMatchObject({ panels: [], active: null, open: false });
-    expect(state().areas.right).toMatchObject({ active: 'sources', open: true });
+  it('déplace un panneau dans une autre zone et retire le groupe qu’il laisse vide', () => {
+    state().move('sources', { side: 'right', place: 'area' });
+    expect(locate(state().areas, 'sources')).toEqual({ side: 'right', group: 1 });
+    expect(state().areas.left.groups).toEqual([]);
+    expect(isAreaOpen(state().areas.left)).toBe(false);
 
-    state().move('detail', 'right');
-    expect(state().areas.right.panels).toEqual(['stats', 'sources', 'detail']);
-    expect(state().areas.right.active).toBe('detail');
+    state().move('detail', { side: 'right', place: 'tab', group: 0 });
+    expect(groups(state().areas, 'right')).toEqual([['stats', 'detail'], ['sources']]);
+    expect(state().areas.right.groups[0]).toMatchObject({ active: 'detail', open: true });
   });
 
-  it('borne la taille des zones', () => {
+  it('superpose des panneaux dans une même zone, chacun avec sa part', () => {
+    state().move('detail', { side: 'right', place: 'area' });
+    state().reveal('stats');
+    state().move('sources', { side: 'right', place: 'before', group: 0 });
+    expect(groups(state().areas, 'right')).toEqual([['sources'], ['stats'], ['detail']]);
+    // Le nouveau groupe partage la place du groupe à côté duquel il est déposé.
+    expect(state().areas.right.groups.map((g) => g.weight)).toEqual([0.5, 0.5, 1]);
+    for (const panel of ['sources', 'stats', 'detail'] as const) {
+      expect(isPanelVisible(state().areas, panel)).toBe(true);
+    }
+
+    // Masquer un groupe laisse les autres affichés.
+    state().toggle('stats');
+    expect(isPanelVisible(state().areas, 'stats')).toBe(false);
+    expect(isPanelVisible(state().areas, 'detail')).toBe(true);
+    expect(isAreaOpen(state().areas.right)).toBe(true);
+  });
+
+  it('sépare un onglet de son groupe, puis l’y remet', () => {
+    state().move('detail', { side: 'right', place: 'tab', group: 0 });
+    state().move('detail', { side: 'right', place: 'after', group: 0 });
+    expect(groups(state().areas, 'right')).toEqual([['stats'], ['detail']]);
+    state().move('detail', { side: 'right', place: 'tab', group: 0 });
+    expect(groups(state().areas, 'right')).toEqual([['stats', 'detail']]);
+  });
+
+  it('ignore un dépôt qui ne change rien', () => {
+    const { areas } = state();
+    expect(movePanel(areas, 'sources', { side: 'left', place: 'tab', group: 0 })).toBe(areas);
+    expect(movePanel(areas, 'sources', { side: 'left', place: 'after', group: 0 })).toBe(areas);
+  });
+
+  it('borne la taille des zones et la répartition entre groupes', () => {
     state().resize('left', 10);
     expect(state().areas.left.size).toBe(200);
     state().resize('bottom', 5000);
     expect(state().areas.bottom.size).toBe(900);
+
+    state().move('detail', { side: 'right', place: 'area' });
+    state().resizeGroups('right', 0, 1, 0.99);
+    const [a, b] = state().areas.right.groups.map((g) => g.weight);
+    expect(a / (a + b)).toBeCloseTo(0.85);
+  });
+
+  it('mémorise et borne la part des propriétés du Détail pour chaque disposition', () => {
+    state().setDetailSplit('stacked', 0.25);
+    state().setDetailSplit('beside', 2);
+    expect(state().detailSplit).toEqual({ beside: 0.88, stacked: 0.25 });
+    state().reset();
+    expect(state().detailSplit).toEqual({ beside: 0.34, stacked: 0.4 });
+  });
+
+  it('reprend une disposition enregistrée par la version 1', () => {
+    const v1 = {
+      areas: {
+        left: { panels: ['sources', 'stats'], active: 'stats', size: 280, open: true },
+        right: { panels: [], active: null, size: 340, open: false },
+        bottom: { panels: ['detail'], active: 'detail', size: 250, open: false },
+      },
+    };
+    const migrated = migrateLayout(v1, 1) as { areas: Areas };
+    expect(migrated.areas.left).toEqual({
+      size: 280,
+      groups: [{ panels: ['sources', 'stats'], active: 'stats', open: true, weight: 1 }],
+    });
+    expect(migrated.areas.right.groups).toEqual([]);
+    expect(migrated.areas.bottom.groups[0]).toMatchObject({ open: false });
   });
 });

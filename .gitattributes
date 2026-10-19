@@ -1,0 +1,6 @@
+# Exemples en UTF-16 (ERRORLOG de SQL Server) et en Windows-1252, avec fins de ligne
+# CRLF : à garder tels quels.
+samples/sqlserver-errorlog.log -text
+samples/windows-1252.log -text
+# Export du journal systemd : champs binaires précédés de leur taille, octets exacts.
+samples/journald-export.log -text

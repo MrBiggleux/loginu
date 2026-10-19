@@ -33,6 +33,18 @@ fn classify_paths(paths: Vec<String>) -> Vec<bool> {
     engine::classify_paths(&paths)
 }
 
+/// Avancement des lectures en cours (barre de progression des ouvertures).
+#[tauri::command]
+fn progress() -> loggy_core::progress::Progress {
+    loggy_core::progress::snapshot()
+}
+
+/// Pour chaque chemin, `true` s'il existe encore (éléments récents de l'accueil).
+#[tauri::command]
+fn paths_exist(paths: Vec<String>) -> Vec<bool> {
+    engine::paths_exist(&paths)
+}
+
 /// Démarre (ou redémarre) la réception de logs par le réseau.
 #[tauri::command]
 async fn start_ingest(
@@ -349,6 +361,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             classify_paths,
+            paths_exist,
+            progress,
             read_workspace,
             write_workspace,
             start_ingest,

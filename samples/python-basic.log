@@ -1,0 +1,4 @@
+INFO:root:Démarrage du script de purge
+WARNING:purge.fichiers:12 fichiers verrouillés ignorés
+ERROR:purge.base:Échec de la connexion à la base
+CRITICAL:root:Arrêt du script

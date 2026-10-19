@@ -1,0 +1,6 @@
+2026-10-19T07:41:00.012345678Z stdout F Démarrage du service paiements v1.8.0
+2026-10-19T07:41:01.250002000Z stdout F {"level":"info","ts":"2026-10-19T07:41:01.250Z","logger":"paiements.http","msg":"POST /api/paiements 201","duration_ms":84,"traceId":"1f2e3d4c5b6a"}
+2026-10-19T07:41:02.118000000Z stderr P {"level":"error","ts":"2026-10-19T07:41:02.118Z","logger":"paiements.stripe","msg":"Refus de la banque",
+2026-10-19T07:41:02.118000000Z stderr F "code":"card_declined","traceId":"1f2e3d4c5b6a"}
+2026-10-19T07:41:03.502000000Z stdout F level=warn msg="Nouvelle tentative" attempt=2 order=43
+2026-10-19T07:41:04.009000000Z stderr F [ERROR] Délai dépassé vers la base de données (5 s)

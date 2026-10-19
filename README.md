@@ -31,18 +31,43 @@
   **±5 s / ±30 s / ±2 min autour d'un évènement** sur toutes les sources. Un décalage horaire
   par source corrige les horloges ou fuseaux différents.
 - **Formats détectés automatiquement** :
-  - texte découpé par regex : log4j/logback, console .NET, Python, Serilog, NLog, accès HTTP, syslog… ;
+  - texte découpé par regex : log4j/logback, log4net, console ASP.NET Core (message en retrait,
+    portées `=>`, niveaux `info`/`fail`…), ERRORLOG de SQL Server (n° d'erreur et gravité en
+    colonnes), Spring Boot, Python `logging`, Serilog, NLog, accès HTTP, erreurs Nginx et
+    Apache, PostgreSQL (DETAIL, HINT, STATEMENT rattachés), MySQL 8, CBS / DISM (Windows),
+    syslog BSD… ;
+  - fichiers en UTF-8, en UTF-16 (repéré par son BOM, comme le ERRORLOG de SQL Server) ou en
+    Windows-1252 (anciennes applications Windows : chaque ligne qui n'est pas de l'UTF-8 valide
+    est lue en Windows-1252) ;
   - **log4j / log4net XML** (`<log4j:event>`), propriétés comprises (`log4net:HostName`, `correlationId`…) ;
-  - **JSON, un évènement par ligne** : Serilog CLEF (`@t`, `@mt`…), Serilog.Sinks.Http, pino,
-    bunyan… ; les autres clés deviennent des propriétés ;
-  - **IIS / W3C étendu** (`#Fields:`, heures UTC, niveau déduit du code HTTP) ;
+  - **JSON, un évènement par ligne** (ou par objet indenté sur plusieurs lignes, qui commence
+    par une ligne `{` seule) : Serilog CLEF (`@t`, `@mt`…), Serilog.Sinks.Http, pino et bunyan
+    (niveaux numériques), GELF (Graylog), **Docker json-file** (la ligne de l'application,
+    souvent elle-même en JSON ou en logfmt, est décodée ; les lignes coupées au-delà de 16 Ko
+    sont recollées), **journald** (`journalctl -o json`, `-o json-pretty` ou `-o json-seq` :
+    priorité, programme, unité systemd ; ajouter `--all` pour garder les champs de plus de
+    4 Ko) ; les autres clés deviennent des propriétés ;
+  - **journalctl -o short-iso** (et `short-iso-precise`), et les fichiers rsyslog à date ISO :
+    `date hôte programme[pid]: message`, lignes de suite et marqueurs `-- Boot … --`
+    compris ; le niveau est lu en tête du message quand il y figure (`fail: …`, `[WARN] …`) ;
+  - **export du journal systemd** (`journalctl -o export`, le format de
+    `systemd-journal-remote`) : mêmes colonnes que journald en JSON, champs binaires compris
+    (message sur plusieurs lignes, couleurs ANSI retirées) ;
+  - **Kubernetes CRI** (containerd, CRI-O : `horodatage stdout F …`, lignes partielles
+    recollées, contenu JSON ou logfmt décodé) et **logfmt** (`time=… level=info msg="…"`) ;
+  - **W3C étendu** : IIS (niveau déduit du code HTTP), HTTPERR (raison du rejet) et pare-feu
+    Windows (`pfirewall.log` : heures locales, connexions bloquées en avertissement) ;
+  - **Syslog RFC 5424** (`<165>1 2026-10-19T09:41:02Z hôte app …`) : niveau et facility déduits
+    de la priorité, données structurées `[id param="valeur"]` en colonnes `id:param` (un
+    `traceId` y est reconnu par la corrélation) ;
   - **Exception Management .NET** (blocs `------- Exception Log Entry -------`).
 - **Onglets et panneaux ancrables** : un bouton **+** ouvre un onglet vide à remplir
   (double-clic pour le renommer, clic droit pour son menu). Les onglets se réordonnent par
   glisser-déposer et se rangent dans des **groupes d'onglets** nommés et colorés, repliables,
   comme dans Chrome ou Edge. Les panneaux (Sources, Détail, Statistiques) s'ancrent à gauche, à droite
-  ou en bas par glisser-déposer, se redimensionnent et se replient ; la disposition est
-  mémorisée.
+  ou en bas par glisser-déposer : en onglet d'un autre panneau, ou superposés dans une même
+  zone (par exemple Détail et Statistiques l'un au-dessus de l'autre à droite). Ils se
+  redimensionnent et se replient ; la disposition est mémorisée.
 - **Panneau Sources** : fichiers de la vue groupés par format, ajout/retrait, format et
   décalage horaire par fichier, masquage d'une source ou de **tout un format (filtre par parser)**.
 - **Panneau Statistiques** : chiffres clés de la vue filtrée (évènements, erreurs,
@@ -66,15 +91,21 @@
   évènements de même identifiant avec leur décalage dans le temps.
 - **Réception de logs par le réseau** (réglages → Réception réseau) : HTTP `POST /ingest`
   (JSON, lignes JSON, tableaux) et `/api/events/raw`, compatible avec le sink Seq de Serilog
-  (port 5341 par défaut) ; UDP en log4j XML (log4net `UdpAppender`, NLog). Chaque émetteur
-  devient un flux, ouvert dans une vue comme un fichier et fusionnable avec des fichiers
-  locaux ; mémoire bornée par flux.
+  (port 5341 par défaut) ; UDP en log4j XML (log4net `UdpAppender`, NLog) ; **syslog** en UDP
+  et en TCP sur le même port (514 par défaut ; RFC 5424 et RFC 3164 : rsyslog, syslog-ng,
+  équipements réseau, serveurs Linux). Chaque émetteur devient un flux, ouvert dans une vue
+  comme un fichier et fusionnable avec des fichiers locaux ; mémoire bornée par flux.
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
-  `.loggy.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. L'accueil liste
-  les fichiers, dossiers et espaces de travail récents.
+  `.loggy.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
+  espace de travail a été enregistré, l'accueil s'affiche au démarrage : d'un côté, l'ouverture
+  de fichiers ou d'un dossier ; de l'autre, les espaces de travail et la dernière session, les
+  favoris, puis les fichiers récents (ceux qui n'existent plus sont signalés). Une étoile met un
+  fichier, un dossier ou un espace de travail en favori : il n'est jamais retiré de l'accueil.
 - **Filtres** par colonne (contient, égal, regex, liste de valeurs, comparaisons…), recherche
-  plein texte ou regex avec surlignage, puces de niveau avec compteurs.
+  plein texte ou regex avec surlignage, puces de niveau avec compteurs. Les niveaux de tous
+  les formats sont harmonisés (TRACE, DEBUG, INFO, WARN, ERROR, FATAL) : `INF`, `Information`,
+  `info` ou `fail` se filtrent et se comptent ensemble ; le texte garde le nom d'origine.
 - **Menus contextuels** sur les cellules (filtrer, exclure, fenêtre de temps, suivre un
   identifiant, copier, grouper) et sur les en-têtes de colonnes (filtrer, grouper, ajuster la
   largeur au contenu — aussi par double-clic sur le bord —, masquer ou réafficher une colonne).
@@ -107,19 +138,28 @@ pousse les nouvelles lignes en direct.
 # HTTP sur un port choisi, fichiers de /var/log, accès protégé par un jeton
 loggy-server --listen 0.0.0.0:8080 --root /var/log --token "$LOGGY_TOKEN"
 
-# HTTPS (certificat et clé PEM), réception UDP log4j XML en plus
+# HTTPS (certificat et clé PEM), réception UDP log4j XML et syslog (UDP et TCP) en plus
 loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \
-  --root /var/log --token "$LOGGY_TOKEN" --udp 0.0.0.0:7071
+  --root /var/log --token "$LOGGY_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514
 
-# Docker : les logs à lire sont montés dans /logs
-docker run -p 8080:8080 -v /var/log:/logs:ro -e LOGGY_TOKEN=… ghcr.io/mrbiggleux/loggy-server
+# Docker : les logs à lire sont montés dans /logs ; syslog reçu sur 5514, publié sur 514
+docker run -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp -v /var/log:/logs:ro \
+  -e LOGGY_TOKEN=… ghcr.io/mrbiggleux/loggy-server
+
+# Côté serveurs Linux (rsyslog, /etc/rsyslog.d/loggy.conf) : @@ en TCP, @ en UDP
+*.* @@serveur-loggy:514
 ```
 
 - **Écoute** : `--listen adresse:port` (`127.0.0.1:8080` par défaut) ; HTTPS avec
   `--tls-cert` et `--tls-key`, HTTP sinon.
 - **Accès** : seuls les dossiers `--root` sont lisibles (navigateur de fichiers du serveur à
   la place des dialogues) ; avec `--token`, l'interface (`https://serveur/?token=…`), l'API
-  et la réception exigent le jeton (`Authorization: Bearer`, ou `X-Seq-ApiKey` pour Serilog).
+  et la réception HTTP exigent le jeton (`Authorization: Bearer`, ou `X-Seq-ApiKey` pour
+  Serilog). UDP et syslog n'ont pas d'authentification (le protocole n'en prévoit pas) : à
+  réserver à un réseau de confiance ou à protéger par le pare-feu.
+- **Syslog** : `--syslog adresse:port` écoute en UDP et en TCP (découpage RFC 6587 :
+  comptage d'octets ou fin de ligne). Un port inférieur à 1024 (514) demande des droits
+  d'administrateur hors conteneur.
 - Chaque option a sa variable d'environnement (`LOGGY_LISTEN`, `LOGGY_ROOTS`, `LOGGY_TOKEN`…) :
   `loggy-server --help`. Les archives par système (exécutable + interface) sont attachées aux
   releases.

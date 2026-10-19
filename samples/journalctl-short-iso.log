@@ -1,0 +1,8 @@
+-- Boot 0f3c5a9e7b2d4c18a6e1f0b9d8c7a654 --
+2026-10-19T09:41:00+0200 srv-app-01 systemd[1]: Started commandes.service - Service commandes.
+2026-10-19T09:41:01+0200 srv-app-01 sshd[3120]: Accepted publickey for admin from 10.0.4.21 port 51234 ssh2
+2026-10-19T09:41:02+0200 srv-app-01 kernel: EXT4-fs (sda2): warning: mounting fs with errors, running e2fsck is recommended
+2026-10-19T09:41:03+0200 srv-app-01 dotnet[4187]: fail: Acme.Orders.PaymentService[0]
+                                                        Paiement refusé pour la commande 43
+2026-10-19T09:41:04.010231+02:00 srv-app-01 commandes[4187]: [WARN] Cache presque plein (92 %)
+2026-10-19T09:41:05+0200 srv-app-01 CRON[5120]: (root) CMD (/usr/local/bin/sauvegarde.sh)

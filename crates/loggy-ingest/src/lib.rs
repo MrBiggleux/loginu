@@ -5,6 +5,8 @@
 //!   `POST /api/events/raw` imite l'API d'ingestion de Seq : le sink Seq de Serilog peut
 //!   envoyer ses évènements à Loggy sans changer de configuration.
 //! - **UDP** : un évènement log4j XML par datagramme (log4net `UdpAppender`, NLog).
+//! - **Syslog** (UDP et TCP sur le même port, 514 par défaut) : RFC 5424, et RFC 3164
+//!   précédé de sa priorité (voir [`syslog`]).
 //!
 //! Chaque émetteur alimente un flux (`loggy_core::stream`), ouvert dans une vue comme un
 //! fichier.
@@ -24,6 +26,8 @@ use serde_json::Value;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::task::JoinHandle;
 
+mod syslog;
+
 /// Taille maximale d'un envoi HTTP.
 const MAX_BODY: usize = 16 * 1024 * 1024;
 
@@ -33,6 +37,9 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 pub struct IngestConfig {
     pub http: Option<SocketAddr>,
     pub udp: Option<SocketAddr>,
+    /// Syslog : même adresse en UDP et en TCP.
+    #[serde(default)]
+    pub syslog: Option<SocketAddr>,
 }
 
 /// État de l'écoute, pour l'interface.
@@ -41,6 +48,9 @@ pub struct IngestConfig {
 pub struct IngestStatus {
     pub http: Option<SocketAddr>,
     pub udp: Option<SocketAddr>,
+    /// Syslog en UDP et en TCP (adresses distinctes avec le port 0 des tests).
+    pub syslog: Option<SocketAddr>,
+    pub syslog_tcp: Option<SocketAddr>,
     /// Erreur d'ouverture d'un port (déjà utilisé, droits…).
     pub error: Option<String>,
 }
@@ -93,6 +103,23 @@ pub async fn listen(config: &IngestConfig) -> Listener {
                 tasks.push(tokio::spawn(receive_udp(socket)));
             }
             Err(e) => errors.push(format!("UDP {addr}: {e}")),
+        }
+    }
+    // Ports inférieurs à 1024 (514) : droits d'administrateur sous Linux et macOS.
+    if let Some(addr) = config.syslog {
+        match UdpSocket::bind(addr).await {
+            Ok(socket) => {
+                status.syslog = socket.local_addr().ok();
+                tasks.push(tokio::spawn(syslog::receive_udp(socket)));
+            }
+            Err(e) => errors.push(format!("Syslog UDP {addr}: {e}")),
+        }
+        match TcpListener::bind(addr).await {
+            Ok(listener) => {
+                status.syslog_tcp = listener.local_addr().ok();
+                tasks.push(tokio::spawn(syslog::accept_tcp(listener)));
+            }
+            Err(e) => errors.push(format!("Syslog TCP {addr}: {e}")),
         }
     }
     status.error = (!errors.is_empty()).then(|| errors.join(" ; "));
@@ -229,7 +256,8 @@ async fn receive_udp(socket: UdpSocket) {
             continue;
         };
         let data = &buffer[..len];
-        let text = String::from_utf8_lossy(data);
+        // log4net envoie souvent dans l'encodage du système (Windows-1252).
+        let text = loggy_core::encoding::decode_text(data);
         let trimmed = text.trim_start_matches('\u{feff}').trim();
         if trimmed.is_empty() {
             continue;
@@ -294,6 +322,7 @@ mod tests {
         let listener = listen(&IngestConfig {
             http: Some("127.0.0.1:0".parse().unwrap()),
             udp: Some("127.0.0.1:0".parse().unwrap()),
+            syslog: None,
         })
         .await;
         let status = listener.status().clone();
@@ -332,6 +361,61 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         assert!(found, "{:?}", stream::list());
+        listener.stop();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn receives_syslog_over_udp_and_tcp() {
+        let listener = listen(&IngestConfig {
+            syslog: Some("127.0.0.1:0".parse().unwrap()),
+            ..Default::default()
+        })
+        .await;
+        let status = listener.status().clone();
+        assert!(status.error.is_none(), "{:?}", status.error);
+
+        // UDP : un datagramme, deux messages (un par ligne). Seul ce test crée un flux
+        // syslog : `syslog-127.0.0.1` lui est propre (127.0.0.2 n'existe pas sous macOS).
+        let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        udp.send_to(
+            b"<34>Oct 11 22:14:15 srv su: 'su root' failed\n<165>1 2026-10-19T09:41:02Z srv app - - - ok",
+            status.syslog.unwrap(),
+        )
+        .await
+        .unwrap();
+
+        // TCP depuis la même adresse : comptage d'octets puis fin de ligne, en morceaux.
+        let mut tcp = tokio::net::TcpStream::connect(status.syslog_tcp.unwrap())
+            .await
+            .unwrap();
+        let counted = "<13>1 2026-10-19T09:41:03Z srv app - - - multi\nligne";
+        let payload = format!(
+            "{} {counted}<14>Oct 19 09:41:04 srv app: fin\n",
+            counted.len()
+        );
+        let (first, second) = payload.split_at(20);
+        tcp.write_all(first.as_bytes()).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        tcp.write_all(second.as_bytes()).await.unwrap();
+        tcp.shutdown().await.unwrap();
+
+        let mut events = 0;
+        for _ in 0..50 {
+            events = stream::list()
+                .iter()
+                .find(|s| s.name == "syslog-127.0.0.1")
+                .map_or(0, |s| s.events);
+            if events == 4 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(events, 4, "{:?}", stream::list());
+        let info = stream::list()
+            .into_iter()
+            .find(|s| s.name == "syslog-127.0.0.1")
+            .unwrap();
+        assert_eq!(info.format, FormatKind::Syslog5424);
         listener.stop();
     }
 }

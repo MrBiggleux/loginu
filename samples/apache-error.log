@@ -1,0 +1,4 @@
+[Mon Oct 19 09:41:00.012345 2026] [mpm_event:notice] [pid 1402:tid 140212] AH00489: Apache/2.4.58 (Unix) configured -- resuming normal operations
+[Mon Oct 19 09:41:02.118000 2026] [proxy:warn] [pid 1410:tid 140230] [client 10.0.0.15:52114] AH01144: No protocol handler was valid for the URL /api/commandes
+[Mon Oct 19 09:41:03.502000 2026] [php:error] [pid 1411:tid 140231] [client 10.0.0.16:50001] PHP Fatal error:  Uncaught Exception: Commande 43 introuvable in /var/www/boutique/commande.php:42
+[Mon Oct 19 09:41:05.000000 2026] [core:info] [pid 1402:tid 140212] AH00094: Command line: '/usr/sbin/apache2'

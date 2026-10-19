@@ -141,6 +141,23 @@ export function dirName(path: string) {
 
 export const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+/**
+ * Chemin raccourci par le début, pour garder la partie qui distingue deux éléments de même
+ * nom : « …/Repositories/loggy/samples ».
+ */
+export function shortenPath(path: string, max = 34) {
+  if (path.length <= max) return path;
+  const separator = path.includes('\\') && !path.includes('/') ? '\\' : '/';
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  let kept = '';
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const next = kept ? `${parts[i]}${separator}${kept}` : parts[i];
+    if (next.length + 2 > max) break;
+    kept = next;
+  }
+  return kept ? `…${separator}${kept}` : `…${path.slice(-(max - 1))}`;
+}
+
 /** Nom affiché d'un espace de travail : nom du fichier sans `.loggy.json`. */
 export function workspaceName(path: string) {
   const name = baseName(path);

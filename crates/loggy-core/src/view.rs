@@ -15,6 +15,7 @@ use crate::export::{csv_field, ExportFormat, Span};
 use crate::folder::{scan, NamePattern};
 use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
+use crate::progress;
 use crate::query::{utf16_ranges, CompiledQuery, FieldAccess, Query};
 use crate::source::{Entry, Source};
 use crate::stats::{align, nice_step, severity, Bucket, Histogram, Severity};
@@ -300,6 +301,7 @@ impl View {
             last_scan: None,
             scan_interval: FOLDER_SCAN_INTERVAL,
         };
+        let _progress = progress::begin(specs.iter().map(|s| s.path.as_str()));
         for spec in specs {
             view.slots.push(Self::load(spec)?);
         }
@@ -368,6 +370,7 @@ impl View {
         if self.slots.len() >= usize::from(u16::MAX) {
             return Err(ErrorCode::TooManySources.into());
         }
+        let _progress = progress::begin([spec.path.as_str()]);
         self.slots.push(Self::load(spec)?);
         self.rebuild()
     }
@@ -386,10 +389,11 @@ impl View {
 
     pub fn set_source_parser(&mut self, index: usize, profile: &Profile) -> Result<()> {
         let slot = self.slots.get_mut(index).ok_or(ErrorCode::SourceNotFound)?;
+        let path = slot.source.path().display().to_string();
+        let _progress = progress::begin([path.as_str()]);
         slot.source.set_parser(&profile.parser)?;
         slot.profile_id = profile.id.clone();
         slot.parser_name = profile.name.clone();
-        let path = slot.source.path().display().to_string();
         slot.source.poll().map_err(|e| io_error(&path, e))?;
         self.rebuild()
     }
@@ -476,6 +480,12 @@ impl View {
 
     /// Relit toutes les sources depuis le début (un fichier supprimé entre-temps reste vide).
     pub fn reload(&mut self) -> Result<()> {
+        let paths: Vec<String> = self
+            .slots
+            .iter()
+            .map(|s| s.source.path().display().to_string())
+            .collect();
+        let _progress = progress::begin(paths.iter().map(String::as_str));
         for slot in &mut self.slots {
             let config = slot.source.config().clone();
             slot.source.set_parser(&config)?;
@@ -570,15 +580,17 @@ impl View {
             .collect();
         let mut added = false;
         for (index, folder) in self.folders.iter().enumerate() {
-            let files = scan(
+            let files: Vec<PathBuf> = scan(
                 Path::new(&folder.spec.path),
                 &folder.pattern,
                 folder.spec.recursive,
-            );
+            )
+            .into_iter()
+            .filter(|path| !known.contains(path) && !folder.excluded.contains(path))
+            .collect();
+            let names: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
+            let _progress = progress::begin(names.iter().map(String::as_str));
             for path in files {
-                if known.contains(&path) || folder.excluded.contains(&path) {
-                    continue;
-                }
                 if self.slots.len() >= usize::from(u16::MAX) {
                     return added;
                 }
@@ -1656,7 +1668,8 @@ mod tests {
         let change = view.poll().unwrap();
         assert!(change.changed && !change.reset);
         assert_eq!(column(&view, "message"), ["a", "b"]);
-        assert_eq!(column(&view, "level"), ["Warning", "Warning"]);
+        // Niveau harmonisé (« Warning » dans l'évènement reçu).
+        assert_eq!(column(&view, "level"), ["WARN", "WARN"]);
 
         // Tampon plein : le début est oublié, la vue repart de ce qui reste.
         stream::set_max_bytes(0);

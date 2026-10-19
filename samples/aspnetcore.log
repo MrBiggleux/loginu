@@ -1,0 +1,25 @@
+2026-10-19 09:41:00.012 info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://[::]:8080
+2026-10-19 09:41:00.015 info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+2026-10-19 09:41:00.016 info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+2026-10-19 09:41:01.204 dbug: Acme.Orders.Api.OrdersController[0]
+      => SpanId:4d1f6a2b, TraceId:9a8b7c6d5e4f, ParentId:0000 => ConnectionId:0HN7KQ1 => RequestPath:/api/orders/42 RequestId:0HN7KQ1:00000001
+      Lecture de la commande 42
+2026-10-19 09:41:01.250 info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      => SpanId:4d1f6a2b, TraceId:9a8b7c6d5e4f, ParentId:0000 => ConnectionId:0HN7KQ1 => RequestPath:/api/orders/42 RequestId:0HN7KQ1:00000001
+      Executed DbCommand (34ms) [Parameters=[@__id_0='42'], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [o].[Id], [o].[Status] FROM [Orders] AS [o] WHERE [o].[Id] = @__id_0
+2026-10-19 09:41:02.118 warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]
+      Failed to determine the https port for redirect.
+2026-10-19 09:41:03.502 fail: Microsoft.AspNetCore.Server.Kestrel[13]
+      => SpanId:7e2c1d0a, TraceId:1f2e3d4c5b6a, ParentId:0000 => ConnectionId:0HN7KQ2 => RequestPath:/api/orders/43 RequestId:0HN7KQ2:00000001
+      Connection id "0HN7KQ2", Request id "0HN7KQ2:00000001": An unhandled exception was thrown by the application.
+      System.InvalidOperationException: La commande 43 est introuvable.
+         at Acme.Orders.Api.OrdersController.Get(Int32 id) in /src/Acme.Orders.Api/Controllers/OrdersController.cs:line 41
+         at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.TaskOfIActionResultExecutor.Execute(ActionContext actionContext)
+2026-10-19 09:41:04.009 trce: Acme.Orders.Api.Health.HealthCheck[0]
+      Vérification de santé : 3 dépendances OK
+2026-10-19 09:41:09.777 crit: Acme.Orders.Api.Program[1]
+      Arrêt non planifié : la base de données est inaccessible.

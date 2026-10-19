@@ -21,19 +21,28 @@ export interface IngestSettings {
   httpPort: number;
   udp: boolean;
   udpPort: number;
+  /** Syslog en UDP et en TCP sur le même port (514 : droits d'administrateur hors Windows). */
+  syslog: boolean;
+  syslogPort: number;
   /** Écoute sur toutes les interfaces (0.0.0.0) plutôt que sur 127.0.0.1. */
   remote: boolean;
   /** Mémoire maximale par flux, en Mo. */
   maxMb: number;
 }
 
-/** 5341 : le port de Seq (le sink Seq de Serilog l'utilise par défaut) ; 7071 : log4net. */
+/**
+ * 5341 : le port de Seq (le sink Seq de Serilog l'utilise par défaut) ; 7071 : log4net ;
+ * 514 : syslog (désactivé par défaut : il demande des droits d'administrateur sous Linux et
+ * macOS).
+ */
 export const DEFAULT_INGEST: IngestSettings = {
   enabled: false,
   http: true,
   httpPort: 5341,
   udp: true,
   udpPort: 7071,
+  syslog: false,
+  syslogPort: 514,
   remote: false,
   maxMb: 32,
 };
@@ -101,6 +110,15 @@ export interface SettingsState {
   setColumnVisible: (column: string, visible: boolean) => void;
 }
 
+/**
+ * Motifs des règles intégrées dans les versions précédentes : une règle restée telle
+ * quelle reçoit le motif actuel (niveaux FAIL, CRIT, DBUG, TRCE de la console .NET).
+ */
+const PREVIOUS_RULE_VALUES: Record<string, string[]> = {
+  errors: ['^(ERROR|ERR|FATAL|FTL|CRITICAL|SEVERE)$'],
+  verbose: ['^(DEBUG|DBG|TRACE|VRB)$'],
+};
+
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
@@ -152,9 +170,10 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'loggy-settings',
-      version: 4,
+      version: 10,
       // Profils intégrés ajoutés depuis : on ajoute ceux qui manquent. Les polices sont
-      // désormais désignées par un identifiant plutôt que par leur libellé.
+      // désormais désignées par un identifiant plutôt que par leur libellé. Les règles
+      // intégrées que l'utilisateur n'a pas modifiées suivent leur nouvelle version.
       migrate: (state) => {
         const s = state as Partial<SettingsState>;
         const known = new Set((s.profiles ?? []).map((p) => p.id));
@@ -162,12 +181,19 @@ export const useSettings = create<SettingsState>()(
         // Noms intégrés en français (≤ v2) : vidés pour être traduits à l'affichage.
         const legacyProfile = (p: ParserProfile) =>
           (fr.profiles as Record<string, string>)[p.id] === p.name ? { ...p, name: '' } : p;
-        const rules = s.rules?.map((r) =>
-          (fr.rules as Record<string, string>)[r.id] === r.name ? { ...r, name: '' } : r,
-        );
+        const rules = s.rules?.map((r) => {
+          const named =
+            (fr.rules as Record<string, string>)[r.id] === r.name ? { ...r, name: '' } : r;
+          const latest = DEFAULT_RULES.find((d) => d.id === r.id);
+          return latest && PREVIOUS_RULE_VALUES[r.id]?.includes(r.value)
+            ? { ...named, value: latest.value }
+            : named;
+        });
         return {
           ...s,
           ...(rules && { rules }),
+          // Réglages de réception ajoutés depuis (syslog…) : valeurs par défaut.
+          ingest: { ...DEFAULT_INGEST, ...s.ingest },
           fontFamily: font && font in FONT_STACKS ? font : (LEGACY_FONTS[font ?? ''] ?? 'system'),
           profiles: [
             ...BUILTIN_PROFILES.filter((p) => !known.has(p.id)),

@@ -18,7 +18,7 @@ export function StreamList({ tab }: { tab?: ViewTab }) {
   const t = useT();
   const shown = streams.filter((s) => !tab?.sources.some((src) => src.path === s.path));
   if (!status && shown.length === 0) return null;
-  const address = status?.http ?? status?.udp;
+  const address = status?.http ?? status?.udp ?? status?.syslog;
 
   return (
     <section className="streams">

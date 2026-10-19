@@ -13,12 +13,17 @@ export function NetworkTab() {
   const status = useStreams((s) => s.status);
   const t = useT();
   const update = (patch: Partial<IngestSettings>) => set({ ingest: { ...ingest, ...patch } });
-  const addresses = [status?.http && `HTTP ${status.http}`, status?.udp && `UDP ${status.udp}`]
+  const addresses = [
+    status?.http && `HTTP ${status.http}`,
+    status?.udp && `UDP ${status.udp}`,
+    status?.syslog && `Syslog ${status.syslog}`,
+  ]
     .filter(Boolean)
     .join(' · ');
   const config = ingestConfig(ingest);
   const http = `http://${(config.http ?? '127.0.0.1:5341').replace('0.0.0.0', 'localhost')}`;
   const udpPort = ingest.udpPort;
+  const syslogPort = ingest.syslogPort;
 
   if (backend.kind === 'server') {
     const origin = window.location.origin;
@@ -30,6 +35,7 @@ export function NetworkTab() {
           {t('ingest.server', {
             http: `${origin}/ingest`,
             udp: status?.udp ?? t('ingest.serverNoUdp'),
+            syslog: status?.syslog ?? t('ingest.serverNoSyslog'),
           })}
         </p>
         <pre className="code-sample">{`curl -X POST "${origin}/ingest?source=mon-api" \\
@@ -37,7 +43,10 @@ export function NetworkTab() {
   -d '{"@t":"2026-10-19T09:41:02Z","@l":"Warning","@m":"Stock faible"}'
 
 // Serilog (Serilog.Sinks.Seq)
-.WriteTo.Seq("${origin}", apiKey: "<jeton>")`}</pre>
+.WriteTo.Seq("${origin}", apiKey: "<jeton>")
+
+# rsyslog (/etc/rsyslog.d/loggy.conf) : @@ en TCP, @ en UDP
+*.* @@${window.location.hostname}:${status?.syslog?.split(':').pop() ?? '514'}`}</pre>
       </section>
     );
   }
@@ -67,6 +76,15 @@ export function NetworkTab() {
           <div className="setting-controls">
             <PortInput value={ingest.udpPort} onChange={(udpPort) => update({ udpPort })} />
             <Switch on={ingest.udp} onChange={(udp) => update({ udp })} />
+          </div>
+        </Setting>
+        <Setting title={t('ingest.syslog')} desc={t('ingest.syslogHint')}>
+          <div className="setting-controls">
+            <PortInput
+              value={ingest.syslogPort}
+              onChange={(syslogPort) => update({ syslogPort })}
+            />
+            <Switch on={ingest.syslog} onChange={(syslog) => update({ syslog })} />
           </div>
         </Setting>
         <Setting title={t('ingest.remote')} desc={t('ingest.remoteHint')}>
@@ -101,7 +119,13 @@ curl -X POST "${http}/ingest?source=mon-api" \\
   <remoteAddress value="127.0.0.1" />
   <remotePort value="${udpPort}" />
   <layout type="log4net.Layout.XmlLayoutSchemaLog4j" />
-</appender>`}</pre>
+</appender>
+
+# rsyslog (/etc/rsyslog.d/loggy.conf) : @@ en TCP, @ en UDP
+*.* @@<adresse de ce poste>:${syslogPort}
+
+# Test depuis Linux
+logger -n <adresse de ce poste> -P ${syslogPort} -T --rfc5424 "Bonjour Loggy"`}</pre>
       </section>
     </>
   );

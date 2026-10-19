@@ -1,0 +1,8 @@
+<134>1 2026-10-19T09:41:00.012+02:00 srv-web-01 nginx 2211 - - Démarrage des workers (4)
+<165>1 2026-10-19T09:41:01.250+02:00 srv-app-01 commandes 3120 HTTP [requete@32473 methode="GET" chemin="/api/commandes/42" traceId="9a8b7c6d5e4f"] Commande 42 lue en 34 ms
+<164>1 2026-10-19T09:41:02.118+02:00 srv-app-01 commandes 3120 HTTP [requete@32473 methode="POST" chemin="/api/paiements" traceId="1f2e3d4c5b6a"][meta sequenceId="18"] Paiement lent : 2 840 ms
+<163>1 2026-10-19T09:41:03.502+02:00 srv-app-01 commandes 3120 ERREUR [requete@32473 methode="GET" chemin="/api/commandes/43" traceId="1f2e3d4c5b6a"] Commande 43 introuvable
+<38>1 2026-10-19T07:41:04.009Z srv-bastion sshd 884 - [origin ip="10.0.0.15"] Accepted publickey for admin from 10.0.0.15 port 52114
+<11>1 2026-10-19T09:41:05.777+02:00 srv-db-01 postgres 1402 - - FATAL:  the database system is in recovery mode
+<15>1 2026-10-19T09:41:06.300+02:00 srv-app-01 planificateur 3188 - [tache@32473 nom="purge \"nocturne\"" duree="12s"] Tâche terminée
+<130>1 2026-10-19T09:41:09.000+02:00 srv-web-01 nginx 2211 - - Arrêt d'urgence : disque plein sur /var

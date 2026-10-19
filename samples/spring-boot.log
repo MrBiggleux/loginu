@@ -1,0 +1,6 @@
+2026-10-19T09:41:00.012+02:00  INFO 2211 --- [commandes] [           main] c.a.commandes.CommandesApplication      : Starting CommandesApplication v2.4.1 using Java 21.0.4 with PID 2211
+2026-10-19T09:41:02.118+02:00  WARN 2211 --- [commandes] [nio-8080-exec-3] c.a.commandes.web.CommandeController     : Requête lente : GET /api/commandes en 2840 ms
+2026-10-19T09:41:03.502+02:00 ERROR 2211 --- [commandes] [nio-8080-exec-4] o.a.c.c.C.[.[.[/].[dispatcherServlet]    : Servlet.service() for servlet [dispatcherServlet] threw exception
+java.lang.IllegalStateException: Commande 43 introuvable
+	at com.acme.commandes.service.CommandeService.lire(CommandeService.java:42)
+2026-10-19 09:41:05.777  INFO 2211 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path ''

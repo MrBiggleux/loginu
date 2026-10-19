@@ -16,8 +16,8 @@ use crate::export::{ExportFormat, Span};
 use crate::group::GroupSpec;
 use crate::parser::{Column, ParserConfig};
 use crate::query::Query;
-use crate::stream;
 use crate::view::{FolderInfo, FolderSpec, Profile, SourceInfo, SourceSpec, View, ViewStats};
+use crate::{progress, stream};
 
 /// Intervalle de surveillance des fichiers par défaut.
 pub const DEFAULT_POLL_MS: u64 = 500;
@@ -250,6 +250,13 @@ impl Engine {
                 }
                 json(classify_paths(&parse::<A>(args)?.paths))
             }
+            "paths_exist" => {
+                #[derive(Deserialize)]
+                struct A {
+                    paths: Vec<String>,
+                }
+                json(paths_exist(&parse::<A>(args)?.paths))
+            }
             "detect" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -276,6 +283,7 @@ impl Engine {
                 json(write_workspace(&a.path, &a.content)?)
             }
             "list_streams" => json(stream::list()),
+            "progress" => json(progress::snapshot()),
             "remove_stream" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -519,6 +527,17 @@ pub fn classify_paths(paths: &[String]) -> Vec<bool> {
     paths.iter().map(|p| Path::new(p).is_dir()).collect()
 }
 
+/// Pour chaque chemin, `true` s'il existe (fichier, dossier, ou flux reçu par le réseau).
+pub fn paths_exist(paths: &[String]) -> Vec<bool> {
+    paths
+        .iter()
+        .map(|p| match stream::stream_name(p) {
+            Some(name) => stream::list().iter().any(|s| s.name == name),
+            None => Path::new(p).exists(),
+        })
+        .collect()
+}
+
 /// Index du profil le plus adapté au fichier parmi `candidates`.
 pub fn detect(path: &str, candidates: &[ParserConfig]) -> Result<Option<usize>> {
     detect_format(Path::new(path), candidates).map_err(|e| io_error(path, &e))
@@ -566,6 +585,14 @@ mod tests {
             .dispatch("get_rows", json!({ "id": id, "start": 0, "count": 10 }))
             .unwrap();
         assert_eq!(rows[0]["cells"][2], "bonjour");
+
+        let exist = engine
+            .dispatch(
+                "paths_exist",
+                json!({ "paths": [path, dir.path().join("absent.log")] }),
+            )
+            .unwrap();
+        assert_eq!(exist, json!([true, false]));
 
         let error = engine.dispatch("nope", Value::Null).unwrap_err();
         assert_eq!(error.code, ErrorCode::UnknownCommand);

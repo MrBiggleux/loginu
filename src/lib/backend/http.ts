@@ -12,6 +12,8 @@ export interface ServerInfo {
   /** Dossiers lisibles. */
   roots: string[];
   udp: string | null;
+  /** Réception syslog (UDP et TCP), option `--syslog`. */
+  syslog: string | null;
 }
 
 export interface DirEntry {
@@ -134,6 +136,8 @@ export function httpBackend(info: ServerInfo): Backend {
     startIngest: async () => ({
       http: window.location.host,
       udp: info.udp,
+      syslog: info.syslog,
+      syslogTcp: info.syslog,
       error: null,
     }),
     stopIngest: async () => undefined,

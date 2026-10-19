@@ -14,6 +14,8 @@ type EngineCommands = Pick<
   | 'listStreams'
   | 'removeStream'
   | 'classifyPaths'
+  | 'pathsExist'
+  | 'progress'
   | 'detect'
   | 'openView'
   | 'closeView'
@@ -58,6 +60,8 @@ export const engineCommands = (call: Call): EngineCommands => ({
   listStreams: () => call('list_streams'),
   removeStream: (name) => call('remove_stream', { name }),
   classifyPaths: (paths) => call('classify_paths', { paths }),
+  pathsExist: (paths) => call('paths_exist', { paths }),
+  progress: () => call('progress'),
   detect: (path, candidates) => call('detect', { path, candidates }),
   openView: (sources) => call('open_view', { sources }),
   closeView: (id) => call('close_view', { id }),

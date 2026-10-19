@@ -20,18 +20,12 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
             let w3c = start.starts_with('#') && lines.iter().any(|l| l.starts_with("#Fields:"));
             f64::from(u8::from(w3c))
         }
-        FormatKind::Json => {
-            if lines.is_empty() {
-                return 0.0;
-            }
-            let objects = lines
-                .iter()
-                .filter(|l| {
-                    l.trim_start().starts_with('{')
-                        && serde_json::from_str::<serde_json::Value>(l).is_ok_and(|v| v.is_object())
-                })
-                .count();
-            objects as f64 / lines.len() as f64
+        FormatKind::Json => crate::formats::json_ratio(lines),
+        FormatKind::Syslog5424 => ratio(lines, crate::formats::is_syslog_line),
+        FormatKind::Logfmt => ratio(lines, crate::formats::is_logfmt_line),
+        FormatKind::Cri => ratio(lines, crate::formats::is_cri_line),
+        FormatKind::JournalExport => {
+            f64::from(u8::from(crate::formats::is_journal_export(start, lines)))
         }
         FormatKind::Regex => {
             // Un profil sans motif reconnaît tout : il ne sert que de repli.
@@ -54,6 +48,14 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
     }
 }
 
+/// Part des lignes reconnues par un décodeur.
+fn ratio(lines: &[&str], recognized: impl Fn(&str) -> bool) -> f64 {
+    if lines.is_empty() {
+        return 0.0;
+    }
+    lines.iter().filter(|l| recognized(l)).count() as f64 / lines.len() as f64
+}
+
 /// Index du profil le plus adapté au fichier, ou `None` si aucun ne convient
 /// (l'appelant utilise alors un profil « texte brut »).
 pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Option<usize>> {
@@ -71,8 +73,7 @@ pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Opt
                 .read_to_end(&mut bytes)?;
         }
     }
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
-    let text = String::from_utf8_lossy(bytes);
+    let text = crate::encoding::sample_text(&bytes);
     let lines: Vec<&str> = text
         .lines()
         .map(|l| l.trim_end_matches('\r'))
@@ -141,5 +142,159 @@ mod tests {
             Some(3)
         );
         assert_eq!(detect("nothing recognizable\nat all\n"), None);
+    }
+
+    /// Les exemples de `samples/` sont attribués au bon format intégré (motifs copiés de
+    /// `src/lib/presets.ts`, dans le même ordre), sans confusion entre eux.
+    #[test]
+    fn detects_dotnet_samples_among_builtin_formats() {
+        let candidates = [
+            regex(
+                r"^(?<timestamp>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+\[?(?<level>TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|CRITICAL)\]?\s+(?:\[(?<thread>[^\]]+)\]\s+)?(?:(?<logger>[\w.$:-]+)\s+-\s+)?(?<message>.*)$",
+                true,
+            ),
+            regex(
+                r"^(?<timestamp>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}[,.]\d{3}) \[(?<thread>[^\]]+)\] (?<level>[A-Z]+) +(?<logger>\S+)(?: \[[^\]]*\]| \(null\))? - (?<message>.*)$",
+                true,
+            ),
+            regex(
+                r"^(?:(?<timestamp>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+)?(?<level>trce|dbug|info|warn|fail|crit): (?<logger>[^\s\[]+)\[(?<eventId>\d+)\]",
+                true,
+            ),
+            regex(
+                r"^(?<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{2}) (?<process>\S+)\s+(?<message>.*)$",
+                true,
+            ),
+        ];
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+        let detect = |name: &str| detect_format(&samples.join(name), &candidates).unwrap();
+        assert_eq!(detect("console.log"), Some(0));
+        assert_eq!(detect("log4net.log"), Some(1));
+        assert_eq!(detect("aspnetcore.log"), Some(2));
+        // UTF-16 : l'échantillon est transcodé avant d'être comparé aux motifs.
+        assert_eq!(detect("sqlserver-errorlog.log"), Some(3));
+        // Windows-1252 : lu comme les autres fichiers sans BOM.
+        assert_eq!(detect("windows-1252.log"), Some(0));
+    }
+
+    #[test]
+    fn detects_syslog_5424_but_not_bsd_syslog() {
+        let candidates = [
+            ParserConfig {
+                format: FormatKind::Syslog5424,
+                ..Default::default()
+            },
+            regex(
+                r"^(?<timestamp>\w{3}\s+\d+ \d{2}:\d{2}:\d{2}) (?<host>\S+) (?<process>[^:\[]+)(?:\[(?<pid>\d+)\])?: (?<message>.*)$",
+                false,
+            ),
+        ];
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+        assert_eq!(
+            detect_format(&samples.join("syslog-5424.log"), &candidates).unwrap(),
+            Some(0)
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let bsd = dir.path().join("messages");
+        std::fs::write(
+            &bsd,
+            "Oct 19 09:41:02 srv-01 sshd[1234]: Accepted publickey\n",
+        )
+        .unwrap();
+        assert_eq!(detect_format(&bsd, &candidates).unwrap(), Some(1));
+    }
+
+    /// Profils intégrés lus dans `src/lib/presets.ts`, dans leur ordre : (id, configuration).
+    /// Seuls le format, le motif et le mode multi-lignes comptent pour la détection.
+    fn builtin_profiles() -> Vec<(String, ParserConfig)> {
+        let presets = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/presets.ts"),
+        )
+        .unwrap();
+        let start = presets.find("export const BUILTIN_PROFILES").unwrap();
+        let end = presets.find("export const DEFAULT_RULES").unwrap();
+        let id = Regex::new(r"id: (?:'([^']+)'|RAW_PROFILE_ID)").unwrap();
+        let format = Regex::new(r"format: '(\w+)'").unwrap();
+        let pattern = Regex::new(r"pattern: String\.raw`([^`]*)`").unwrap();
+        presets[start..end]
+            .split("profile({")
+            .skip(1)
+            .map(|block| {
+                let name = id.captures(block).unwrap();
+                let name = name.get(1).map_or("raw", |m| m.as_str()).to_owned();
+                let kind = format
+                    .captures(block)
+                    .map_or("regex", |c| c.get(1).unwrap().as_str());
+                let config = ParserConfig {
+                    format: serde_json::from_value(serde_json::Value::String(kind.into())).unwrap(),
+                    pattern: pattern
+                        .captures(block)
+                        .map(|c| c[1].to_owned())
+                        .unwrap_or_default(),
+                    multiline: block.contains("multiline: true"),
+                    ..Default::default()
+                };
+                (name, config)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn builtin_patterns_compile_in_the_engine() {
+        let profiles = builtin_profiles();
+        assert!(profiles.len() > 20, "{}", profiles.len());
+        for (name, config) in &profiles {
+            if !config.pattern.is_empty() {
+                assert!(Regex::new(&config.pattern).is_ok(), "{name}");
+            }
+        }
+    }
+
+    /// Chaque exemple de `samples/` est attribué au bon format intégré, avec tous les
+    /// profils candidats dans leur ordre réel : aucun format n'en « vole » un autre.
+    #[test]
+    fn detects_every_sample_with_builtin_profiles() {
+        let profiles = builtin_profiles();
+        let candidates: Vec<ParserConfig> = profiles.iter().map(|(_, c)| c.clone()).collect();
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+        let expected = [
+            ("console.log", "generic"),
+            ("exceptions.log", "exception-management"),
+            ("iis.log", "iis"),
+            ("httperr.log", "iis"),
+            ("pfirewall.log", "iis"),
+            ("log4j.xml", "log4j-xml"),
+            ("log4net.log", "log4net"),
+            ("aspnetcore.log", "aspnetcore"),
+            ("sqlserver-errorlog.log", "sqlserver"),
+            ("windows-1252.log", "generic"),
+            ("syslog-5424.log", "syslog5424"),
+            ("docker-json.log", "json"),
+            ("gelf.log", "json"),
+            ("pino.log", "json"),
+            ("journald.log", "json"),
+            ("journald-pretty.log", "json"),
+            ("journald-export.log", "journald-export"),
+            ("journalctl-short-iso.log", "journalctl-short"),
+            ("kubernetes-cri.log", "cri"),
+            ("logfmt.log", "logfmt"),
+            ("nginx-error.log", "nginx-error"),
+            ("apache-error.log", "apache-error"),
+            ("postgresql.log", "postgresql"),
+            ("mysql-error.log", "mysql"),
+            ("spring-boot.log", "spring-boot"),
+            ("python.log", "python"),
+            ("python-basic.log", "python-basic"),
+            ("cbs.log", "cbs"),
+        ];
+        for (file, profile) in expected {
+            let found = detect_format(&samples.join(file), &candidates)
+                .unwrap()
+                .map(|i| profiles[i].0.as_str());
+            assert_eq!(found, Some(profile), "{file}");
+        }
+        // Tous les exemples sont couverts.
+        let count = std::fs::read_dir(&samples).unwrap().count();
+        assert_eq!(count, expected.len(), "exemple sans attente de détection");
     }
 }

@@ -1,0 +1,3 @@
+{"version":"1.1","host":"srv-app-01","short_message":"Commande 42 lue","timestamp":1792395661.25,"level":6,"_service":"commandes","_traceId":"9a8b7c6d5e4f"}
+{"version":"1.1","host":"srv-app-01","short_message":"Paiement refusé pour la commande 43","full_message":"Paiement refusé pour la commande 43\nStripe.CardException: card_declined\n   à Acme.Payments.Charge()","timestamp":1792395663.502,"level":3,"_service":"paiements"}
+{"version":"1.1","host":"srv-web-01","short_message":"Disque /var plein à 92 %","timestamp":1792395665,"level":4,"_service":"nginx"}

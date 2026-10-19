@@ -43,6 +43,8 @@ pub struct Options {
     pub max_views: usize,
     /// Adresse UDP de réception, pour `/api/info`.
     pub udp: Option<SocketAddr>,
+    /// Adresse de réception syslog (UDP et TCP), pour `/api/info`.
+    pub syslog: Option<SocketAddr>,
 }
 
 pub struct Server {
@@ -252,6 +254,7 @@ struct Info {
     auth: bool,
     roots: Vec<String>,
     udp: Option<SocketAddr>,
+    syslog: Option<SocketAddr>,
 }
 
 async fn info(State(server): State<Arc<Server>>) -> Json<Info> {
@@ -265,6 +268,7 @@ async fn info(State(server): State<Arc<Server>>) -> Json<Info> {
             .map(|r| r.display().to_string())
             .collect(),
         udp: server.options.udp,
+        syslog: server.options.syslog,
     })
 }
 
@@ -274,6 +278,14 @@ async fn command(
     body: Option<Json<Value>>,
 ) -> Result<Json<Value>, ApiError> {
     let args = body.map_or(Value::Null, |Json(v)| v);
+    // Éléments récents de l'accueil : un chemin non autorisé est simplement « absent ».
+    if command == "paths_exist" {
+        let paths: Vec<String> = serde_json::from_value(args["paths"].clone())
+            .map_err(|e| Error::new(ErrorCode::InvalidArguments).detail(e))?;
+        let exist = loggy_core::engine::paths_exist(&paths);
+        let allowed = paths.iter().zip(exist).map(|(p, e)| e && server.allowed(p));
+        return Ok(Json(Value::from(allowed.collect::<Vec<_>>())));
+    }
     server.check_paths(&args)?;
     if command == "open_view" {
         let open = server
@@ -500,6 +512,7 @@ mod tests {
             web: None,
             max_views: 8,
             udp: None,
+            syslog: None,
         }))
     }
 
@@ -578,6 +591,15 @@ mod tests {
         .await;
         assert_eq!(listing["entries"][0]["name"], "app.log");
         assert!(listing["parent"].is_null());
+
+        let (_, exist) = call(
+            &app,
+            "/api/paths_exist",
+            json!({ "paths": [log, outside, root.join("absent.log")] }),
+            Some("s3cret"),
+        )
+        .await;
+        assert_eq!(exist, json!([true, false, false]));
 
         let (status, _) = call(&app, "/api/nope", json!({}), Some("s3cret")).await;
         assert_eq!(status, StatusCode::NOT_FOUND);

@@ -16,6 +16,7 @@ import type {
   EntryDetail,
   LogRow,
   ParserConfig,
+  Progress,
   Query,
   Range16,
   IngestStatus,
@@ -36,7 +37,7 @@ import {
   TEXT_COLUMN,
   TIME_COLUMN,
 } from '../types';
-import { levelTone } from '../rules';
+import { levelTone, normalizeLevel } from '../rules';
 
 interface Entry {
   line: number;
@@ -110,7 +111,8 @@ function parse(source: Source) {
   const names = usable ? groupNames(config.pattern) : ['message'];
   const main = usable ? jsRegex(config.pattern) : null;
   const columns: Column[] = names.map((name) => ({ name, kind: 'pattern' }));
-  if (config.defaultLevel && !names.includes('level'))
+  const customLevel = config.customColumns.some((c) => c.name.trim() === 'level');
+  if (config.defaultLevel && !names.includes('level') && !customLevel)
     columns.push({ name: 'level', kind: 'pattern' });
   const custom = config.customColumns.map((c) => {
     columns.push({ name: c.name, kind: 'custom' });
@@ -146,6 +148,9 @@ function parse(source: Source) {
       e.fields.set(c.name, m ? (m.groups?.value ?? m[1] ?? m[0]) : '');
     }
     if (config.defaultLevel && !e.fields.get('level')) e.fields.set('level', config.defaultLevel);
+    // Niveau harmonisé, comme le moteur (le texte garde le nom d'origine).
+    const level = normalizeLevel(e.fields.get('level') ?? '');
+    if (level) e.fields.set('level', level);
     e.ts = parseTs(e.fields.get('timestamp')) ?? previous;
     previous = e.ts;
     e.fields.set(property, e.ts === null ? '' : correlationId(e.ts, e.raw));
@@ -193,7 +198,7 @@ function parseJson(source: Source) {
     const ts = Date.parse(str(data['@t'])) || null;
     const fields = new Map<string, string>([
       ['timestamp', ts === null ? '' : formatLocal(ts)],
-      ['level', str(data['@l']) || 'Information'],
+      ['level', normalizeLevel(str(data['@l']) || 'Information') ?? str(data['@l'])],
       ['logger', str(data.SourceContext)],
       ['message', message],
     ]);
@@ -716,6 +721,21 @@ const get = (id: number) => {
   return v;
 };
 
+/** Lecture simulée, pour voir la barre de progression : quelques étapes par fichier. */
+let demoProgress: Progress = { active: false, done: 0, total: 0, current: '' };
+async function simulateRead(paths: string[]) {
+  const size = 2_400_000;
+  demoProgress = { active: true, done: 0, total: size * paths.length, current: '' };
+  for (const path of paths) {
+    demoProgress.current = baseName(path);
+    for (let step = 0; step < 4; step++) {
+      await new Promise((r) => setTimeout(r, 60));
+      demoProgress.done += size / 4;
+    }
+  }
+  demoProgress = { active: false, done: 0, total: 0, current: '' };
+}
+
 const later = <T>(value: T) => new Promise<T>((r) => setTimeout(() => r(value), 15));
 
 export const demoBackend: Backend = {
@@ -813,7 +833,13 @@ export const demoBackend: Backend = {
   },
 
   async startIngest(config) {
-    ingest = { http: config.http, udp: config.udp, error: null };
+    ingest = {
+      http: config.http,
+      udp: config.udp,
+      syslog: config.syslog,
+      syslogTcp: config.syslog,
+      error: null,
+    };
     const now = Date.now();
     const stream = (name: string, protocol: 'http' | 'udp', remote: string): StreamInfo => ({
       name,
@@ -852,6 +878,15 @@ export const demoBackend: Backend = {
     return demoStreams.delete(name);
   },
 
+  // Démonstration : les fichiers générés existent, les espaces de travail s'ils ont été
+  // enregistrés, et aucun autre chemin.
+  progress: async () => ({ ...demoProgress }),
+
+  pathsExist: async (paths) =>
+    paths.map((p) =>
+      p.endsWith('.json') ? p in demoFiles() : p.startsWith('demo://') || isStreamPath(p),
+    ),
+
   classifyPaths: async (paths) => paths.map((p) => !isStreamPath(p) && !/\.\w+$/.test(p)),
 
   async detect(path, candidates) {
@@ -872,6 +907,7 @@ export const demoBackend: Backend = {
   },
 
   async openView(specs) {
+    await simulateRead(specs.map((s) => s.path));
     specs.forEach(
       ({ profile: { parser } }) =>
         parser.format === 'regex' && parser.pattern && jsRegex(parser.pattern),
@@ -904,6 +940,7 @@ export const demoBackend: Backend = {
   },
 
   async addSource(id, spec) {
+    await simulateRead([spec.path]);
     const view = get(id);
     view.sources.push(makeSource(spec));
     rebuild(view);

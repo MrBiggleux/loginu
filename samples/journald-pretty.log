@@ -1,0 +1,63 @@
+{
+	"__CURSOR" : "s=8a1b2c3d4e5f;i=2;b=0f3c5a9e7b2d4c18a6e1f0b9d8c7a654;m=1a2b3c;t=65e2ca2af8de5;x=9f8e7d6c",
+	"__REALTIME_TIMESTAMP" : "1792395661250021",
+	"__MONOTONIC_TIMESTAMP" : "5661250021",
+	"_BOOT_ID" : "0f3c5a9e7b2d4c18a6e1f0b9d8c7a654",
+	"_MACHINE_ID" : "5e8d1c0b7a9f4e3d2c1b0a9f8e7d6c5b",
+	"_HOSTNAME" : "srv-app-01",
+	"PRIORITY" : "6",
+	"SYSLOG_FACILITY" : "10",
+	"SYSLOG_IDENTIFIER" : "sshd",
+	"_PID" : "3120",
+	"_COMM" : "sshd",
+	"_TRANSPORT" : "syslog",
+	"_SYSTEMD_UNIT" : "ssh.service",
+	"MESSAGE" : "Accepted publickey for admin from 10.0.4.21 port 51234 ssh2"
+}
+{
+	"__CURSOR" : "s=8a1b2c3d4e5f;i=3;b=0f3c5a9e7b2d4c18a6e1f0b9d8c7a654;m=1a2b3c;t=65e2ca2bccc70;x=9f8e7d6c",
+	"__REALTIME_TIMESTAMP" : "1792395662118000",
+	"__MONOTONIC_TIMESTAMP" : "5662118000",
+	"_BOOT_ID" : "0f3c5a9e7b2d4c18a6e1f0b9d8c7a654",
+	"_MACHINE_ID" : "5e8d1c0b7a9f4e3d2c1b0a9f8e7d6c5b",
+	"_HOSTNAME" : "srv-app-01",
+	"PRIORITY" : "4",
+	"SYSLOG_FACILITY" : "0",
+	"SYSLOG_IDENTIFIER" : "kernel",
+	"_TRANSPORT" : "kernel",
+	"MESSAGE" : "EXT4-fs (sda2): warning: mounting fs with errors, running e2fsck is recommended"
+}
+{
+	"__CURSOR" : "s=8a1b2c3d4e5f;i=4;b=0f3c5a9e7b2d4c18a6e1f0b9d8c7a654;m=1a2b3c;t=65e2ca2d1eab0;x=9f8e7d6c",
+	"__REALTIME_TIMESTAMP" : "1792395663502000",
+	"__MONOTONIC_TIMESTAMP" : "5663502000",
+	"_BOOT_ID" : "0f3c5a9e7b2d4c18a6e1f0b9d8c7a654",
+	"_MACHINE_ID" : "5e8d1c0b7a9f4e3d2c1b0a9f8e7d6c5b",
+	"_HOSTNAME" : "srv-app-01",
+	"PRIORITY" : "3",
+	"SYSLOG_FACILITY" : "3",
+	"_PID" : "4187",
+	"_COMM" : "dotnet",
+	"_TRANSPORT" : "stdout",
+	"_SYSTEMD_UNIT" : "commandes.service",
+	"MESSAGE" : "Paiement refusé pour la commande 43",
+	"TRACEID" : "9a8b7c6d5e4f"
+}
+{
+	"__CURSOR" : "s=8a1b2c3d4e5f;i=5;b=0f3c5a9e7b2d4c18a6e1f0b9d8c7a654;m=1a2b3c;t=65e2ca2d9ab10;x=9f8e7d6c",
+	"__REALTIME_TIMESTAMP" : "1792395664010000",
+	"__MONOTONIC_TIMESTAMP" : "5664010000",
+	"_BOOT_ID" : "0f3c5a9e7b2d4c18a6e1f0b9d8c7a654",
+	"_MACHINE_ID" : "5e8d1c0b7a9f4e3d2c1b0a9f8e7d6c5b",
+	"_HOSTNAME" : "srv-app-01",
+	"PRIORITY" : "7",
+	"SYSLOG_FACILITY" : "3",
+	"SYSLOG_IDENTIFIER" : "commandes",
+	"_PID" : "4187",
+	"_COMM" : "dotnet",
+	"_TRANSPORT" : "journal",
+	"_SYSTEMD_UNIT" : "commandes.service",
+	"CODE_FILE" : "OrderService.cs",
+	"CODE_LINE" : "88",
+	"MESSAGE" : [ 27, 91, 51, 50, 109, 99, 97, 99, 104, 101, 27, 91, 48, 109, 32, 58, 32, 49, 50, 56, 32, 101, 110, 116, 114, 233, 101, 115, 32, 99, 104, 97, 114, 103, 233, 101, 115 ]
+}

@@ -1,0 +1,4 @@
+2026/10/19 09:41:00 [notice] 2211#2211: using the "epoll" event method
+2026/10/19 09:41:02 [warn] 2212#2212: *18 an upstream response is buffered to a temporary file /var/cache/nginx/proxy_temp/1/00/0000000001 while reading upstream, client: 10.0.0.15, server: boutique.example, request: "GET /api/catalogue HTTP/1.1", upstream: "http://127.0.0.1:3000/api/catalogue", host: "boutique.example"
+2026/10/19 09:41:03 [error] 2212#2212: *21 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.0.16, server: boutique.example, request: "POST /api/paiements HTTP/1.1", upstream: "http://127.0.0.1:3001/api/paiements", host: "boutique.example"
+2026/10/19 09:41:09 [crit] 2211#2211: *30 open() "/var/www/boutique/index.html" failed (13: Permission denied)

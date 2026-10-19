@@ -108,13 +108,54 @@ export function styleToCss(style: RuleStyle | undefined): CSSProperties | undefi
 
 export type LevelTone = 'error' | 'warn' | 'info' | 'debug' | 'trace';
 
-/** Teinte du badge de niveau, quel que soit le format (ERROR, ERR, Error…). */
+/** Niveaux communs, du plus détaillé au plus grave. */
+export type Level = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL';
+
+/**
+ * Noms de niveau de chaque format → niveau commun. Même table que le moteur
+ * (`crates/loggy-core/src/level.rs`), qui harmonise les niveaux à la lecture.
+ * TRCE, DBUG, FAIL, CRIT : console .NET ; VRB, DBG, INF, WRN, ERR, FTL : Serilog ;
+ * FINE, FINER, FINEST, SEVERE : java.util.logging ; LOG, DEBUG1 à 5 : PostgreSQL ;
+ * NOTE, SYSTEM : MySQL ; TRACE1 à 8 : Apache ; une lettre : Android, glog…
+ */
+const LEVEL_NAMES: Record<Level, string[]> = {
+  TRACE: [
+    'TRACE',
+    'TRCE',
+    'VRB',
+    'VERBOSE',
+    'FINER',
+    'FINEST',
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `TRACE${n}`),
+    'T',
+    'V',
+  ],
+  DEBUG: ['DEBUG', 'DBG', 'DBUG', 'FINE', ...[1, 2, 3, 4, 5].map((n) => `DEBUG${n}`), 'D'],
+  INFO: ['INFO', 'INF', 'INFORMATION', 'NOTICE', 'LOG', 'NOTE', 'SYSTEM', 'I'],
+  WARN: ['WARN', 'WARNING', 'WRN', 'W'],
+  ERROR: ['ERROR', 'ERR', 'FAIL', 'SEVERE', 'E'],
+  FATAL: ['FATAL', 'FTL', 'CRITICAL', 'CRIT', 'EMERG', 'EMERGENCY', 'ALERT', 'PANIC', 'F'],
+};
+
+const LEVEL_INDEX = new Map(
+  Object.entries(LEVEL_NAMES).flatMap(([level, names]) => names.map((n) => [n, level as Level])),
+);
+
+/** Niveau commun d'un nom de niveau (sans tenir compte de la casse), ou `null` s'il est inconnu. */
+export const normalizeLevel = (value: string): Level | null =>
+  LEVEL_INDEX.get(value.trim().toUpperCase()) ?? null;
+
+const LEVEL_TONES: Record<Level, LevelTone> = {
+  TRACE: 'trace',
+  DEBUG: 'debug',
+  INFO: 'info',
+  WARN: 'warn',
+  ERROR: 'error',
+  FATAL: 'error',
+};
+
+/** Teinte du badge de niveau, quel que soit le format (ERROR, ERR, Error, fail…). */
 export function levelTone(value: string): LevelTone | null {
-  const v = value.trim().toUpperCase();
-  if (/^(ERROR|ERR|FATAL|FTL|CRITICAL|CRIT|SEVERE|EMERG|ALERT|E|F)$/.test(v)) return 'error';
-  if (/^(WARN|WARNING|WRN|W)$/.test(v)) return 'warn';
-  if (/^(INFO|INF|INFORMATION|NOTICE|I)$/.test(v)) return 'info';
-  if (/^(DEBUG|DBG|D)$/.test(v)) return 'debug';
-  if (/^(TRACE|VRB|VERBOSE|T|V)$/.test(v)) return 'trace';
-  return null;
+  const level = normalizeLevel(value);
+  return level && LEVEL_TONES[level];
 }

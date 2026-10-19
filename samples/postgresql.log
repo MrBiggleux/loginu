@@ -1,0 +1,8 @@
+2026-10-19 09:41:00.012 CEST [1402] LOG:  database system is ready to accept connections
+2026-10-19 09:41:02.118 CEST [1530] app@boutique LOG:  duration: 2840.112 ms  statement: SELECT * FROM commandes WHERE client_id = 17
+2026-10-19 09:41:03.502 CEST [1531] app@boutique ERROR:  duplicate key value violates unique constraint "commandes_pkey"
+2026-10-19 09:41:03.502 CEST [1531] app@boutique DETAIL:  Key (id)=(43) already exists.
+2026-10-19 09:41:03.502 CEST [1531] app@boutique STATEMENT:  INSERT INTO commandes (id, client_id) VALUES (43, 17)
+2026-10-19 09:41:05.777 CEST [1402] WARNING:  checkpoints are occurring too frequently (12 seconds apart)
+2026-10-19 09:41:05.777 CEST [1402] HINT:  Consider increasing the configuration parameter "max_wal_size".
+2026-10-19 09:41:09.000 CEST [1533] FATAL:  password authentication failed for user "lecture"

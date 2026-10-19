@@ -98,6 +98,12 @@ export async function saveWorkspace(saveAs = false) {
   }
 }
 
+/** Rouvre les onglets de la dernière session (accueil). */
+export async function resumeSession() {
+  const { session } = useWorkspace.getState();
+  if (session) reportMissing(await useViews.getState().restoreTabs(session));
+}
+
 /** Ferme tous les onglets et oublie l'espace de travail courant. */
 export async function closeWorkspace() {
   const views = useViews.getState();
@@ -123,7 +129,12 @@ export async function startSession() {
     }
   });
   const { session } = useWorkspace.getState();
-  if (useSettings.getState().restoreSession && session && session.tabs.length > 0) {
+  // Des espaces de travail ont été enregistrés : l'accueil les propose (avec la dernière
+  // session) au lieu de rouvrir directement les onglets.
+  const hasWorkspaces = useRecent.getState().items.some((item) => item.kind === 'workspace');
+  if (hasWorkspaces) {
+    useWorkspace.setState({ path: null });
+  } else if (useSettings.getState().restoreSession && session && session.tabs.length > 0) {
     reportMissing(await useViews.getState().restoreTabs(session));
   } else if (!useSettings.getState().restoreSession) {
     useWorkspace.setState({ path: null });
