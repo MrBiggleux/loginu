@@ -15,6 +15,9 @@
    Prérequis : **Settings → Actions → General → Workflow permissions → « Allow GitHub Actions
    to create and approve pull requests »**, sans quoi release-please ne peut pas ouvrir sa PR.
    La première version est `0.1.0` (`initial-version` dans `release-please-config.json`).
+   Les tags sont de la forme `v0.2.0` (`include-component-in-tag: false`). La v0.1.0 a été
+   publiée sous le tag `loggy-v0.1.0` : `bootstrap-sha` (commit de cette release) indique à
+   release-please où reprendre tant qu'aucun tag `vX.Y.Z` n'existe. Il est sans effet ensuite.
 
 | Préfixe du titre                       | Effet sur la version (avant 1.0) | Section du CHANGELOG |
 | -------------------------------------- | -------------------------------- | -------------------- |

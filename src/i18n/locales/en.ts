@@ -46,6 +46,35 @@ export const en: Messages = {
 
   tabs: {
     newTab: 'New tab',
+    rename: 'Rename',
+    close: 'Close',
+    closeOthers: 'Close other tabs',
+    closeRight: 'Close tabs to the right',
+  },
+
+  tabGroups: {
+    addToNew: 'Add to new group',
+    addTo: 'Add to group',
+    remove: 'Remove from group',
+    unnamed: 'Unnamed group',
+    namePlaceholder: 'Name this group',
+    chipHint: 'Click: collapse or expand. Right-click: edit. Drag: move the group.',
+    newTab: 'New tab in group',
+    collapse: 'Collapse group',
+    expand: 'Expand group',
+    ungroup: 'Ungroup',
+    close: 'Close group',
+    colors: {
+      grey: 'Grey',
+      blue: 'Blue',
+      red: 'Red',
+      yellow: 'Yellow',
+      green: 'Green',
+      pink: 'Pink',
+      purple: 'Purple',
+      cyan: 'Cyan',
+      orange: 'Orange',
+    },
   },
 
   empty: {
@@ -187,6 +216,26 @@ export const en: Messages = {
     stopFollowing: 'Stop following',
     editFolder: 'Edit folder settings',
     fromFolder: 'Added by followed folder {path}',
+  },
+
+  grouping: {
+    button: 'Group',
+    active: 'By {column}',
+    title: 'Group entries',
+    column: 'Group by',
+    none: 'No grouping',
+    order: 'Group order',
+    orders: { count: 'Count', value: 'Value', first: 'First seen' },
+    summary: '{groups}. Groups follow filters and new lines.',
+    groups: { one: '{count} group', other: '{count} groups' },
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
+    expand: 'Expand',
+    collapse: 'Collapse',
+    stop: 'Stop grouping',
+    groupBy: 'Group by “{column}”',
+    others: { one: '{count} other value', other: '{count} other values' },
+    hint: 'Click: expand or collapse. Right-click: group options.',
   },
 
   stats: {

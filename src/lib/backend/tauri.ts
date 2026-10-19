@@ -50,6 +50,10 @@ export const tauriBackend: Backend = {
   distinctValues: (id, column, limit, filtered = false) =>
     invoke('distinct_values', { id, column, limit, filtered }),
   histogram: (id, buckets) => invoke('histogram', { id, buckets }),
+  setGrouping: (id, grouping) => invoke('set_grouping', { id, grouping }),
+  getGroups: (id) => invoke('get_groups', { id }),
+  getGroupRows: (id, group, start, count) => invoke('get_group_rows', { id, group, start, count }),
+  locate: (id, position) => invoke('locate', { id, position }),
   positionAt: (id, ts) => invoke('position_at', { id, ts }),
   setLive: (id, live) => invoke('set_live', { id, live }),
   setPollInterval: (ms) => invoke('set_poll_interval', { ms }),

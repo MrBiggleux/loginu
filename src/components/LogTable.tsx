@@ -1,7 +1,9 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDownToLine, Copy, Filter, FilterX, Timer } from 'lucide-react';
+import { ArrowDownToLine, Copy, Filter, FilterX, ListTree, Timer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useGroupRows, type GroupRange } from '../hooks/useGroupRows';
 import { useRows } from '../hooks/useRows';
+import { backend } from '../lib/backend';
 import { rowHeight } from '../hooks/useTheme';
 import { useT } from '../i18n';
 import { columnLabel } from '../lib/labels';
@@ -10,11 +12,19 @@ import { compileRules, levelTone, styleToCss, type RowFormat } from '../lib/rule
 import { splitHighlights } from '../lib/text';
 import { durationLabel, timeWindow, TIME_GROUP } from '../lib/timeWindow';
 import { isModKey } from '../lib/shortcuts';
-import { PARSER_COLUMN, SOURCE_COLUMN, type Column, type LogRow, type Range16 } from '../lib/types';
+import {
+  PARSER_COLUMN,
+  SOURCE_COLUMN,
+  type Column,
+  type GroupInfo,
+  type LogRow,
+  type Range16,
+} from '../lib/types';
 import { useLayout } from '../store/layout';
 import { isColumnVisible, useSettings } from '../store/settings';
-import { useViews, type ViewTab } from '../store/views';
+import { isGroupOpen, useViews, type ViewTab } from '../store/views';
 import { FilterEditor } from './FilterBar';
+import { GroupHeaderRow, GroupMenu } from './GroupRow';
 import { Popover } from './Popover';
 
 const DEFAULT_WIDTHS: Record<string, number> = {
@@ -39,6 +49,39 @@ interface MenuState {
   column: VisibleColumn;
 }
 
+/** Liste « à plat » d'une vue groupée : un en-tête par groupe, suivi de ses lignes s'il est déplié. */
+interface GroupLayout {
+  /** Position de l'en-tête de chaque groupe. */
+  starts: number[];
+  open: boolean[];
+  count: number;
+}
+
+function groupLayout(tab: ViewTab): GroupLayout {
+  const starts: number[] = [];
+  const open: boolean[] = [];
+  let count = 0;
+  for (const group of tab.groups) {
+    const isOpen = isGroupOpen(tab, group);
+    starts.push(count);
+    open.push(isOpen);
+    count += 1 + (isOpen ? group.count : 0);
+  }
+  return { starts, open, count };
+}
+
+/** Groupe et rang (-1 : l'en-tête) de la position `flat`. */
+function itemAt(layout: GroupLayout, flat: number) {
+  let lo = 0;
+  let hi = layout.starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (layout.starts[mid] <= flat) lo = mid;
+    else hi = mid - 1;
+  }
+  return { group: lo, index: flat - layout.starts[lo] - 1 };
+}
+
 export function LogTable({ tab }: { tab: ViewTab }) {
   const settings = useSettings();
   const t = useT();
@@ -46,8 +89,15 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [selectedPos, setSelectedPos] = useState<number | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: GroupInfo } | null>(
+    null,
+  );
+  /** Défilement en attente vers une ligne d'un groupe qu'on vient de déplier. */
+  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
   const height = rowHeight(settings.fontSize, settings.density);
   const matched = tab.stats.matched;
+  const grouped = !!tab.grouping;
+  const layout = useMemo(() => (grouped ? groupLayout(tab) : null), [grouped, tab]);
 
   const columns: VisibleColumn[] = useMemo(
     () =>
@@ -78,7 +128,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   // Astuce React : le virtualiseur ne rend que les lignes visibles (+ une marge),
   // quelle que soit la taille du fichier.
   const virtualizer = useVirtualizer({
-    count: matched,
+    count: layout ? layout.count : matched,
     getScrollElement: () => scroller.current,
     estimateSize: () => height,
     overscan: 25,
@@ -88,7 +138,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   const items = virtualizer.getVirtualItems();
   const getRow = useRows({
     viewId: tab.id,
-    matched,
+    matched: layout ? 0 : matched,
     generation: tab.generation,
     dataVersion: tab.dataVersion,
     invalidFrom: tab.invalidFrom,
@@ -96,21 +146,66 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     end: items[items.length - 1]?.index ?? 0,
   });
 
+  // Vue groupée : lignes visibles de chaque groupe déplié.
+  const ranges: GroupRange[] = [];
+  if (layout) {
+    for (const item of items) {
+      const { group, index } = itemAt(layout, item.index);
+      if (index < 0) continue;
+      const last = ranges[ranges.length - 1];
+      if (last?.group === group) last.end = index;
+      else ranges.push({ group, start: index, end: index });
+    }
+  }
+  const getGroupRow = useGroupRows({
+    viewId: tab.id,
+    groups: tab.groups,
+    version: `${tab.generation}.${tab.dataVersion}.${tab.groupsVersion}`,
+    ranges,
+  });
+  /** Ligne à la position `flat` (vue groupée ou non) ; `undefined` pour un en-tête. */
+  const rowAt = (flat: number) => {
+    if (!layout) return getRow(flat);
+    const { group, index } = itemAt(layout, flat);
+    return index < 0 ? undefined : getGroupRow(tab.groups[group], index);
+  };
+
   // Suivi : on reste collé à la dernière ligne quand le fichier grandit.
   useEffect(() => {
-    if (tab.follow && matched > 0) virtualizer.scrollToIndex(matched - 1, { align: 'end' });
-  }, [tab.follow, matched, virtualizer]);
+    if (tab.follow && !grouped && matched > 0) {
+      virtualizer.scrollToIndex(matched - 1, { align: 'end' });
+    }
+  }, [tab.follow, grouped, matched, virtualizer]);
 
   // Demandes de défilement (aller à une heure, afficher l'évènement…).
   useEffect(() => {
-    if (tab.scrollTo) {
-      virtualizer.scrollToIndex(Math.min(tab.scrollTo.position, Math.max(0, matched - 1)), {
+    if (!tab.scrollTo) return;
+    const { position } = tab.scrollTo;
+    if (!grouped) {
+      virtualizer.scrollToIndex(Math.min(position, Math.max(0, matched - 1)), {
         align: 'center',
       });
-      setSelectedPos(tab.scrollTo.position);
+      setSelectedPos(position);
+      return;
     }
+    // Vue groupée : on cherche le groupe de l'évènement, qu'on déplie au besoin.
+    void backend.locate(tab.id, position).then((found) => {
+      const current = useViews.getState().tabs.find((t) => t.id === tab.id);
+      const group = found && current?.groups[found.group];
+      if (!current || !group) return;
+      if (!isGroupOpen(current, group)) useViews.getState().toggleGroupFold(tab.id, group);
+      const after = useViews.getState().tabs.find((t) => t.id === tab.id)!;
+      setPendingScroll(groupLayout(after).starts[found.group] + 1 + found.index);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seule la demande déclenche
   }, [tab.scrollTo?.nonce]);
+
+  useEffect(() => {
+    if (pendingScroll === null || !layout || pendingScroll >= layout.count) return;
+    virtualizer.scrollToIndex(pendingScroll, { align: 'center' });
+    setSelectedPos(pendingScroll);
+    setPendingScroll(null);
+  }, [pendingScroll, layout, virtualizer]);
 
   const onScroll = () => {
     const el = scroller.current;
@@ -137,10 +232,25 @@ export function LogTable({ tab }: { tab: ViewTab }) {
       select(tab.id, null);
       return;
     }
+    const count = layout ? layout.count : matched;
+    // Vue groupée : Entrée, → et ← déplient ou replient le groupe de la ligne courante.
+    if (layout && selectedPos !== null && ['Enter', 'ArrowRight', 'ArrowLeft'].includes(e.key)) {
+      const { group, index } = itemAt(layout, selectedPos);
+      const open = layout.open[group];
+      if (index < 0 && (e.key === 'Enter' || open !== (e.key === 'ArrowRight'))) {
+        e.preventDefault();
+        useViews.getState().toggleGroupFold(tab.id, tab.groups[group]);
+      } else if (index >= 0 && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setSelectedPos(layout.starts[group]);
+        virtualizer.scrollToIndex(layout.starts[group]);
+      }
+      return;
+    }
     // ⌘↑ / ⌘↓ (Ctrl ailleurs) : début et fin, comme Début / Fin, absentes des claviers Mac.
     const key = isModKey(e) ? ({ ArrowUp: 'Home', ArrowDown: 'End' }[e.key] ?? e.key) : e.key;
     if (
-      matched === 0 ||
+      count === 0 ||
       !['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(key)
     ) {
       return;
@@ -154,73 +264,100 @@ export function LogTable({ tab }: { tab: ViewTab }) {
       PageDown: current + page,
       PageUp: current - page,
       Home: 0,
-      End: matched - 1,
+      End: count - 1,
     }[key]!;
-    const position = Math.max(0, Math.min(matched - 1, next));
+    const position = Math.max(0, Math.min(count - 1, next));
     virtualizer.scrollToIndex(position);
-    choose(position, getRow(position));
+    choose(position, rowAt(position));
   };
 
   const now = Date.now();
   const animateFrom =
-    settings.animateNewLines && tab.newFrom !== null && now - tab.newAt < 1500
+    settings.animateNewLines && !grouped && tab.newFrom !== null && now - tab.newAt < 1500
       ? tab.newFrom
       : Infinity;
 
   return (
-    <div
-      ref={scroller}
-      className="table"
-      tabIndex={0}
-      onScroll={onScroll}
-      onKeyDown={onKeyDown}
-      style={{ '--row-height': `${height}px` } as CSSProperties}
-    >
-      <Header tab={tab} columns={columns} template={template} flexIndex={flexIndex} />
-      <div className="tbody" style={{ height: virtualizer.getTotalSize() }}>
-        {items.map((item) => {
-          const row = getRow(item.index);
-          const selected =
-            !!row &&
-            !!tab.selected &&
-            tab.selected.source === row.source &&
-            tab.selected.index === row.index;
-          return (
-            <Row
-              key={item.key}
-              row={row}
-              position={item.index}
-              top={item.start}
-              template={template}
-              columns={columns}
-              flexIndex={flexIndex}
-              format={row ? applyRules(row) : null}
-              zebra={settings.zebra && item.index % 2 === 1}
-              lineNumbers={settings.showLineNumbers}
-              selected={selected}
-              isNew={item.index >= animateFrom}
-              onSelect={choose}
-              onMenu={(e, column) => {
-                if (!row) return;
-                e.preventDefault();
-                choose(item.index, row);
-                setMenu({ x: e.clientX, y: e.clientY, row, column });
-              }}
-            />
-          );
-        })}
+    // Le conteneur ne défile pas : le bouton « Suivre » reste fixe par rapport à l'interface.
+    <div className="table-wrap" style={{ '--row-height': `${height}px` } as CSSProperties}>
+      <div ref={scroller} className="table" tabIndex={0} onScroll={onScroll} onKeyDown={onKeyDown}>
+        <Header tab={tab} columns={columns} template={template} flexIndex={flexIndex} />
+        <div className="tbody" style={{ height: virtualizer.getTotalSize() }}>
+          {items.map((item) => {
+            const at = layout ? itemAt(layout, item.index) : null;
+            if (layout && at && at.index < 0) {
+              const group = tab.groups[at.group];
+              return (
+                <GroupHeaderRow
+                  key={item.key}
+                  tab={tab}
+                  group={group}
+                  open={layout.open[at.group]}
+                  top={item.start}
+                  selected={selectedPos === item.index}
+                  onSelect={() => setSelectedPos(item.index)}
+                  onToggle={() => useViews.getState().toggleGroupFold(tab.id, group)}
+                  onMenu={(e) => {
+                    e.preventDefault();
+                    setSelectedPos(item.index);
+                    setGroupMenu({ x: e.clientX, y: e.clientY, group });
+                  }}
+                />
+              );
+            }
+            const row = rowAt(item.index);
+            const selected =
+              !!row &&
+              !!tab.selected &&
+              tab.selected.source === row.source &&
+              tab.selected.index === row.index;
+            const zebraIndex = at ? at.index : item.index;
+            return (
+              <Row
+                key={item.key}
+                row={row}
+                position={item.index}
+                top={item.start}
+                template={template}
+                columns={columns}
+                flexIndex={flexIndex}
+                format={row ? applyRules(row) : null}
+                zebra={settings.zebra && zebraIndex % 2 === 1}
+                lineNumbers={settings.showLineNumbers}
+                selected={selected}
+                inGroup={!!at}
+                isNew={item.index >= animateFrom}
+                onSelect={choose}
+                onMenu={(e, column) => {
+                  if (!row) return;
+                  e.preventDefault();
+                  choose(item.index, row);
+                  setMenu({ x: e.clientX, y: e.clientY, row, column });
+                }}
+              />
+            );
+          })}
+        </div>
       </div>
       {matched === 0 && (
         <div className="no-results">
           {tab.stats.total === 0 ? t('table.emptyFile') : t('table.noResults')}
         </div>
       )}
-      {!tab.follow && tab.live && matched > 0 && (
+      {!tab.follow && !grouped && tab.live && matched > 0 && (
         <button className="btn primary follow-fab" onClick={() => setFollow(tab.id, true)}>
           <ArrowDownToLine size={14} /> {t('table.follow')}
         </button>
       )}
       {menu && <CellMenu tab={tab} menu={menu} onClose={() => setMenu(null)} />}
+      {groupMenu && (
+        <GroupMenu
+          tab={tab}
+          group={groupMenu.group}
+          anchor={{ x: groupMenu.x, y: groupMenu.y - 6 }}
+          onClose={() => setGroupMenu(null)}
+        />
+      )}
     </div>
   );
 }
@@ -308,6 +445,8 @@ interface RowProps {
   zebra: boolean;
   lineNumbers: boolean;
   selected: boolean;
+  /** Ligne d'un groupe déplié (légère indentation). */
+  inGroup?: boolean;
   isNew: boolean;
   onSelect: (position: number, row: LogRow | undefined) => void;
   onMenu: (e: React.MouseEvent, column: VisibleColumn) => void;
@@ -320,6 +459,7 @@ function Row(props: RowProps) {
     zebra && 'zebra',
     props.selected && 'selected',
     props.isNew && 'new',
+    props.inGroup && 'in-group',
     !row && 'placeholder',
   ]
     .filter(Boolean)
@@ -425,6 +565,21 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
         >
           <Copy size={13} /> {t('table.copyValue')}
         </button>
+        {tab.grouping?.column !== menu.column.name && (
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              void useViews.getState().setGrouping(tab.id, {
+                column: menu.column.name,
+                order: tab.grouping?.order ?? 'count',
+              });
+              onClose();
+            }}
+          >
+            <ListTree size={13} />{' '}
+            {t('grouping.groupBy', { column: columnLabel(menu.column.name, t) })}
+          </button>
+        )}
       </div>
     </Popover>
   );

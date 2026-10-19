@@ -8,6 +8,8 @@ import type {
   Bucket,
   Column,
   FolderSpec,
+  GroupInfo,
+  GroupSpec,
   Histogram,
   Profile,
   EntryDetail,
@@ -62,6 +64,7 @@ interface View {
   query: Query;
   search: RegExp | null;
   live: boolean;
+  grouping: GroupSpec | null;
 }
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -369,6 +372,57 @@ function align(ts: number, step: number) {
   return Math.floor((ts + offset) / step) * step - offset;
 }
 
+function toRow(view: View, pos: number): LogRow {
+  const r = view.order[pos];
+  const e = view.sources[r.src].entries[r.idx];
+  const cells = view.columns.map((c) => cell(view, c.name, r));
+  const highlights = cells.map((c) => ranges(c, view.search));
+  return {
+    source: r.src,
+    index: r.idx,
+    line: e.line,
+    lineCount: e.lineCount,
+    ts: entryTs(view, r),
+    cells,
+    highlights: highlights.some((h) => h.length) ? highlights : undefined,
+  };
+}
+
+/** Groupes de la vue filtrée (même ordre que le moteur Rust, sans limite de nombre). */
+function computeGroups(view: View): { infos: GroupInfo[]; members: number[][] } {
+  if (!view.grouping || !view.columns.some((c) => c.name === view.grouping!.column)) {
+    return { infos: [], members: [] };
+  }
+  const { column, order } = view.grouping;
+  const byValue = new Map<string, number[]>();
+  view.filtered.forEach((pos, i) => {
+    const value = cell(view, column, view.order[pos]);
+    const list = byValue.get(value);
+    if (list) list.push(i);
+    else byValue.set(value, [i]);
+  });
+  const groups = [...byValue];
+  const numeric = (v: string) => (v.trim() === '' ? NaN : Number(v));
+  groups.sort(([a, x], [b, y]) => {
+    if (order === 'first') return x[0] - y[0];
+    if (order === 'value') {
+      const [na, nb] = [numeric(a), numeric(b)];
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.toLowerCase().localeCompare(b.toLowerCase());
+    }
+    return y.length - x.length || (a < b ? -1 : a > b ? 1 : 0);
+  });
+  return {
+    infos: groups.map(([value, list]) => ({
+      value,
+      count: list.length,
+      values: 1,
+      first: list[0],
+    })),
+    members: groups.map(([, list]) => list),
+  };
+}
+
 // --- Implémentation ---------------------------------------------------------------
 
 const views = new Map<number, View>();
@@ -546,6 +600,7 @@ export const demoBackend: Backend = {
       query: { text: '', regex: false, caseSensitive: false, filters: [] },
       search: null,
       live: true,
+      grouping: null,
     };
     rebuild(view);
     views.set(view.id, view);
@@ -631,23 +686,32 @@ export const demoBackend: Backend = {
 
   async getRows(id, start, count): Promise<LogRow[]> {
     const view = get(id);
-    return later(
-      view.filtered.slice(start, start + count).map((pos) => {
-        const r = view.order[pos];
-        const e = view.sources[r.src].entries[r.idx];
-        const cells = view.columns.map((c) => cell(view, c.name, r));
-        const highlights = cells.map((c) => ranges(c, view.search));
-        return {
-          source: r.src,
-          index: r.idx,
-          line: e.line,
-          lineCount: e.lineCount,
-          ts: entryTs(view, r),
-          cells,
-          highlights: highlights.some((h) => h.length) ? highlights : undefined,
-        };
-      }),
-    );
+    return later(view.filtered.slice(start, start + count).map((pos) => toRow(view, pos)));
+  },
+
+  async setGrouping(id, grouping) {
+    const view = get(id);
+    view.grouping = grouping;
+    return later(computeGroups(view).infos);
+  },
+
+  async getGroups(id) {
+    return later(computeGroups(get(id)).infos);
+  },
+
+  async getGroupRows(id, group, start, count) {
+    const view = get(id);
+    const members = computeGroups(view).members[group] ?? [];
+    return later(members.slice(start, start + count).map((i) => toRow(view, view.filtered[i])));
+  },
+
+  async locate(id, position) {
+    const { members } = computeGroups(get(id));
+    for (const [group, list] of members.entries()) {
+      const index = list.indexOf(position);
+      if (index >= 0) return { group, index };
+    }
+    return null;
   },
 
   async getEntry(id, source, index): Promise<EntryDetail> {

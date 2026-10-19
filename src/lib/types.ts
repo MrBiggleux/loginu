@@ -166,6 +166,30 @@ export interface ValueCount {
   count: number;
 }
 
+/** Ordre des groupes : les plus fournis, par valeur, ou par première apparition. */
+export type GroupOrder = 'count' | 'value' | 'first';
+
+/** Regroupement des entrées de la vue filtrée selon une colonne. */
+export interface GroupSpec {
+  column: string;
+  order: GroupOrder;
+}
+
+export interface GroupInfo {
+  value: string;
+  count: number;
+  /** Nombre de valeurs réunies : 1, ou plus pour le groupe « autres valeurs ». */
+  values: number;
+  /** Position (vue filtrée) du premier évènement du groupe. */
+  first: number;
+}
+
+/** Groupe et rang d'un évènement dans les groupes. */
+export interface GroupPosition {
+  group: number;
+  index: number;
+}
+
 /** Nombre d'évènements d'un intervalle de l'histogramme, dont erreurs et avertissements. */
 export interface Bucket {
   total: number;

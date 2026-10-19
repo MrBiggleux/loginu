@@ -33,6 +33,7 @@ taille du fichier ne change donc rien au coût de l'affichage.
 | `source.rs`  | Un fichier : lecture incrémentale depuis le dernier offset, découpage en évènements (multi-lignes), ligne finale incomplète affichée provisoirement, détection de rotation/troncature.                         |
 | `time.rs`    | Horodatages → millisecondes UTC (ISO, accès HTTP, syslog, dates .NET `M/d/yyyy h:mm:ss tt` et `dd/MM/yyyy`, epoch). Sans fuseau : heure locale.                                                                |
 | `view.rs`    | Une vue : union des colonnes, fusion de plusieurs sources triées par heure (+ décalage par source), vue filtrée incrémentale, lignes, détail, valeurs distinctes.                                              |
+| `group.rs`   | Regroupement de la vue filtrée selon une colonne : positions par groupe, mises à jour par la fin au fil des ajouts, 1 000 groupes au plus (les valeurs rares sont réunies).                                    |
 | `stats.rs`   | Statistiques : histogramme de la vue filtrée (intervalles « ronds » alignés sur l'heure locale, erreurs et avertissements par intervalle).                                                                     |
 | `folder.rs`  | Dossiers suivis : motifs de noms (`*.log;*.txt`, sans casse), parcours éventuellement récursif, 200 fichiers au plus (les plus récents). La vue les reparcourt toutes les 2 s et ajoute les nouveaux fichiers. |
 | `error.rs`   | Erreurs structurées (code, sujet, détail), traduites par l'interface.                                                                                                                                          |
@@ -54,21 +55,22 @@ Choix techniques :
 ## Couche Tauri (`src-tauri`)
 
 `lib.rs` expose les commandes (`open_view`, `set_query`, `get_rows`, `get_entry`,
-`position_at`, `distinct_values`, `histogram`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
+`position_at`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
 active et émet l'évènement `view-updated`.
 
 ## Interface (`src`)
 
-| Dossier              | Rôle                                                                                                |
-| -------------------- | --------------------------------------------------------------------------------------------------- |
-| `lib/backend/`       | Contrat `Backend` ; implémentation Tauri, et moteur de démonstration TypeScript pour le navigateur. |
-| `store/`             | État global (zustand) : réglages persistés (`settings.ts`) et vues ouvertes (`views.ts`).           |
-| `hooks/useRows.ts`   | Chargement des lignes visibles par blocs, avec cache.                                               |
-| `components/`        | Barre de titre, outils, sources, filtres, table virtualisée, détail, réglages.                      |
-| `lib/rules.ts`       | Mise en forme conditionnelle, évaluée sur les seules lignes visibles.                               |
-| `store/layout.ts`    | Disposition des panneaux (zones gauche/droite/bas, tailles, panneau actif), persistée.              |
-| `components/dock/`   | Docking : barre d'activité, zones d'ancrage, glisser-déposer des panneaux, registre `panels.tsx`.   |
-| `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques.          |
+| Dossier              | Rôle                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `lib/backend/`       | Contrat `Backend` ; implémentation Tauri, et moteur de démonstration TypeScript pour le navigateur.     |
+| `store/`             | État global (zustand) : réglages persistés (`settings.ts`) et vues ouvertes (`views.ts`).               |
+| `hooks/useRows.ts`   | Chargement des lignes visibles par blocs, avec cache.                                                   |
+| `components/`        | Barre de titre, outils, sources, filtres, table virtualisée, détail, réglages.                          |
+| `lib/rules.ts`       | Mise en forme conditionnelle, évaluée sur les seules lignes visibles.                                   |
+| `store/tabGroups.ts` | Groupes d'onglets (façon Chromium) : fonctions pures de déplacement et de regroupement, testées seules. |
+| `store/layout.ts`    | Disposition des panneaux (zones gauche/droite/bas, tailles, panneau actif), persistée.                  |
+| `components/dock/`   | Docking : barre d'activité, zones d'ancrage, glisser-déposer des panneaux, registre `panels.tsx`.       |
+| `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques.              |
 
 ### Colonnes spéciales des vues multi-sources
 

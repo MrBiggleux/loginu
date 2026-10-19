@@ -1,6 +1,9 @@
 import type {
   EntryDetail,
   FolderSpec,
+  GroupInfo,
+  GroupPosition,
+  GroupSpec,
   Histogram,
   Profile,
   LogRow,
@@ -48,6 +51,12 @@ export interface Backend {
   ): Promise<ValueCount[]>;
   /** Répartition dans le temps de la vue filtrée, en `buckets` intervalles au plus. */
   histogram(id: number, buckets: number): Promise<Histogram>;
+  /** Regroupe la vue filtrée selon une colonne (`null` : plus de regroupement). */
+  setGrouping(id: number, grouping: GroupSpec | null): Promise<GroupInfo[]>;
+  getGroups(id: number): Promise<GroupInfo[]>;
+  getGroupRows(id: number, group: number, start: number, count: number): Promise<LogRow[]>;
+  /** Groupe et rang de la position filtrée `position`. */
+  locate(id: number, position: number): Promise<GroupPosition | null>;
   /** Première position filtrée à partir de l'instant `ts` (ms UTC). */
   positionAt(id: number, ts: number): Promise<number>;
   setLive(id: number, live: boolean): Promise<void>;

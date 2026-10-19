@@ -36,7 +36,9 @@
   - **IIS / W3C étendu** (`#Fields:`, heures UTC, niveau déduit du code HTTP) ;
   - **Exception Management .NET** (blocs `------- Exception Log Entry -------`).
 - **Onglets et panneaux ancrables** : un bouton **+** ouvre un onglet vide à remplir
-  (double-clic pour le renommer). Les panneaux (Sources, Détail, Statistiques) s'ancrent à gauche, à droite
+  (double-clic pour le renommer, clic droit pour son menu). Les onglets se réordonnent par
+  glisser-déposer et se rangent dans des **groupes d'onglets** nommés et colorés, repliables,
+  comme dans Chrome ou Edge. Les panneaux (Sources, Détail, Statistiques) s'ancrent à gauche, à droite
   ou en bas par glisser-déposer, se redimensionnent et se replient ; la disposition est
   mémorisée.
 - **Panneau Sources** : fichiers de la vue groupés par format, ajout/retrait, format et
@@ -45,6 +47,9 @@
   avertissements, période), **chronologie** des évènements (un clic ou un glisser filtre la
   période), répartition par niveau, par source et valeurs les plus fréquentes d'une colonne.
 - **Évènements multi-lignes** : piles d'appels et messages longs rattachés à leur évènement.
+- **Regroupement des entrées** selon une colonne (niveau, source, logger…) : groupes
+  repliables avec leur nombre d'évènements, triés par nombre, valeur ou première apparition ;
+  ils suivent les filtres et les nouvelles lignes.
 - **Filtres** par colonne (contient, égal, regex, liste de valeurs, comparaisons…), recherche
   plein texte ou regex avec surlignage, puces de niveau avec compteurs.
 - **Colonnes regex** : extrayez une valeur (utilisateur, durée, identifiant…) de l'évènement

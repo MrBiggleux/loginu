@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::time::Duration;
 
 use loggy_core::{
-    detect_format, Column, EntryDetail, Error, ErrorCode, FolderInfo, FolderSpec, Histogram,
-    ParserConfig, Profile, Query, Row, SourceInfo, SourceSpec, ValueCount, View, ViewStats,
+    detect_format, Column, EntryDetail, Error, ErrorCode, FolderInfo, FolderSpec, GroupInfo,
+    GroupPosition, GroupSpec, Histogram, ParserConfig, Profile, Query, Row, SourceInfo, SourceSpec,
+    ValueCount, View, ViewStats,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -254,6 +255,43 @@ async fn distinct_values(
 }
 
 #[tauri::command]
+async fn set_grouping(
+    state: State<'_, AppState>,
+    id: u32,
+    grouping: Option<GroupSpec>,
+) -> CmdResult<Vec<GroupInfo>> {
+    let tracked = state.get(id)?;
+    let mut view = tracked.lock();
+    view.set_grouping(grouping);
+    Ok(view.groups())
+}
+
+#[tauri::command]
+async fn get_groups(state: State<'_, AppState>, id: u32) -> CmdResult<Vec<GroupInfo>> {
+    Ok(state.get(id)?.lock().groups())
+}
+
+#[tauri::command]
+async fn get_group_rows(
+    state: State<'_, AppState>,
+    id: u32,
+    group: usize,
+    start: usize,
+    count: usize,
+) -> CmdResult<Vec<Row>> {
+    Ok(state.get(id)?.lock().group_rows(group, start, count))
+}
+
+#[tauri::command]
+async fn locate(
+    state: State<'_, AppState>,
+    id: u32,
+    position: usize,
+) -> CmdResult<Option<GroupPosition>> {
+    Ok(state.get(id)?.lock().locate(position))
+}
+
+#[tauri::command]
 async fn histogram(state: State<'_, AppState>, id: u32, buckets: usize) -> CmdResult<Histogram> {
     Ok(state.get(id)?.lock().histogram(buckets))
 }
@@ -349,6 +387,10 @@ pub fn run() {
             get_entry,
             distinct_values,
             histogram,
+            set_grouping,
+            get_groups,
+            get_group_rows,
+            locate,
             position_at,
             set_live,
             set_poll_interval,

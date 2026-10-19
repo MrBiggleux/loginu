@@ -77,6 +77,12 @@ déclenchent qu'un seul calcul.
   `setPointerCapture` fait recevoir à la chronologie tous les mouvements du geste, même
   hors de ses limites ; pas besoin d'écouteurs sur `window`. Le graphique est un simple SVG
   rendu par React : pas de bibliothèque de graphiques.
+- **Réordonner des onglets** ([`TabStrip.tsx`](../src/components/TabStrip.tsx)) : pendant le
+  glisser, la cible est retrouvée dans le DOM grâce aux attributs `data-tab-id` / `data-chip`
+  (`querySelectorAll` + `getBoundingClientRect`), sans garder de `ref` par onglet.
+- **Les évènements d'un portail remontent l'arbre React**, pas le DOM : un menu rendu par
+  `createPortal` à l'intérieur d'un onglet transmet ses clics à l'onglet. D'où le
+  `stopPropagation` du menu contextuel des onglets.
 - **Registre de composants** ([`dock/panels.tsx`](../src/components/dock/panels.tsx)) : un objet
   qui associe un identifiant à un composant ; on rend `PANELS[id].component` comme n'importe
   quel composant (une variable dont le nom commence par une majuscule).

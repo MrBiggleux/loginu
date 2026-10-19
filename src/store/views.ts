@@ -14,6 +14,8 @@ import type {
   ColumnFilter,
   FolderInfo,
   FolderSpec,
+  GroupInfo,
+  GroupSpec,
   Query,
   SourceInfo,
   SourceSpec,
@@ -23,6 +25,17 @@ import type {
 } from '../lib/types';
 import { emptyQuery } from '../lib/types';
 import { useSettings } from './settings';
+import {
+  afterGroup,
+  dropGroup,
+  moveGroup,
+  moveTab,
+  nearestOutside,
+  nextColor,
+  pruneGroups,
+  tabsOf,
+  type TabGroup,
+} from './tabGroups';
 
 export interface Selection {
   source: number;
@@ -60,7 +73,22 @@ export interface ViewTab {
   scrollTo: { position: number; nonce: number } | null;
   /** Dernière mise à jour reçue (horodatage local). */
   updatedAt: number;
+  /** Groupe d'onglets (barre de titre). */
+  groupId?: string;
+  /** Regroupement des entrées selon une colonne. */
+  grouping: GroupSpec | null;
+  groups: GroupInfo[];
+  /** Incrémenté à chaque nouvelle liste de groupes (les lignes affichées sont rechargées). */
+  groupsVersion: number;
+  /** Groupes dépliés : tous (`open`) ou aucun, sauf ceux de `except` (voir `groupKey`). */
+  groupFold: { open: boolean; except: string[] };
 }
+
+/** Clé d'un groupe d'entrées (le groupe « autres valeurs » a une clé à part). */
+export const groupKey = (group: GroupInfo) => (group.values > 1 ? '\u0000others' : group.value);
+
+export const isGroupOpen = (tab: ViewTab, group: GroupInfo) =>
+  tab.groupFold.open !== tab.groupFold.except.includes(groupKey(group));
 
 /** Réglages modifiables d'un dossier suivi. */
 export interface FolderSettings {
@@ -80,6 +108,7 @@ export interface Toast {
 
 interface ViewsState {
   tabs: ViewTab[];
+  tabGroups: TabGroup[];
   activeId: number | null;
   busy: boolean;
   toasts: Toast[];
@@ -93,11 +122,26 @@ interface ViewsState {
   followFolder: (id: number, path: string, settings?: Partial<FolderSettings>) => Promise<void>;
   updateFolder: (id: number, index: number, settings: Partial<FolderSettings>) => Promise<void>;
   removeFolder: (id: number, index: number) => Promise<void>;
-  /** Nouvel onglet vide (bouton + des onglets). */
-  newTab: () => Promise<void>;
+  /** Nouvel onglet vide (bouton + des onglets), éventuellement dans un groupe. */
+  newTab: (groupId?: string) => Promise<void>;
   rename: (id: number, title: string) => void;
   closeTab: (id: number) => Promise<void>;
+  closeTabs: (ids: number[]) => Promise<void>;
   activate: (id: number) => void;
+  /** Glisser-déposer d'un onglet : juste avant `beforeId` (`null` : à la fin). */
+  dropTab: (id: number, beforeId: number | null, chipOf?: string) => void;
+  dropTabGroup: (groupId: string, beforeId: number | null) => void;
+  /** Crée un groupe contenant l'onglet, et renvoie son identifiant. */
+  createTabGroup: (tabId: number) => string;
+  addTabToGroup: (tabId: number, groupId: string) => void;
+  removeTabFromGroup: (tabId: number) => void;
+  updateTabGroup: (groupId: string, patch: Partial<Omit<TabGroup, 'id'>>) => void;
+  toggleTabGroup: (groupId: string) => void;
+  ungroupTabs: (groupId: string) => void;
+  /** Regroupe les entrées selon une colonne (`null` : plus de regroupement). */
+  setGrouping: (id: number, grouping: GroupSpec | null) => Promise<void>;
+  toggleGroupFold: (id: number, group: GroupInfo) => void;
+  setAllGroupsOpen: (id: number, open: boolean) => void;
   setQuery: (id: number, patch: Partial<Query>) => Promise<void>;
   addFilters: (
     id: number,
@@ -153,6 +197,10 @@ const newTabState = (info: ViewInfo): ViewTab => ({
   newAt: 0,
   scrollTo: null,
   updatedAt: Date.now(),
+  grouping: null,
+  groups: [],
+  groupsVersion: 0,
+  groupFold: { open: false, except: [] },
 });
 
 /** Choisit le profil de chaque fichier : détection automatique parmi les profils. */
@@ -220,15 +268,37 @@ export const useViews = create<ViewsState>()((set, get) => {
     querySeq.set(id, seq);
     try {
       const stats = await backend.setQuery(id, t.query);
+      const groups = t.grouping ? await backend.getGroups(id) : [];
       if (querySeq.get(id) !== seq) return;
-      patchTab(id, (x) => ({ stats, queryError: null, generation: x.generation + 1 }));
+      patchTab(id, (x) => ({
+        stats,
+        groups,
+        queryError: null,
+        generation: x.generation + 1,
+        groupsVersion: x.groupsVersion + 1,
+      }));
     } catch (error) {
       if (querySeq.get(id) === seq) patchTab(id, { queryError: error });
     }
   };
 
+  /** Nouvelle liste de groupes d'entrées, après des lignes ajoutées. */
+  const refreshGroups = async (id: number) => {
+    if (!tab(id)?.grouping) return;
+    const groups = await backend.getGroups(id).catch(() => null);
+    if (groups) patchTab(id, (x) => ({ groups, groupsVersion: x.groupsVersion + 1 }));
+  };
+
+  /** Applique une nouvelle liste d'onglets en retirant les groupes vides. */
+  const setTabs = (tabs: ViewTab[]) =>
+    set((s) => ({ tabs, tabGroups: pruneGroups(s.tabGroups, tabs) }));
+
+  const isHidden = (t: ViewTab) =>
+    !!t.groupId && !!get().tabGroups.find((g) => g.id === t.groupId)?.collapsed;
+
   return {
     tabs: [],
+    tabGroups: [],
     activeId: null,
     busy: false,
     toasts: [],
@@ -268,10 +338,18 @@ export const useViews = create<ViewsState>()((set, get) => {
       }
     },
 
-    async newTab() {
+    async newTab(groupId) {
       try {
         const info = await backend.openView([]);
-        set((s) => ({ tabs: [...s.tabs, newTabState(info)], activeId: info.id }));
+        const created = newTabState(info);
+        set((s) => {
+          if (!groupId) return { tabs: [...s.tabs, created], activeId: info.id };
+          const tabs = moveTab([...s.tabs, created], info.id, afterGroup(s.tabs, groupId), groupId);
+          const tabGroups = s.tabGroups.map((g) =>
+            g.id === groupId ? { ...g, collapsed: false } : g,
+          );
+          return { tabs, tabGroups, activeId: info.id };
+        });
       } catch (error) {
         get().toast(error);
       }
@@ -279,18 +357,145 @@ export const useViews = create<ViewsState>()((set, get) => {
 
     rename: (id, title) => patchTab(id, { customTitle: title.trim() || undefined }),
 
-    async closeTab(id) {
-      await backend.closeView(id).catch(() => undefined);
+    closeTab: (id) => get().closeTabs([id]),
+
+    async closeTabs(ids) {
+      await Promise.all(ids.map((id) => backend.closeView(id).catch(() => undefined)));
       set((s) => {
-        const index = s.tabs.findIndex((t) => t.id === id);
-        const tabs = s.tabs.filter((t) => t.id !== id);
-        const activeId =
-          s.activeId === id ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? null) : s.activeId;
-        return { tabs, activeId };
+        const index = s.tabs.findIndex((t) => t.id === s.activeId);
+        const tabs = s.tabs.filter((t) => !ids.includes(t.id));
+        const tabGroups = pruneGroups(s.tabGroups, tabs);
+        if (s.activeId === null || !ids.includes(s.activeId)) return { tabs, tabGroups };
+        // Onglet actif fermé : son voisin, de préférence visible (hors groupe replié).
+        const hidden = (t: ViewTab) =>
+          !!t.groupId && !!tabGroups.find((g) => g.id === t.groupId)?.collapsed;
+        const candidates = [
+          ...tabs.slice(Math.min(index, tabs.length)),
+          ...tabs.slice(0, index).reverse(),
+        ];
+        const next = candidates.find((t) => !hidden(t)) ?? candidates[0];
+        const groupsOpen = tabGroups.map((g) =>
+          g.id === next?.groupId ? { ...g, collapsed: false } : g,
+        );
+        return { tabs, tabGroups: groupsOpen, activeId: next?.id ?? null };
       });
     },
 
-    activate: (id) => set({ activeId: id }),
+    activate(id) {
+      const groupId = tab(id)?.groupId;
+      set((s) => ({
+        activeId: id,
+        tabGroups: s.tabGroups.map((g) => (g.id === groupId ? { ...g, collapsed: false } : g)),
+      }));
+    },
+
+    dropTab(id, beforeId, chipOf) {
+      const { tabs, tabGroups } = get();
+      const dragged = tab(id);
+      if (!dragged) return;
+      const rest = tabs.filter((t) => t.id !== id);
+      const index = beforeId === null ? rest.length : rest.findIndex((t) => t.id === beforeId);
+      const groupId = dropGroup(dragged, rest[index - 1], rest[index], tabGroups, chipOf);
+      setTabs(moveTab(tabs, id, beforeId, groupId));
+    },
+
+    dropTabGroup(groupId, beforeId) {
+      const { tabs } = get();
+      const rest = tabs.filter((t) => t.groupId !== groupId);
+      let index = beforeId === null ? rest.length : rest.findIndex((t) => t.id === beforeId);
+      // Pas de groupe dans un groupe : on se place avant le groupe traversé.
+      const inside = rest[index - 1]?.groupId;
+      if (inside && inside === rest[index]?.groupId) {
+        index = rest.findIndex((t) => t.groupId === inside);
+      }
+      setTabs(moveGroup(tabs, groupId, rest[index]?.id ?? null));
+    },
+
+    createTabGroup(tabId) {
+      const groupId = uid();
+      const current = tab(tabId)?.groupId;
+      set((s) => ({
+        tabs: moveTab(
+          s.tabs,
+          tabId,
+          current ? afterGroup(s.tabs, current) : nextOf(s.tabs, tabId),
+          groupId,
+        ),
+        tabGroups: [
+          ...s.tabGroups,
+          { id: groupId, name: '', color: nextColor(s.tabGroups), collapsed: false },
+        ],
+      }));
+      set((s) => ({ tabGroups: pruneGroups(s.tabGroups, s.tabs) }));
+      return groupId;
+    },
+
+    addTabToGroup(tabId, groupId) {
+      const { tabs } = get();
+      const rest = tabs.filter((t) => t.id !== tabId);
+      setTabs(moveTab(tabs, tabId, afterGroup(rest, groupId), groupId));
+    },
+
+    removeTabFromGroup(tabId) {
+      const groupId = tab(tabId)?.groupId;
+      if (!groupId) return;
+      const { tabs } = get();
+      const rest = tabs.filter((t) => t.id !== tabId);
+      setTabs(moveTab(tabs, tabId, afterGroup(rest, groupId), null));
+    },
+
+    updateTabGroup: (groupId, patch) =>
+      set((s) => ({
+        tabGroups: s.tabGroups.map((g) => (g.id === groupId ? { ...g, ...patch } : g)),
+      })),
+
+    toggleTabGroup(groupId) {
+      const group = get().tabGroups.find((g) => g.id === groupId);
+      if (!group) return;
+      const collapsed = !group.collapsed;
+      set((s) => ({
+        tabGroups: s.tabGroups.map((g) => (g.id === groupId ? { ...g, collapsed } : g)),
+      }));
+      // L'onglet actif ne peut pas être caché : on active le plus proche hors du groupe.
+      const active = get().activeId;
+      if (collapsed && active !== null && tab(active)?.groupId === groupId) {
+        const next = nearestOutside(get().tabs, groupId, isHidden);
+        if (next !== null) set({ activeId: next });
+      }
+    },
+
+    ungroupTabs: (groupId) =>
+      setTabs(get().tabs.map((t) => (t.groupId === groupId ? { ...t, groupId: undefined } : t))),
+
+    async setGrouping(id, grouping) {
+      try {
+        const groups = await backend.setGrouping(id, grouping);
+        patchTab(id, (x) => ({
+          grouping,
+          groups,
+          groupsVersion: x.groupsVersion + 1,
+          generation: x.generation + 1,
+          // Même colonne (changement d'ordre) : les groupes dépliés le restent.
+          groupFold:
+            grouping && x.grouping?.column === grouping.column
+              ? x.groupFold
+              : { open: false, except: [] },
+        }));
+      } catch (error) {
+        get().toast(error);
+      }
+    },
+
+    toggleGroupFold: (id, group) =>
+      patchTab(id, (x) => {
+        const key = groupKey(group);
+        const except = x.groupFold.except.includes(key)
+          ? x.groupFold.except.filter((k) => k !== key)
+          : [...x.groupFold.except, key];
+        return { groupFold: { open: x.groupFold.open, except } };
+      }),
+
+    setAllGroupsOpen: (id, open) => patchTab(id, { groupFold: { open, except: [] } }),
 
     async setQuery(id, patch) {
       patchTab(id, (t) => ({ query: { ...t.query, ...patch } }));
@@ -461,6 +666,7 @@ export const useViews = create<ViewsState>()((set, get) => {
           newFrom: null,
           updatedAt: Date.now(),
         }));
+        void refreshGroups(event.id);
         return;
       }
       const grew = event.matched > t.stats.matched;
@@ -473,6 +679,7 @@ export const useViews = create<ViewsState>()((set, get) => {
         newAt: grew ? Date.now() : x.newAt,
         updatedAt: Date.now(),
       }));
+      void refreshGroups(event.id);
     },
 
     toast(error, kind = 'error') {
@@ -484,5 +691,11 @@ export const useViews = create<ViewsState>()((set, get) => {
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   };
 });
+
+/** Onglet suivant (`null` : dernier). */
+const nextOf = (tabs: ViewTab[], id: number) =>
+  tabs[tabs.findIndex((t) => t.id === id) + 1]?.id ?? null;
+
+export const tabsOfGroup = (tabs: ViewTab[], groupId: string) => tabsOf(tabs, groupId);
 
 export const useActiveTab = () => useViews((s) => s.tabs.find((t) => t.id === s.activeId) ?? null);

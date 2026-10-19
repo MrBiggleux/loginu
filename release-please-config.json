@@ -3,6 +3,8 @@
   "release-type": "node",
   "bump-minor-pre-major": true,
   "include-v-in-tag": true,
+  "include-component-in-tag": false,
+  "bootstrap-sha": "07446626e2abe1736835e32566ba8f26bcba474c",
   "pull-request-title-pattern": "chore${scope}: release ${version}",
   "changelog-sections": [
     { "type": "feat", "section": "✨ Nouveautés" },

@@ -41,6 +41,17 @@
   --source-4: #5f9e1a;
   --source-5: #3987e5;
   --source-6: #d55181;
+  /* Groupes d'onglets : couleurs des navigateurs Chromium (thème sombre). */
+  --tg-grey: #dadce0;
+  --tg-blue: #8ab4f8;
+  --tg-red: #f28b82;
+  --tg-yellow: #fdd663;
+  --tg-green: #81c995;
+  --tg-pink: #ff8bcb;
+  --tg-purple: #c58af9;
+  --tg-cyan: #78d9ec;
+  --tg-orange: #fcad70;
+  --tg-text: #202124;
   color-scheme: dark;
 }
 
@@ -65,6 +76,16 @@
   --source-4: #008300;
   --source-5: #2a78d6;
   --source-6: #e87ba4;
+  --tg-grey: #5f6368;
+  --tg-blue: #1a73e8;
+  --tg-red: #d93025;
+  --tg-yellow: #e37400;
+  --tg-green: #1e8e3e;
+  --tg-pink: #d01884;
+  --tg-purple: #9334e6;
+  --tg-cyan: #007b83;
+  --tg-orange: #fa7b17;
+  --tg-text: #ffffff;
   color-scheme: light;
 }
 
@@ -350,7 +371,11 @@ textarea.input {
   height: 22px;
 }
 .tabs {
+  position: relative;
   display: flex;
+  align-items: center;
+  /* Toute la hauteur de la barre : les traits sous les onglets ne sont pas rognés. */
+  align-self: stretch;
   gap: 2px;
   flex: 1;
   min-width: 0;
@@ -390,6 +415,109 @@ textarea.input {
   height: 2px;
   border-radius: 2px;
   background: var(--accent);
+}
+.tab.dragging,
+.tab-group.dragging {
+  opacity: 0.4;
+}
+/* Groupe d'onglets : étiquette colorée et trait sous ses onglets. */
+.tab-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  max-width: 100%;
+}
+.tab-group::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--group-color);
+  opacity: 0.85;
+}
+.tab-group.collapsed::after {
+  display: none;
+}
+.tab-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  max-width: 160px;
+  height: 22px;
+  margin: 0 3px;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--group-color);
+  color: var(--tg-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  animation: pop-in 0.2s var(--ease);
+  transition:
+    filter 0.15s,
+    transform 0.1s;
+}
+.tab-chip:hover {
+  filter: brightness(1.08);
+}
+.tab-chip:active {
+  transform: scale(0.96);
+}
+.tab-chip.unnamed {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+}
+.tab-chip .chip-count {
+  padding: 0 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tg-text) 22%, transparent);
+  font-size: 10.5px;
+}
+.tab-chip.unnamed .chip-count {
+  display: none;
+}
+.tab-drop {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.group-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+.group-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0;
+}
+.menu-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+.menu-label {
+  padding: 4px 8px 2px;
+  color: var(--text-faint);
+  font-size: 11px;
 }
 .tab .name {
   overflow: hidden;
@@ -596,6 +724,14 @@ textarea.input {
 
 /* --- Table des logs ------------------------------------------------------------- */
 
+/* Le conteneur ne défile pas : ce qui y est positionné (bouton Suivre) reste en place. */
+.table-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 .table {
   position: relative;
   flex: 1;
@@ -763,6 +899,65 @@ mark {
 .source-tag span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.row.in-group > .cell:first-child {
+  padding-left: 22px;
+}
+.group-row {
+  display: flex;
+  gap: 8px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  cursor: pointer;
+  user-select: none;
+}
+.group-row:hover {
+  background: var(--bg-hover);
+}
+.group-row .chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.2s var(--ease);
+}
+.group-row.open .chevron {
+  transform: rotate(90deg);
+}
+.group-row .group-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.group-row .group-value.muted {
+  color: var(--text-muted);
+  font-style: italic;
+  font-weight: 400;
+}
+.group-row .level-badge {
+  font-family: var(--font-log);
+}
+.group-count {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.group-share {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.group-btn.active {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .follow-fab {

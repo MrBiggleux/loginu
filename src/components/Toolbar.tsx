@@ -1,15 +1,32 @@
-import { ArrowDownToLine, Clock, Pause, Play, RotateCw, Search } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Clock,
+  ListCollapse,
+  ListTree,
+  Pause,
+  Play,
+  RotateCw,
+  Search,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { describeError } from '../i18n/errors';
 import { backend } from '../lib/backend';
 import { levelTone } from '../lib/rules';
 import { formatCount } from '../lib/text';
-import type { ValueCount } from '../lib/types';
+import { columnLabel } from '../lib/labels';
+import {
+  LINE_COLUMN,
+  RAW_COLUMN,
+  TIME_COLUMN,
+  type GroupOrder,
+  type ValueCount,
+} from '../lib/types';
 import { matches } from '../lib/shortcuts';
 import { LEVELS_GROUP, toggleLevel } from '../store/actions';
 import { useViews, type ViewTab } from '../store/views';
 import { Popover } from './Popover';
+import { Segmented } from './ui';
 
 export function Toolbar({ tab }: { tab: ViewTab }) {
   const { toggleLive, setFollow, reload } = useViews.getState();
@@ -29,6 +46,7 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
           </>
         )}
       </span>
+      <GroupControl tab={tab} />
       <JumpToTime tab={tab} />
       <button
         className={`icon-btn${tab.follow ? ' active' : ''}`}
@@ -200,6 +218,84 @@ function JumpToTime({ tab }: { tab: ViewTab }) {
               {t('toolbar.go')}
             </button>
           </div>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+/** Colonnes sans intérêt pour un regroupement (valeurs presque toutes différentes). */
+const UNGROUPABLE = new Set([RAW_COLUMN, LINE_COLUMN, TIME_COLUMN, 'timestamp']);
+
+/** Regroupement des entrées : colonne, ordre des groupes, tout déplier ou replier. */
+function GroupControl({ tab }: { tab: ViewTab }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const { setGrouping, setAllGroupsOpen } = useViews.getState();
+  const t = useT();
+  const grouping = tab.grouping;
+  const columns = tab.columns.filter((c) => !UNGROUPABLE.has(c.name));
+  const order: GroupOrder = grouping?.order ?? 'count';
+
+  return (
+    <>
+      <button
+        className={`btn small group-btn${grouping ? ' active' : ''}`}
+        title={t('grouping.title')}
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+      >
+        <ListTree size={14} />
+        {grouping
+          ? t('grouping.active', { column: columnLabel(grouping.column, t) })
+          : t('grouping.button')}
+      </button>
+      {anchor && (
+        <Popover anchor={anchor} onClose={() => setAnchor(null)} width={300}>
+          <h4>{t('grouping.title')}</h4>
+          <div className="form-row">
+            <label>{t('grouping.column')}</label>
+            <select
+              className="select"
+              value={grouping?.column ?? ''}
+              onChange={(e) =>
+                void setGrouping(tab.id, e.target.value ? { column: e.target.value, order } : null)
+              }
+            >
+              <option value="">{t('grouping.none')}</option>
+              {columns.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {columnLabel(c.name, t)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {grouping && (
+            <>
+              <div className="form-row">
+                <label>{t('grouping.order')}</label>
+                <Segmented<GroupOrder>
+                  value={order}
+                  options={(['count', 'value', 'first'] as const).map((value) => ({
+                    value,
+                    label: t(`grouping.orders.${value}`),
+                  }))}
+                  onChange={(value) => void setGrouping(tab.id, { ...grouping, order: value })}
+                />
+              </div>
+              <p className="hint">
+                {t('grouping.summary', {
+                  groups: t('grouping.groups', { count: tab.groups.length }),
+                })}
+              </p>
+              <div className="form-inline">
+                <button className="btn small" onClick={() => setAllGroupsOpen(tab.id, true)}>
+                  <ListTree size={13} /> {t('grouping.expandAll')}
+                </button>
+                <button className="btn small" onClick={() => setAllGroupsOpen(tab.id, false)}>
+                  <ListCollapse size={13} /> {t('grouping.collapseAll')}
+                </button>
+              </div>
+            </>
+          )}
         </Popover>
       )}
     </>

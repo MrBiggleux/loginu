@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::detect::detect_format;
 use crate::error::{Error, ErrorCode, Result};
 use crate::folder::{scan, NamePattern};
+use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
 use crate::query::{utf16_ranges, CompiledQuery, FieldAccess, Query};
 use crate::source::{Entry, Source};
@@ -210,6 +211,8 @@ pub struct View {
     folders: Vec<Folder>,
     last_scan: Option<Instant>,
     scan_interval: Duration,
+    /// Regroupement de la vue filtrée selon une colonne, s'il est demandé.
+    groups: Option<Groups>,
 }
 
 struct Ctx<'a> {
@@ -257,6 +260,7 @@ impl View {
             query: Query::default(),
             compiled: CompiledQuery::default(),
             filtered: Vec::new(),
+            groups: None,
             folders: Vec::new(),
             last_scan: None,
             scan_interval: FOLDER_SCAN_INTERVAL,
@@ -366,6 +370,7 @@ impl View {
         self.compiled = self.compile(&query)?;
         self.query = query;
         self.refilter_from(0);
+        self.regroup(0);
         Ok(())
     }
 
@@ -558,6 +563,7 @@ impl View {
                 // Une source a écrit des évènements plus anciens que la fin de la vue.
                 self.rebuild_order();
                 self.refilter_from(0);
+                self.regroup(0);
                 return Ok(ViewChange {
                     changed: true,
                     reset: true,
@@ -590,6 +596,7 @@ impl View {
         }
         first_changed = first_changed.min(self.filtered.len());
         self.refilter_from(start);
+        self.regroup(first_changed);
 
         Ok(ViewChange {
             changed: true,
@@ -606,6 +613,7 @@ impl View {
         self.compiled = self.compile(&self.query)?;
         self.rebuild_order();
         self.refilter_from(0);
+        self.regroup(0);
         Ok(())
     }
 
@@ -815,33 +823,117 @@ impl View {
     /// Lignes `[start, start + count)` de la vue filtrée.
     pub fn rows(&self, start: usize, count: usize) -> Vec<Row> {
         let end = start.saturating_add(count).min(self.filtered.len());
-        let search = self.compiled.search();
         self.filtered
             .get(start..end)
             .unwrap_or_default()
             .iter()
-            .map(|&pos| {
-                let r = self.order[pos as usize];
-                let src = usize::from(r.src);
-                let entry = self.entry(r);
-                let cells: Vec<String> = (0..self.columns.len())
-                    .map(|c| truncate(&self.cell(c, src, entry)))
-                    .collect();
-                let highlights = search.and_then(|re| {
-                    let ranges: Vec<_> = cells.iter().map(|c| utf16_ranges(c, re)).collect();
-                    ranges.iter().any(|r| !r.is_empty()).then_some(ranges)
-                });
-                Row {
-                    source: r.src,
-                    index: r.idx,
-                    line: entry.line,
-                    line_count: entry.line_count,
-                    ts: entry.ts.map(|t| t + self.slots[src].offset_ms),
-                    cells,
-                    highlights,
-                }
-            })
+            .map(|&pos| self.row(pos))
             .collect()
+    }
+
+    fn row(&self, pos: u32) -> Row {
+        let r = self.order[pos as usize];
+        let src = usize::from(r.src);
+        let entry = self.entry(r);
+        let cells: Vec<String> = (0..self.columns.len())
+            .map(|c| truncate(&self.cell(c, src, entry)))
+            .collect();
+        let highlights = self.compiled.search().and_then(|re| {
+            let ranges: Vec<_> = cells.iter().map(|c| utf16_ranges(c, re)).collect();
+            ranges.iter().any(|r| !r.is_empty()).then_some(ranges)
+        });
+        Row {
+            source: r.src,
+            index: r.idx,
+            line: entry.line,
+            line_count: entry.line_count,
+            ts: entry.ts.map(|t| t + self.slots[src].offset_ms),
+            cells,
+            highlights,
+        }
+    }
+
+    // --- Regroupement -----------------------------------------------------------------
+
+    /// Regroupe la vue filtrée selon une colonne (ou cesse de regrouper).
+    pub fn set_grouping(&mut self, spec: Option<GroupSpec>) {
+        self.groups = spec.map(Groups::new);
+        self.regroup(0);
+    }
+
+    pub fn grouping(&self) -> Option<&GroupSpec> {
+        self.groups.as_ref().map(|g| &g.spec)
+    }
+
+    /// Groupes affichés, dans l'ordre demandé (vide sans regroupement).
+    pub fn groups(&self) -> Vec<GroupInfo> {
+        self.groups.as_ref().map(Groups::infos).unwrap_or_default()
+    }
+
+    /// Lignes `[start, start + count)` d'un groupe.
+    pub fn group_rows(&self, group: usize, start: usize, count: usize) -> Vec<Row> {
+        let Some(members) = self.groups.as_ref().and_then(|g| g.members(group)) else {
+            return Vec::new();
+        };
+        let end = start.saturating_add(count).min(members.len());
+        members
+            .get(start..end)
+            .unwrap_or_default()
+            .iter()
+            .map(|&i| self.row(self.filtered[i as usize]))
+            .collect()
+    }
+
+    /// Groupe et rang d'une position de la vue filtrée.
+    pub fn locate(&self, position: usize) -> Option<GroupPosition> {
+        self.groups.as_ref()?.locate(position as u32)
+    }
+
+    /// Met les groupes à jour à partir de la position filtrée `from` (0 : tout recalculer).
+    fn regroup(&mut self, from: usize) {
+        let Some(mut groups) = self.groups.take() else {
+            return;
+        };
+        match self.column_index(&groups.spec.column) {
+            None => groups.clear(),
+            Some(column) => {
+                if from == 0 {
+                    groups.clear();
+                } else {
+                    groups.truncate(from as u32);
+                }
+                let view = &*self;
+                let value = |i: usize| {
+                    let r = view.order[view.filtered[i] as usize];
+                    view.cell(column, usize::from(r.src), view.entry(r))
+                };
+                let len = self.filtered.len();
+                if len - from.min(len) > 50_000 {
+                    // Gros volume : calcul parallèle, fusionné dans l'ordre des positions.
+                    let parts: Vec<(Cow<str>, Vec<u32>)> = (from..len)
+                        .into_par_iter()
+                        .fold(HashMap::<Cow<str>, Vec<u32>>::new, |mut map, i| {
+                            map.entry(value(i)).or_default().push(i as u32);
+                            map
+                        })
+                        .reduce(HashMap::new, |mut a, b| {
+                            for (k, v) in b {
+                                a.entry(k).or_default().extend(v);
+                            }
+                            a
+                        })
+                        .into_iter()
+                        .collect();
+                    groups.extend(parts);
+                } else {
+                    for i in from..len {
+                        groups.push(value(i), i as u32);
+                    }
+                }
+                groups.finish();
+            }
+        }
+        self.groups = Some(groups);
     }
 
     pub fn entry_detail(&self, source: usize, index: usize) -> Option<EntryDetail> {
@@ -1182,6 +1274,53 @@ mod tests {
         );
         let sources = view.distinct_values(SOURCE_COLUMN, 10, false);
         assert_eq!(sources.len(), 2);
+    }
+
+    #[test]
+    fn groups_filtered_events_and_follows_appends() {
+        use crate::group::{GroupOrder, GroupPosition, GroupSpec};
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:00Z INFO a\n2024-01-01T10:00:01Z ERROR b\n2024-01-01T10:00:02Z INFO c\n",
+        );
+        let mut view = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+        view.set_grouping(Some(GroupSpec {
+            column: "level".into(),
+            order: GroupOrder::Count,
+        }));
+        let groups = view.groups();
+        assert_eq!(groups.len(), 2);
+        assert_eq!((groups[0].value.as_str(), groups[0].count), ("INFO", 2));
+        let messages = |rows: Vec<Row>| {
+            rows.into_iter()
+                .map(|r| r.cells[2].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(messages(view.group_rows(0, 0, 10)), ["a", "c"]);
+        assert_eq!(view.locate(1), Some(GroupPosition { group: 1, index: 0 }));
+
+        append(
+            &path,
+            "2024-01-01T10:00:03Z ERROR d\n2024-01-01T10:00:04Z ERROR e\n",
+        );
+        view.poll().unwrap();
+        let groups = view.groups();
+        assert_eq!((groups[0].value.as_str(), groups[0].count), ("ERROR", 3));
+        assert_eq!(messages(view.group_rows(0, 1, 10)), ["d", "e"]);
+
+        // Les groupes suivent le filtre.
+        view.set_query(Query {
+            text: "d".into(),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(view.groups().len(), 1);
+        assert_eq!(messages(view.group_rows(0, 0, 10)), ["d"]);
+
+        view.set_grouping(None);
+        assert!(view.groups().is_empty());
     }
 
     #[test]

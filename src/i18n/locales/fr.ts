@@ -48,6 +48,35 @@ export const fr = {
 
   tabs: {
     newTab: 'Nouvel onglet',
+    rename: 'Renommer',
+    close: 'Fermer',
+    closeOthers: 'Fermer les autres onglets',
+    closeRight: 'Fermer les onglets à droite',
+  },
+
+  tabGroups: {
+    addToNew: 'Ajouter à un nouveau groupe',
+    addTo: 'Ajouter au groupe',
+    remove: 'Retirer du groupe',
+    unnamed: 'Groupe sans nom',
+    namePlaceholder: 'Nommer ce groupe',
+    chipHint: 'Clic : replier ou déplier. Clic droit : modifier. Glisser : déplacer le groupe.',
+    newTab: 'Nouvel onglet dans le groupe',
+    collapse: 'Replier le groupe',
+    expand: 'Déplier le groupe',
+    ungroup: 'Dissocier',
+    close: 'Fermer le groupe',
+    colors: {
+      grey: 'Gris',
+      blue: 'Bleu',
+      red: 'Rouge',
+      yellow: 'Jaune',
+      green: 'Vert',
+      pink: 'Rose',
+      purple: 'Violet',
+      cyan: 'Cyan',
+      orange: 'Orange',
+    },
   },
 
   empty: {
@@ -189,6 +218,26 @@ export const fr = {
     stopFollowing: 'Ne plus suivre',
     editFolder: 'Modifier le suivi',
     fromFolder: 'Ajouté par le dossier suivi {path}',
+  },
+
+  grouping: {
+    button: 'Grouper',
+    active: 'Par {column}',
+    title: 'Grouper les entrées',
+    column: 'Grouper par',
+    none: 'Aucun regroupement',
+    order: 'Ordre des groupes',
+    orders: { count: 'Nombre', value: 'Valeur', first: 'Apparition' },
+    summary: '{groups}. Les groupes suivent les filtres et les nouvelles lignes.',
+    groups: { one: '{count} groupe', other: '{count} groupes' },
+    expandAll: 'Tout déplier',
+    collapseAll: 'Tout replier',
+    expand: 'Déplier',
+    collapse: 'Replier',
+    stop: 'Ne plus grouper',
+    groupBy: 'Grouper par « {column} »',
+    others: { one: '{count} autre valeur', other: '{count} autres valeurs' },
+    hint: 'Clic : déplier ou replier. Clic droit : options du groupe.',
   },
 
   stats: {
