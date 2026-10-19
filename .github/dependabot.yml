@@ -9,6 +9,11 @@ updates:
     groups:
       npm:
         patterns: ['*']
+    ignore:
+      # TypeScript 7 (réécriture native) n'a plus l'API JavaScript dont dépend
+      # typescript-eslint (qui exige typescript < 6.1) : à retirer quand il le supportera.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: cargo
     directory: /
     schedule:
