@@ -1,0 +1,145 @@
+# Traces et logs OpenTelemetry
+
+Loggy reçoit les traces et les logs envoyés par les exportateurs **OTLP/HTTP** standard, en
+protobuf (par défaut côté .NET) ou en JSON, compressés ou non (gzip). Aucun paquet propre à
+Loggy n'est nécessaire côté application : il suffit de pointer l'exportateur vers Loggy.
+
+| Où                    | Adresse des exportateurs                                            |
+| --------------------- | ------------------------------------------------------------------- |
+| Application de bureau | `http://<poste>:4318` (réglages → Réception réseau → OpenTelemetry) |
+| Serveur Loggy         | `https://<serveur>` (port principal, avec le jeton)                 |
+| Les deux, port HTTP   | `http://<poste>:5341` (mêmes routes que le port OTLP)               |
+
+Routes : `POST /v1/traces` et `POST /v1/logs`.
+
+## Ce que l'on voit
+
+Un flux par service (`otel-<service.name>`), ouvert dans une vue comme un fichier et
+fusionnable avec des fichiers de log locaux :
+
+- **un span par ligne** (requête reçue, appel HTTP, requête SQL, span métier) : début,
+  durée en millisecondes (`duration`), `kind` (`server`, `client`, `internal`…),
+  `operation` (`http`, `db`, `rpc`, `messaging`), `status`, `traceId`, `spanId`,
+  `parentSpanId`, attributs (`http.route`, `http.response.status_code`, `db.statement`…) et
+  exception enregistrée. Le message est la requête SQL d'un span de base de données,
+  `MÉTHODE URL` d'un appel HTTP sortant, sinon le nom du span (`GET api/orders/{id}`) ;
+- **un log par ligne** : niveau, catégorie (`logger`), message (le modèle `ILogger` est
+  rendu avec ses paramètres), exception, `traceId` et `spanId` de la requête en cours.
+
+Dans la grille :
+
+- **Ordre :** les évènements d'un flux OpenTelemetry sont rangés par heure de début, même
+  seul dans la vue. Un span est exporté à sa fin, après ses enfants : la requête reprend sa
+  place avant ses requêtes SQL.
+- **Colonnes :** `kind`, `duration` et `http.response.status_code` sont affichées d'emblée,
+  avant le message ; les autres (`service`, `status`, `http.route`…) depuis le menu des
+  colonnes. La durée s'affiche dans l'unité adaptée (0,42 ms, 182 ms, 1,24 s) avec une barre
+  sur une échelle logarithmique, orange à partir de 500 ms et rouge à partir de 2 s.
+- **Niveau :** un span en erreur, ou une réponse HTTP 5xx, est au niveau ERROR ; une réponse
+  4xx au niveau WARN. Puces, filtres, statistiques et règles s'appliquent donc.
+- **Filtres :** `duration > 500` (filtre « supérieur à » sur la colonne), `operation = db`,
+  `http.route = api/orders/{id}`… et regroupement par `http.route` pour comparer les
+  endpoints.
+- **Règles intégrées :** « Spans lents (> 500 ms) » et « Erreurs HTTP (4xx, 5xx) » ; la règle
+  « Requêtes SQL » colore aussi les spans SQL. Les règles acceptent maintenant les
+  comparaisons « est supérieur à » et « est inférieur à ».
+- **Corrélation :** `traceId` est une colonne de corrélation par défaut. « Suivre cet
+  identifiant » réunit les spans et les logs d'une même requête, y compris ceux lus dans des
+  fichiers (Serilog, NLog et log4net écrivent le `TraceId` de l'activité en cours).
+
+## ASP.NET Core (.NET 6 et plus)
+
+Paquets :
+
+```
+dotnet add package OpenTelemetry.Extensions.Hosting
+dotnet add package OpenTelemetry.Exporter.OpenTelemetryProtocol
+dotnet add package OpenTelemetry.Instrumentation.AspNetCore
+dotnet add package OpenTelemetry.Instrumentation.Http
+dotnet add package OpenTelemetry.Instrumentation.SqlClient   # requêtes SQL (SqlClient, EF Core)
+```
+
+`Program.cs` :
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("api-commandes"))
+    .WithTracing(t => t
+        .AddAspNetCoreInstrumentation()        // endpoints : route, statut, durée
+        .AddHttpClientInstrumentation()        // appels HTTP sortants
+        .AddSqlClientInstrumentation()         // requêtes SQL et leur durée
+        .AddSource("Acme.Commandes")           // spans métier (ActivitySource)
+        .AddOtlpExporter())
+    .WithLogging(l => l.AddOtlpExporter());   // logs ILogger, liés à la requête
+```
+
+Sans `Endpoint` dans le code, l'exportateur lit les variables d'environnement standard :
+
+```
+OTEL_EXPORTER_OTLP_ENDPOINT=http://srv-logs:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+# Serveur Loggy protégé par un jeton :
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
+```
+
+Pour un endpoint dans le code, donner l'adresse complète de chaque signal et le protocole
+HTTP (le protocole par défaut de .NET est gRPC, que Loggy ne reçoit pas encore) :
+
+```csharp
+.AddOtlpExporter(o =>
+{
+    o.Endpoint = new Uri("http://srv-logs:4318/v1/traces");
+    o.Protocol = OtlpExportProtocol.HttpProtobuf;
+})
+```
+
+Spans métier, pour mesurer une méthode :
+
+```csharp
+private static readonly ActivitySource Source = new("Acme.Commandes");
+
+using var activity = Source.StartActivity("CalculerRemise");
+activity?.SetTag("commande.id", id);
+```
+
+## ASP.NET sur .NET Framework (4.6.2 et plus)
+
+Paquets `OpenTelemetry`, `OpenTelemetry.Exporter.OpenTelemetryProtocol`,
+`OpenTelemetry.Instrumentation.AspNet` (module `TelemetryHttpModule` ajouté au `web.config`)
+et `OpenTelemetry.Instrumentation.SqlClient`. Dans `Global.asax.cs` :
+
+```csharp
+private TracerProvider tracerProvider;
+
+protected void Application_Start()
+{
+    tracerProvider = Sdk.CreateTracerProviderBuilder()
+        .ConfigureResource(r => r.AddService("site-commandes"))
+        .AddAspNetInstrumentation()
+        .AddSqlClientInstrumentation()
+        .AddOtlpExporter(o =>
+        {
+            o.Endpoint = new Uri("http://srv-logs:4318/v1/traces");
+            o.Protocol = OtlpExportProtocol.HttpProtobuf;
+        })
+        .Build();
+}
+
+protected void Application_End() => tracerProvider?.Dispose();
+```
+
+Les logs log4net, NLog ou Serilog de l'application gardent leur chemin habituel (fichier,
+UDP, sink Seq) : quand ils portent le `TraceId` de l'activité en cours, la corrélation les
+relie aux spans.
+
+## Limites actuelles
+
+- **Stockage :** en mémoire et borné, comme les autres flux reçus (réglage « Mémoire par
+  flux »). Un historique long demanderait un stockage sur disque.
+- **Ordre à la milliseconde :** dans un même envoi (les exportateurs .NET envoient par lots),
+  une requête précède toujours ses spans enfants. D'un envoi à l'autre, un parent et un
+  enfant commencés dans la même milliseconde gardent leur ordre d'arrivée.
+- **gRPC (port 4317) :** pas encore reçu ; utiliser `http/protobuf`.
+- **Sécurité :** sur le bureau, la réception n'a pas de contrôle d'accès (comme HTTP et
+  UDP) : « Accepter les autres machines » est à réserver à un réseau de confiance. Le
+  serveur Loggy exige son jeton.

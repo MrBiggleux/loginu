@@ -53,7 +53,15 @@ const BUILTIN_PROFILE_IDS = new Set<string>([
   'journald-export',
   'raw',
 ]);
-const BUILTIN_RULE_IDS = new Set<string>(['errors', 'warnings', 'verbose', 'sql', 'slow']);
+const BUILTIN_RULE_IDS = new Set<string>([
+  'errors',
+  'warnings',
+  'verbose',
+  'sql',
+  'slow',
+  'slow-spans',
+  'http-errors',
+]);
 
 /**
  * Nom affiché d'un profil. Les profils et règles intégrés ont un nom vide : leur nom
@@ -371,7 +379,35 @@ export const DEFAULT_RULES: FormatRule[] = [
     target: 'cell',
     style: { color: '#f59e0b', bold: true },
   },
+  // Spans OpenTelemetry : durée en millisecondes, statut HTTP de la réponse.
+  {
+    id: 'slow-spans',
+    name: '',
+    enabled: true,
+    column: 'duration',
+    op: 'greaterThan',
+    value: '500',
+    caseSensitive: false,
+    target: 'cell',
+    style: { color: '#f59e0b', bold: true },
+  },
+  {
+    id: 'http-errors',
+    name: '',
+    enabled: true,
+    column: 'http.response.status_code',
+    op: 'matches',
+    value: String.raw`^[45]\d\d$`,
+    caseSensitive: false,
+    target: 'cell',
+    style: { color: '#ef4444', bold: true },
+  },
 ];
+
+/** Règles intégrées ajoutées par version des réglages (proposées une fois, à la migration). */
+export const RULES_ADDED_IN: Record<number, string[]> = {
+  12: ['slow-spans', 'http-errors'],
+};
 
 export const ACCENT_PRESETS = ['#7c5cff', '#3b82f6', '#14b8a6', '#22c55e', '#f59e0b', '#ec4899'];
 

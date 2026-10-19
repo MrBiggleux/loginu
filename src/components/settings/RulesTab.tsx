@@ -20,7 +20,15 @@ import { ruleLabel } from '../../lib/presets';
 import { useActiveTab } from '../../store/views';
 import { Segmented, Switch } from '../ui';
 
-const OPS: RuleOp[] = ['equals', 'contains', 'notContains', 'startsWith', 'matches'];
+const OPS: RuleOp[] = [
+  'equals',
+  'contains',
+  'notContains',
+  'startsWith',
+  'matches',
+  'greaterThan',
+  'lessThan',
+];
 
 const COLOR_FIELDS: { key: 'color' | 'background' | 'accent'; label: MessageKey }[] = [
   { key: 'color', label: 'settings.rules.textColor' },

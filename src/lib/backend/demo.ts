@@ -415,6 +415,7 @@ function stamp(ms: number) {
 
 function generate(kind: string, count: number, from: number) {
   if (kind === 'stream') return generateClef(count, from);
+  if (kind === 'otel') return generateSpans(count, from);
   const app = APPS[kind] ?? APPS.application;
   const lines: string[] = [];
   let time = from;
@@ -474,6 +475,84 @@ function generateClef(count: number, from: number) {
     if (level === 'Error')
       event['@x'] = 'System.TimeoutException: délai dépassé\n   at Shop.Payments.Gateway.Charge()';
     lines.push(JSON.stringify(event));
+  }
+  return { lines, time };
+}
+
+const hexId = (bytes: number) =>
+  Array.from({ length: bytes }, () =>
+    Math.floor(Math.random() * 256)
+      .toString(16)
+      .padStart(2, '0'),
+  ).join('');
+
+/**
+ * Spans OpenTelemetry fictifs, comme les écrit la réception OTLP du moteur (`otlp.rs`) : une
+ * requête ASP.NET Core, puis ses requêtes SQL et appels HTTP, rangés par début.
+ */
+function generateSpans(count: number, from: number) {
+  const lines: string[] = [];
+  let time = from;
+  const routes = ['api/orders/{id}', 'api/orders', 'api/cart', 'api/payments'];
+  while (lines.length < count) {
+    time += Math.floor(Math.random() * 1500);
+    const traceId = hexId(16);
+    const server = hexId(8);
+    const slow = Math.random() < 0.12;
+    const failed = Math.random() < 0.06;
+    const status = failed ? 500 : Math.random() < 0.08 ? 404 : 200;
+    const route = pick(routes);
+    const method = route === 'api/payments' ? 'POST' : 'GET';
+    const children: Record<string, unknown>[] = [];
+    let offset = 2 + Math.random() * 5;
+    for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i++) {
+      const sql = i === 0 || Math.random() < 0.6;
+      const duration = (slow && i === 0 ? 400 : 2) + Math.random() * (sql ? 40 : 120);
+      children.push({
+        '@t': new Date(time + offset).toISOString(),
+        '@m': sql
+          ? pick([
+              'SELECT Id, Total, Status FROM Orders WHERE Id = @id',
+              'SELECT * FROM CartItems WHERE CartId = @cart',
+              'UPDATE Stock SET Quantity = Quantity - @qty WHERE ProductId = @product',
+            ])
+          : 'GET https://stock.acme.local/api/items',
+        SourceContext: sql ? 'OpenTelemetry.Instrumentation.SqlClient' : 'System.Net.Http',
+        type: 'span',
+        service: 'api-commandes',
+        name: sql ? 'commandes' : 'GET',
+        kind: 'client',
+        operation: sql ? 'db' : 'http',
+        duration: Number(duration.toFixed(3)),
+        traceId,
+        spanId: hexId(8),
+        parentSpanId: server,
+      });
+      offset += duration + Math.random() * 4;
+    }
+    const total = offset + Math.random() * 6;
+    lines.push(
+      JSON.stringify({
+        '@t': new Date(time).toISOString(),
+        ...(status >= 500 ? { '@l': 'Error' } : status >= 400 ? { '@l': 'Warning' } : {}),
+        '@m': `${method} ${route}`,
+        SourceContext: 'Microsoft.AspNetCore',
+        type: 'span',
+        service: 'api-commandes',
+        name: `${method} ${route}`,
+        kind: 'server',
+        operation: 'http',
+        duration: Number(total.toFixed(3)),
+        status: failed ? 'error' : '',
+        traceId,
+        spanId: server,
+        'http.route': route,
+        'http.request.method': method,
+        'http.response.status_code': status,
+      }),
+      ...children.map((c) => JSON.stringify(c)),
+    );
+    time += Math.ceil(total);
   }
   return { lines, time };
 }
@@ -591,7 +670,13 @@ let pollMs = 1000;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const kindOf = (path: string) =>
-  isStreamPath(path) ? 'stream' : path.includes('gateway') ? 'gateway' : 'application';
+  isStreamPath(path)
+    ? path.includes('otel-')
+      ? 'otel'
+      : 'stream'
+    : path.includes('gateway')
+      ? 'gateway'
+      : 'application';
 
 /** Réception simulée : deux flux apparaissent quand l'écoute démarre. */
 let ingest: IngestStatus | null = null;
@@ -838,10 +923,15 @@ export const demoBackend: Backend = {
       udp: config.udp,
       syslog: config.syslog,
       syslogTcp: config.syslog,
+      otlp: config.otlp,
       error: null,
     };
     const now = Date.now();
-    const stream = (name: string, protocol: 'http' | 'udp', remote: string): StreamInfo => ({
+    const stream = (
+      name: string,
+      protocol: StreamInfo['protocol'],
+      remote: string,
+    ): StreamInfo => ({
       name,
       path: `stream://${name}`,
       format: 'json',
@@ -855,6 +945,11 @@ export const demoBackend: Backend = {
     if (config.http) demoStreams.set('shop-api', stream('shop-api', 'http', '10.0.4.21:51234'));
     if (config.udp)
       demoStreams.set('Billing.Worker', stream('Billing.Worker', 'udp', '10.0.4.35:61000'));
+    if (config.otlp)
+      demoStreams.set(
+        'otel-api-commandes',
+        stream('otel-api-commandes', 'otlp', '10.0.4.21:53110'),
+      );
     return ingest;
   },
 

@@ -17,6 +17,7 @@ export function NetworkTab() {
     status?.http && `HTTP ${status.http}`,
     status?.udp && `UDP ${status.udp}`,
     status?.syslog && `Syslog ${status.syslog}`,
+    status?.otlp && `OTLP ${status.otlp}`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -24,6 +25,7 @@ export function NetworkTab() {
   const http = `http://${(config.http ?? '127.0.0.1:5341').replace('0.0.0.0', 'localhost')}`;
   const udpPort = ingest.udpPort;
   const syslogPort = ingest.syslogPort;
+  const otlp = `http://${(config.otlp ?? '127.0.0.1:4318').replace('0.0.0.0', 'localhost')}`;
 
   if (backend.kind === 'server') {
     const origin = window.location.origin;
@@ -34,6 +36,7 @@ export function NetworkTab() {
         <p className="hint">
           {t('ingest.server', {
             http: `${origin}/ingest`,
+            otlp: `${origin}/v1/traces`,
             udp: status?.udp ?? t('ingest.serverNoUdp'),
             syslog: status?.syslog ?? t('ingest.serverNoSyslog'),
           })}
@@ -41,6 +44,11 @@ export function NetworkTab() {
         <pre className="code-sample">{`curl -X POST "${origin}/ingest?source=mon-api" \\
   -H "Authorization: Bearer <jeton>" \\
   -d '{"@t":"2026-10-19T09:41:02Z","@l":"Warning","@m":"Stock faible"}'
+
+# .NET (OpenTelemetry.Exporter.OpenTelemetryProtocol) : variables d'environnement
+OTEL_EXPORTER_OTLP_ENDPOINT=${origin}
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
 
 // Serilog (Serilog.Sinks.Seq)
 .WriteTo.Seq("${origin}", apiKey: "<jeton>")
@@ -87,6 +95,12 @@ export function NetworkTab() {
             <Switch on={ingest.syslog} onChange={(syslog) => update({ syslog })} />
           </div>
         </Setting>
+        <Setting title={t('ingest.otlp')} desc={t('ingest.otlpHint')}>
+          <div className="setting-controls">
+            <PortInput value={ingest.otlpPort} onChange={(otlpPort) => update({ otlpPort })} />
+            <Switch on={ingest.otlp} onChange={(otlp) => update({ otlp })} />
+          </div>
+        </Setting>
         <Setting title={t('ingest.remote')} desc={t('ingest.remoteHint')}>
           <Switch on={ingest.remote} onChange={(remote) => update({ remote })} />
         </Setting>
@@ -113,6 +127,18 @@ curl -X POST "${http}/ingest?source=mon-api" \\
 
 // Serilog (Serilog.Sinks.Seq)
 .WriteTo.Seq("${http}")
+
+// .NET : traces et logs OpenTelemetry (OpenTelemetry.Extensions.Hosting,
+// OpenTelemetry.Exporter.OpenTelemetryProtocol, OpenTelemetry.Instrumentation.*)
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("mon-api"))
+    .WithTracing(t => t
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddSqlClientInstrumentation()
+        .AddOtlpExporter(o => o.Endpoint = new Uri("${otlp}/v1/traces")))
+    .WithLogging(l => l
+        .AddOtlpExporter(o => o.Endpoint = new Uri("${otlp}/v1/logs")));
 
 <!-- log4net -->
 <appender name="Loggy" type="log4net.Appender.UdpAppender">

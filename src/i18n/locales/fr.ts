@@ -139,6 +139,9 @@ export const fr = {
     syslog: 'Syslog (UDP et TCP)',
     syslogHint:
       'RFC 5424 et RFC 3164 : rsyslog, syslog-ng, équipements réseau, serveurs Linux. Un flux par émetteur. Le port 514 demande des droits d’administrateur sous Linux et macOS : sinon, choisir un port au-dessus de 1024.',
+    otlp: 'OpenTelemetry (OTLP/HTTP)',
+    otlpHint:
+      'Traces et logs des exportateurs OpenTelemetry (.NET AddOtlpExporter, Java, Node, Python…) sur /v1/traces et /v1/logs, en protobuf ou en JSON. Un flux par service : chaque requête, appel HTTP ou requête SQL devient un évènement, avec sa durée.',
     port: 'Port',
     remote: 'Accepter les autres machines',
     remoteHint:
@@ -157,7 +160,7 @@ export const fr = {
     remove: 'Oublier ce flux',
     live: 'reçoit des évènements',
     server:
-      'La réception est assurée par le serveur Loggy : HTTP sur {http}, UDP {udp}, syslog {syslog}.',
+      'La réception est assurée par le serveur Loggy : HTTP sur {http}, OpenTelemetry sur {otlp}, UDP {udp}, syslog {syslog}.',
     serverNoUdp: 'non activé (option --udp)',
     serverNoSyslog: 'non activé (option --syslog)',
   },
@@ -518,6 +521,8 @@ export const fr = {
         notContains: 'ne contient pas',
         startsWith: 'commence par',
         matches: 'correspond à (regex)',
+        greaterThan: 'est supérieur à',
+        lessThan: 'est inférieur à',
       },
     },
     formats: {
@@ -594,6 +599,8 @@ export const fr = {
     verbose: 'Debug et trace atténués',
     sql: 'Requêtes SQL',
     slow: 'Durées ≥ 1 seconde',
+    'slow-spans': 'Spans lents (> 500 ms)',
+    'http-errors': 'Erreurs HTTP (4xx, 5xx)',
   },
 
   errors: {

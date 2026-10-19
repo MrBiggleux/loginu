@@ -20,10 +20,17 @@ import { useGroupRows, type GroupRange } from '../hooks/useGroupRows';
 import { useRows } from '../hooks/useRows';
 import { backend } from '../lib/backend';
 import { rowHeight } from '../hooks/useTheme';
-import { useT } from '../i18n';
+import { languageInfo, useT } from '../i18n';
 import { columnLabel } from '../lib/labels';
 import { sourceColor } from '../lib/presets';
 import { compileRules, levelTone, styleToCss, type RowFormat } from '../lib/rules';
+import {
+  durationRatio,
+  durationTone,
+  formatDuration,
+  SPAN_COLUMNS,
+  SPAN_WIDTHS,
+} from '../lib/spans';
 import { splitHighlights } from '../lib/text';
 import { durationLabel, timeWindow, TIME_GROUP } from '../lib/timeWindow';
 import { groupLayout, itemAt } from '../lib/groupLayout';
@@ -55,6 +62,7 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   level: 112,
   thread: 110,
   logger: 200,
+  ...SPAN_WIDTHS,
 };
 const LINE_WIDTH = 64;
 
@@ -88,13 +96,20 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   const grouped = !!tab.grouping;
   const layout = useMemo(() => (grouped ? groupLayout(tab) : null), [grouped, tab]);
 
-  const columns: VisibleColumn[] = useMemo(
-    () =>
-      tab.columns
-        .map((c, index) => ({ ...c, index }))
-        .filter((c) => isColumnVisible(settings, c.name, c.kind)),
-    [tab.columns, settings],
-  );
+  const columns: VisibleColumn[] = useMemo(() => {
+    const visible = tab.columns
+      .map((c, index) => ({ ...c, index }))
+      .filter((c) => isColumnVisible(settings, c.name, c.kind));
+    // Colonnes d'un span (durée, statut…) juste avant le message, plutôt qu'après les
+    // autres propriétés.
+    const span = visible.filter((c) => SPAN_COLUMNS.includes(c.name));
+    const message = visible.findIndex((c) => c.name === 'message');
+    if (!span.length || message < 0) return visible;
+    const rest = visible.filter((c) => !SPAN_COLUMNS.includes(c.name));
+    const at = rest.findIndex((c) => c.name === 'message');
+    return [...rest.slice(0, at), ...span, ...rest.slice(at)];
+  }, [tab.columns, settings]);
+  const locale = languageInfo(settings.language).locale;
   // La colonne « message » (ou la dernière) prend la place restante.
   const messageIndex = columns.findIndex((c) => c.name === 'message');
   const flexIndex = messageIndex >= 0 ? messageIndex : columns.length - 1;
@@ -397,6 +412,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
                 format={row ? applyRules(row) : null}
                 zebra={settings.zebra && zebraIndex % 2 === 1}
                 lineNumbers={settings.showLineNumbers}
+                locale={locale}
                 selected={selected}
                 marked={tab.marked.length > 0 && isMarked(tab.marked, item.index)}
                 inGroup={!!at}
@@ -549,6 +565,7 @@ interface RowProps {
   format: RowFormat | null;
   zebra: boolean;
   lineNumbers: boolean;
+  locale: string;
   selected: boolean;
   /** Ligne de la sélection multiple (Maj / Ctrl + clic). */
   marked: boolean;
@@ -587,7 +604,7 @@ function Row(props: RowProps) {
           style={styleToCss(format?.cells.get(c.index))}
           onContextMenu={(e) => props.onMenu(e, c)}
         >
-          {row && <CellContent column={c} row={row} />}
+          {row && <CellContent column={c} row={row} locale={props.locale} />}
           {row && i === flexIndex && row.lineCount > 1 && (
             <span className="multi">+{row.lineCount - 1}</span>
           )}
@@ -597,8 +614,28 @@ function Row(props: RowProps) {
   );
 }
 
-function CellContent({ column, row }: { column: VisibleColumn; row: LogRow }) {
+function CellContent({
+  column,
+  row,
+  locale,
+}: {
+  column: VisibleColumn;
+  row: LogRow;
+  locale: string;
+}) {
   const text = row.cells[column.index] ?? '';
+  if (column.name === 'duration') {
+    const label = formatDuration(text, locale);
+    if (label) {
+      const ms = Number(text);
+      return (
+        <span className={`duration ${durationTone(ms)}`} title={`${text} ms`}>
+          <span className="duration-bar" style={{ width: `${durationRatio(ms) * 100}%` }} />
+          <span className="duration-text">{label}</span>
+        </span>
+      );
+    }
+  }
   if (column.name === 'level' && text) {
     const tone = levelTone(text);
     return <span className={`level-badge ${tone ?? ''}`}>{text}</span>;

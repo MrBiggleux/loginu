@@ -138,6 +138,8 @@ export function httpBackend(info: ServerInfo): Backend {
       udp: info.udp,
       syslog: info.syslog,
       syslogTcp: info.syslog,
+      // OTLP : sur le port principal du serveur (`/v1/traces`, `/v1/logs`).
+      otlp: window.location.host,
       error: null,
     }),
     stopIngest: async () => undefined,

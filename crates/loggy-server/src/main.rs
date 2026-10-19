@@ -107,6 +107,8 @@ async fn main() {
             http: None,
             udp: args.udp,
             syslog: args.syslog,
+            // OTLP : servi sur le port principal (`/v1/traces`, `/v1/logs`), avec le jeton.
+            otlp: None,
         })
         .await;
         if let Some(error) = &listener.status().error {

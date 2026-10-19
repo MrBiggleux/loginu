@@ -70,6 +70,13 @@ ou fin de ligne) sur le même port. Un flux `syslog-<ip>` par émetteur, au form
 `Syslog5424` du moteur (RFC 5424, et RFC 3164 précédé de sa priorité) ; les fins de ligne
 internes d'un message deviennent « ⏎ » (un évènement par ligne).
 
+OpenTelemetry (`otlp.rs`) : `POST /v1/traces` et `POST /v1/logs`, sur le port HTTP et sur un
+port OTLP dédié (4318). Messages protobuf réduits aux champs lus (`prost`, sans génération de
+code), OTLP/JSON relu dans les mêmes structures, gzip (`flate2`). Chaque span et chaque log
+devient une ligne JSON dans le flux `otel-<service.name>`, lu par le décodeur JSON du moteur :
+`duration`, `kind`, `status`, `traceId`, `spanId`, `parentSpanId`, attributs. Voir
+[OPENTELEMETRY.md](OPENTELEMETRY.md).
+
 ## Serveur Loggy (`crates/loggy-server`)
 
 Binaire axum sans fenêtre : sert le build de l'interface (`dist/`), l'API `POST /api/{commande}`

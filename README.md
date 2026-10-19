@@ -95,6 +95,12 @@
   et en TCP sur le même port (514 par défaut ; RFC 5424 et RFC 3164 : rsyslog, syslog-ng,
   équipements réseau, serveurs Linux). Chaque émetteur devient un flux, ouvert dans une vue
   comme un fichier et fusionnable avec des fichiers locaux ; mémoire bornée par flux.
+- **Traces et logs OpenTelemetry** (OTLP/HTTP, port 4318, protobuf ou JSON) : une
+  application .NET avec `AddOtlpExporter` envoie ses requêtes, appels HTTP, requêtes SQL et
+  logs à Loggy, un flux par service. Chaque span devient un évènement avec sa durée (barre
+  et unité lisible, filtre « > 500 ms »), son statut et son `traceId`, relié aux logs par la
+  corrélation ; règles « Spans lents » et « Erreurs HTTP » intégrées. Voir
+  [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
   `.loggy.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
@@ -157,6 +163,8 @@ docker run -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp -v /var/log:/logs:ro \
   et la réception HTTP exigent le jeton (`Authorization: Bearer`, ou `X-Seq-ApiKey` pour
   Serilog). UDP et syslog n'ont pas d'authentification (le protocole n'en prévoit pas) : à
   réserver à un réseau de confiance ou à protéger par le pare-feu.
+- **OpenTelemetry** : `POST /v1/traces` et `POST /v1/logs` sur le port principal, avec le
+  jeton (`OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>`).
 - **Syslog** : `--syslog adresse:port` écoute en UDP et en TCP (découpage RFC 6587 :
   comptage d'octets ou fin de ligne). Un port inférieur à 1024 (514) demande des droits
   d'administrateur hors conteneur.
@@ -197,6 +205,7 @@ Le dossier [`samples/`](samples) contient un exemple de chaque format.
 
 - [Architecture](docs/ARCHITECTURE.md) : moteur Rust, couche Tauri, serveur, interface React.
 - [Organisation GitHub](docs/GITHUB.md) : issues, Projects, versions et releases.
+- [OpenTelemetry](docs/OPENTELEMETRY.md) : traces et logs des applications .NET.
 - [Astuces React](docs/REACT.md) : les notions React utilisées dans le code, pour progresser.
 - [Contribuer](CONTRIBUTING.md)
 

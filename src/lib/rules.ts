@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import type { Column, LogRow } from './types';
 import { RAW_COLUMN } from './types';
 
-export type RuleOp = 'equals' | 'contains' | 'notContains' | 'startsWith' | 'matches';
+export type RuleOp =
+  'equals' | 'contains' | 'notContains' | 'startsWith' | 'matches' | 'greaterThan' | 'lessThan';
 
 export interface RuleStyle {
   /** Couleur du texte. */
@@ -51,6 +52,15 @@ function predicate(rule: FormatRule): Predicate | null {
       return needle ? (v) => !norm(v).includes(needle) : null;
     case 'startsWith':
       return needle ? (v) => norm(v).startsWith(needle) : null;
+    case 'greaterThan':
+    case 'lessThan': {
+      // Comparaison numérique (durée en ms, statut HTTP…) ; une valeur non numérique ne
+      // correspond jamais.
+      const bound = Number(rule.value);
+      if (!rule.value.trim() || !Number.isFinite(bound)) return null;
+      const number = (v: string) => (v.trim() ? Number(v) : NaN);
+      return rule.op === 'greaterThan' ? (v) => number(v) > bound : (v) => number(v) < bound;
+    }
     case 'matches':
       try {
         const re = new RegExp(rule.value, flags);

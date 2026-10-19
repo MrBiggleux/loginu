@@ -28,6 +28,7 @@ export function ingestConfig(settings: IngestSettings): IngestConfig {
     http: settings.http ? `${host}:${settings.httpPort}` : null,
     udp: settings.udp ? `${host}:${settings.udpPort}` : null,
     syslog: settings.syslog ? `${host}:${settings.syslogPort}` : null,
+    otlp: settings.otlp ? `${host}:${settings.otlpPort}` : null,
   };
 }
 

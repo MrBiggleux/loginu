@@ -32,6 +32,32 @@ const rule = (patch: Partial<FormatRule>): FormatRule => ({
 });
 
 describe('compileRules', () => {
+  it('compare des nombres : spans lents, statuts HTTP', () => {
+    const spans: Column[] = [
+      { name: 'duration', kind: 'property' },
+      { name: 'message', kind: 'pattern' },
+    ];
+    const span = (duration: string): LogRow => ({
+      ...row('', 'GET /'),
+      cells: [duration, 'GET /'],
+    });
+    const slow = compileRules(
+      [rule({ column: 'duration', op: 'greaterThan', value: '500', target: 'cell' })],
+      spans,
+    );
+    expect(slow(span('812.5'))?.cells.get(0)?.color).toBe('red');
+    expect(slow(span('92.1'))).toBeNull();
+    // Valeur absente ou non numérique : jamais retenue, même pour « inférieur à ».
+    const fast = compileRules([rule({ column: 'duration', op: 'lessThan', value: '10' })], spans);
+    expect(fast(span(''))).toBeNull();
+    expect(fast(span('n/a'))).toBeNull();
+    expect(fast(span('4'))?.row.color).toBe('red');
+    // Seuil invalide : règle ignorée.
+    expect(
+      compileRules([rule({ column: 'duration', op: 'lessThan', value: 'x' })], spans)(span('4')),
+    ).toBeNull();
+  });
+
   it('applique une règle de ligne insensible à la casse', () => {
     const format = compileRules([rule({})], columns)(row('ERROR', 'boom'));
     expect(format?.row.color).toBe('red');

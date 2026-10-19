@@ -185,12 +185,12 @@ export const STREAM_SCHEME = 'stream://';
 
 export const isStreamPath = (path: string) => path.startsWith(STREAM_SCHEME);
 
-/** Flux reçu par le réseau (HTTP, UDP). */
+/** Flux reçu par le réseau (HTTP, UDP, syslog, OpenTelemetry). */
 export interface StreamInfo {
   name: string;
   path: string;
   format: FormatKind;
-  protocol: 'http' | 'udp' | 'tcp';
+  protocol: 'http' | 'udp' | 'tcp' | 'otlp';
   remote: string;
   events: number;
   bytes: number;
@@ -204,6 +204,8 @@ export interface IngestConfig {
   udp: string | null;
   /** Syslog : même adresse en UDP et en TCP. */
   syslog: string | null;
+  /** OpenTelemetry (OTLP/HTTP) : traces et logs. */
+  otlp: string | null;
 }
 
 export interface IngestStatus {
@@ -211,6 +213,7 @@ export interface IngestStatus {
   udp: string | null;
   syslog: string | null;
   syslogTcp: string | null;
+  otlp: string | null;
   error: string | null;
 }
 

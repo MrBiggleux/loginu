@@ -135,6 +135,9 @@ export const en: Messages = {
     syslog: 'Syslog (UDP and TCP)',
     syslogHint:
       'RFC 5424 and RFC 3164: rsyslog, syslog-ng, network devices, Linux servers. One stream per sender. Port 514 requires administrator rights on Linux and macOS: otherwise pick a port above 1024.',
+    otlp: 'OpenTelemetry (OTLP/HTTP)',
+    otlpHint:
+      'Traces and logs from OpenTelemetry exporters (.NET AddOtlpExporter, Java, Node, Python…) on /v1/traces and /v1/logs, as protobuf or JSON. One stream per service: each request, HTTP call or SQL query becomes an event, with its duration.',
     port: 'Port',
     remote: 'Accept other machines',
     remoteHint:
@@ -152,7 +155,8 @@ export const en: Messages = {
     addToView: 'Add to the view',
     remove: 'Forget this stream',
     live: 'receiving events',
-    server: 'Reception is handled by the Loggy server: HTTP on {http}, UDP {udp}, syslog {syslog}.',
+    server:
+      'Reception is handled by the Loggy server: HTTP on {http}, OpenTelemetry on {otlp}, UDP {udp}, syslog {syslog}.',
     serverNoUdp: 'disabled (--udp option)',
     serverNoSyslog: 'disabled (--syslog option)',
   },
@@ -510,6 +514,8 @@ export const en: Messages = {
         notContains: 'does not contain',
         startsWith: 'starts with',
         matches: 'matches (regex)',
+        greaterThan: 'is greater than',
+        lessThan: 'is less than',
       },
     },
     formats: {
@@ -583,6 +589,8 @@ export const en: Messages = {
     verbose: 'Dimmed debug and trace',
     sql: 'SQL queries',
     slow: 'Durations ≥ 1 second',
+    'slow-spans': 'Slow spans (> 500 ms)',
+    'http-errors': 'HTTP errors (4xx, 5xx)',
   },
 
   errors: {

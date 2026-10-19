@@ -874,6 +874,35 @@ mark {
   color: var(--highlight-text);
 }
 
+.duration {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+/* Barre logarithmique (1 ms → vide, 10 s → pleine), derrière le texte. */
+.duration-bar {
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--info) 22%, transparent);
+  transition: width 0.3s ease;
+}
+.duration.slow .duration-bar {
+  background: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+.duration.very-slow .duration-bar {
+  background: color-mix(in srgb, var(--error) 30%, transparent);
+}
+.duration-text {
+  position: relative;
+  padding-right: 2px;
+}
+
 .level-badge {
   display: inline-block;
   min-width: 46px;

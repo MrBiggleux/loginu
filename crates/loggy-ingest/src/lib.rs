@@ -7,6 +7,8 @@
 //! - **UDP** : un évènement log4j XML par datagramme (log4net `UdpAppender`, NLog).
 //! - **Syslog** (UDP et TCP sur le même port, 514 par défaut) : RFC 5424, et RFC 3164
 //!   précédé de sa priorité (voir [`syslog`]).
+//! - **OpenTelemetry** (OTLP/HTTP, 4318 par défaut) : `POST /v1/traces` et `POST /v1/logs`,
+//!   en protobuf ou en JSON (voir [`otlp`]). Les routes sont aussi servies sur le port HTTP.
 //!
 //! Chaque émetteur alimente un flux (`loggy_core::stream`), ouvert dans une vue comme un
 //! fichier.
@@ -26,6 +28,7 @@ use serde_json::Value;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::task::JoinHandle;
 
+mod otlp;
 mod syslog;
 
 /// Taille maximale d'un envoi HTTP.
@@ -40,6 +43,9 @@ pub struct IngestConfig {
     /// Syslog : même adresse en UDP et en TCP.
     #[serde(default)]
     pub syslog: Option<SocketAddr>,
+    /// OpenTelemetry (OTLP/HTTP) : port des exportateurs (4318 par défaut côté .NET).
+    #[serde(default)]
+    pub otlp: Option<SocketAddr>,
 }
 
 /// État de l'écoute, pour l'interface.
@@ -51,6 +57,7 @@ pub struct IngestStatus {
     /// Syslog en UDP et en TCP (adresses distinctes avec le port 0 des tests).
     pub syslog: Option<SocketAddr>,
     pub syslog_tcp: Option<SocketAddr>,
+    pub otlp: Option<SocketAddr>,
     /// Erreur d'ouverture d'un port (déjà utilisé, droits…).
     pub error: Option<String>,
 }
@@ -84,16 +91,26 @@ pub async fn listen(config: &IngestConfig) -> Listener {
     let mut tasks = Vec::new();
     let mut errors = Vec::new();
 
-    if let Some(addr) = config.http {
+    // HTTP et OTLP : les mêmes routes, sur le port de chacun.
+    for (addr, otlp) in [(config.http, false), (config.otlp, true)] {
+        let Some(addr) = addr else { continue };
         match TcpListener::bind(addr).await {
             Ok(listener) => {
-                status.http = listener.local_addr().ok();
+                let local = listener.local_addr().ok();
+                if otlp {
+                    status.otlp = local;
+                } else {
+                    status.http = local;
+                }
                 let app = router().into_make_service_with_connect_info::<SocketAddr>();
                 tasks.push(tokio::spawn(async move {
                     let _ = axum::serve(listener, app).await;
                 }));
             }
-            Err(e) => errors.push(format!("HTTP {addr}: {e}")),
+            Err(e) => errors.push(format!(
+                "{} {addr}: {e}",
+                if otlp { "OTLP" } else { "HTTP" }
+            )),
         }
     }
     if let Some(addr) = config.udp {
@@ -133,6 +150,8 @@ pub fn router() -> Router {
         .route("/ingest", post(ingest))
         .route("/ingest/{source}", post(ingest_named))
         .route("/api/events/raw", post(seq_raw))
+        .route("/v1/traces", post(otlp::traces))
+        .route("/v1/logs", post(otlp::logs))
         .layer(DefaultBodyLimit::max(MAX_BODY))
 }
 
@@ -322,7 +341,7 @@ mod tests {
         let listener = listen(&IngestConfig {
             http: Some("127.0.0.1:0".parse().unwrap()),
             udp: Some("127.0.0.1:0".parse().unwrap()),
-            syslog: None,
+            ..Default::default()
         })
         .await;
         let status = listener.status().clone();

@@ -19,6 +19,7 @@ use crate::progress;
 use crate::query::{utf16_ranges, CompiledQuery, FieldAccess, Query};
 use crate::source::{Entry, Source};
 use crate::stats::{align, nice_step, severity, Bucket, Histogram, Severity};
+use crate::stream;
 use crate::time::format_local;
 
 /// Colonne de la source d'origine, dans une vue multi-sources.
@@ -221,6 +222,9 @@ struct Slot {
     folder: Option<usize>,
     offset_ms: i64,
     offset_minutes: i32,
+    /// Évènements rangés par heure, même seule dans la vue : traces OpenTelemetry, dont
+    /// chaque span arrive à sa fin, après ses enfants.
+    time_ordered: bool,
 }
 
 struct Folder {
@@ -312,6 +316,11 @@ impl View {
     fn load(spec: &SourceSpec) -> Result<Slot> {
         let mut source = Source::new(&spec.path, &spec.profile.parser)?;
         source.poll().map_err(|e| io_error(&spec.path, e))?;
+        let time_ordered = stream::stream_name(&spec.path).is_some_and(|name| {
+            stream::list()
+                .iter()
+                .any(|s| s.name == name && s.protocol == "otlp")
+        });
         Ok(Slot {
             name: source.name().to_owned(),
             source,
@@ -320,11 +329,17 @@ impl View {
             folder: None,
             offset_ms: i64::from(spec.offset_minutes) * 60_000,
             offset_minutes: spec.offset_minutes,
+            time_ordered,
         })
     }
 
     pub fn is_merged(&self) -> bool {
         self.slots.len() > 1
+    }
+
+    /// Ordre par heure (vue fusionnée, ou traces) plutôt que l'ordre du fichier.
+    fn time_ordered(&self) -> bool {
+        self.is_merged() || self.slots.iter().any(|s| s.time_ordered)
     }
 
     pub fn columns(&self) -> Vec<Column> {
@@ -665,7 +680,7 @@ impl View {
             }
         }
 
-        if self.is_merged() {
+        if self.time_ordered() {
             added.par_sort_by_key(|r| (self.key(*r), r.src, r.idx));
             let late = match (added.first(), self.order.last()) {
                 (Some(first), Some(last)) => self.key(*first) < self.key(*last),
@@ -885,7 +900,7 @@ impl View {
                 })
             })
             .collect();
-        if self.is_merged() {
+        if self.time_ordered() {
             order.par_sort_by_key(|r| (self.key(*r), r.src, r.idx));
         }
         let mut pos_of: Vec<Vec<u32>> = self
@@ -1637,6 +1652,37 @@ mod tests {
         let related = view.related(1, 0, 10).unwrap();
         assert_eq!(related.events[0].position, None);
         assert_eq!(view.related(0, 1, 10).unwrap().events[0].position, Some(0));
+    }
+
+    #[test]
+    fn orders_opentelemetry_spans_by_start_time() {
+        use crate::stream;
+        let name = "test-vue-otel";
+        // Un span est exporté à sa fin : la requête (début 1 000) arrive après sa requête SQL.
+        let span = |t: u32, m: &str| format!("{{\"timestamp\":{t},\"message\":\"{m}\"}}\n");
+        let append = |text: String| {
+            stream::append(name, FormatKind::Json, "otlp", "test", text.as_bytes(), 1);
+        };
+        append(span(1_020, "SELECT") + &span(1_000, "GET /api/orders"));
+        let mut view =
+            View::open(&[spec(Path::new("stream://test-vue-otel"), FormatKind::Json)]).unwrap();
+        assert_eq!(column(&view, "message"), ["GET /api/orders", "SELECT"]);
+
+        // Envoi suivant : plus récent, ajouté à la fin ; plus ancien, la vue est réordonnée.
+        append(span(2_000, "GET /api/stock"));
+        assert!(!view.poll().unwrap().reset);
+        append(span(1_500, "POST /api/orders"));
+        assert!(view.poll().unwrap().reset);
+        assert_eq!(
+            column(&view, "message"),
+            [
+                "GET /api/orders",
+                "SELECT",
+                "POST /api/orders",
+                "GET /api/stock"
+            ]
+        );
+        stream::remove(name);
     }
 
     #[test]

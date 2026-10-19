@@ -1,7 +1,13 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { BUILTIN_PROFILES, DEFAULT_RULES, type ParserProfile } from '../lib/presets';
+import {
+  BUILTIN_PROFILES,
+  DEFAULT_RULES,
+  RULES_ADDED_IN,
+  type ParserProfile,
+} from '../lib/presets';
 import type { FormatRule } from '../lib/rules';
+import { SPAN_COLUMNS } from '../lib/spans';
 import { systemLanguage, type Language } from '../i18n/languages';
 import { fr } from '../i18n/locales/fr';
 
@@ -24,6 +30,9 @@ export interface IngestSettings {
   /** Syslog en UDP et en TCP sur le même port (514 : droits d'administrateur hors Windows). */
   syslog: boolean;
   syslogPort: number;
+  /** OpenTelemetry (OTLP/HTTP) : traces et logs des exportateurs, sur `/v1/traces` et `/v1/logs`. */
+  otlp: boolean;
+  otlpPort: number;
   /** Écoute sur toutes les interfaces (0.0.0.0) plutôt que sur 127.0.0.1. */
   remote: boolean;
   /** Mémoire maximale par flux, en Mo. */
@@ -33,7 +42,7 @@ export interface IngestSettings {
 /**
  * 5341 : le port de Seq (le sink Seq de Serilog l'utilise par défaut) ; 7071 : log4net ;
  * 514 : syslog (désactivé par défaut : il demande des droits d'administrateur sous Linux et
- * macOS).
+ * macOS) ; 4318 : OTLP/HTTP, le port par défaut des exportateurs OpenTelemetry.
  */
 export const DEFAULT_INGEST: IngestSettings = {
   enabled: false,
@@ -43,6 +52,8 @@ export const DEFAULT_INGEST: IngestSettings = {
   udpPort: 7071,
   syslog: false,
   syslogPort: 514,
+  otlp: true,
+  otlpPort: 4318,
   remote: false,
   maxMb: 32,
 };
@@ -119,6 +130,53 @@ const PREVIOUS_RULE_VALUES: Record<string, string[]> = {
   verbose: ['^(DEBUG|DBG|TRACE|VRB)$'],
 };
 
+/**
+ * Migration des réglages enregistrés (`version` : celle de l'enregistrement).
+ * - Profils intégrés ajoutés depuis : ceux qui manquent sont ajoutés en tête.
+ * - Polices : désignées par un identifiant plutôt que par leur libellé.
+ * - Règles intégrées : celles que l'utilisateur n'a pas modifiées suivent leur nouvelle
+ *   version ; celles ajoutées depuis la version enregistrée sont proposées une fois, à la fin.
+ */
+export function migrateSettings(state: unknown, version: number): SettingsState {
+  const s = state as Partial<SettingsState>;
+  const known = new Set((s.profiles ?? []).map((p) => p.id));
+  const font = s.fontFamily as string | undefined;
+  // Noms intégrés en français (≤ v2) : vidés pour être traduits à l'affichage.
+  const legacyProfile = (p: ParserProfile) =>
+    (fr.profiles as Record<string, string>)[p.id] === p.name ? { ...p, name: '' } : p;
+  const knownRules = new Set((s.rules ?? []).map((r) => r.id));
+  const addedRules = Object.entries(RULES_ADDED_IN)
+    .filter(([since]) => version < Number(since))
+    .flatMap(([, ids]) => DEFAULT_RULES.filter((r) => ids.includes(r.id)))
+    .filter((r) => !knownRules.has(r.id));
+  const rules = s.rules && [
+    ...s.rules.map((r) => {
+      const named = (fr.rules as Record<string, string>)[r.id] === r.name ? { ...r, name: '' } : r;
+      const latest = DEFAULT_RULES.find((d) => d.id === r.id);
+      return latest && PREVIOUS_RULE_VALUES[r.id]?.includes(r.value)
+        ? { ...named, value: latest.value }
+        : named;
+    }),
+    ...addedRules,
+  ];
+  return {
+    ...s,
+    ...(rules && { rules }),
+    // Réglages de réception ajoutés depuis (syslog…) : valeurs par défaut.
+    ingest: { ...DEFAULT_INGEST, ...s.ingest },
+    fontFamily: font && font in FONT_STACKS ? font : (LEGACY_FONTS[font ?? ''] ?? 'system'),
+    profiles: [
+      ...BUILTIN_PROFILES.filter((p) => !known.has(p.id)),
+      ...(s.profiles ?? []).map((p): ParserProfile =>
+        legacyProfile({
+          ...{ format: 'regex', defaultLevel: '' },
+          ...(p as Partial<ParserProfile>),
+        } as ParserProfile),
+      ),
+    ],
+  } as SettingsState;
+}
+
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
@@ -170,42 +228,8 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'loggy-settings',
-      version: 10,
-      // Profils intégrés ajoutés depuis : on ajoute ceux qui manquent. Les polices sont
-      // désormais désignées par un identifiant plutôt que par leur libellé. Les règles
-      // intégrées que l'utilisateur n'a pas modifiées suivent leur nouvelle version.
-      migrate: (state) => {
-        const s = state as Partial<SettingsState>;
-        const known = new Set((s.profiles ?? []).map((p) => p.id));
-        const font = s.fontFamily as string | undefined;
-        // Noms intégrés en français (≤ v2) : vidés pour être traduits à l'affichage.
-        const legacyProfile = (p: ParserProfile) =>
-          (fr.profiles as Record<string, string>)[p.id] === p.name ? { ...p, name: '' } : p;
-        const rules = s.rules?.map((r) => {
-          const named =
-            (fr.rules as Record<string, string>)[r.id] === r.name ? { ...r, name: '' } : r;
-          const latest = DEFAULT_RULES.find((d) => d.id === r.id);
-          return latest && PREVIOUS_RULE_VALUES[r.id]?.includes(r.value)
-            ? { ...named, value: latest.value }
-            : named;
-        });
-        return {
-          ...s,
-          ...(rules && { rules }),
-          // Réglages de réception ajoutés depuis (syslog…) : valeurs par défaut.
-          ingest: { ...DEFAULT_INGEST, ...s.ingest },
-          fontFamily: font && font in FONT_STACKS ? font : (LEGACY_FONTS[font ?? ''] ?? 'system'),
-          profiles: [
-            ...BUILTIN_PROFILES.filter((p) => !known.has(p.id)),
-            ...(s.profiles ?? []).map((p): ParserProfile =>
-              legacyProfile({
-                ...{ format: 'regex', defaultLevel: '' },
-                ...(p as Partial<ParserProfile>),
-              } as ParserProfile),
-            ),
-          ],
-        } as SettingsState;
-      },
+      version: 12,
+      migrate: migrateSettings,
     },
   ),
 );
@@ -216,13 +240,17 @@ export const ROW_HEIGHT_FACTOR: Record<Density, number> = {
   comfortable: 2.4,
 };
 
-/** Une colonne est-elle visible ? Les propriétés (log4j, W3C) sont masquées par défaut. */
+/**
+ * Une colonne est-elle visible ? Les propriétés (log4j, W3C) sont masquées par défaut, sauf
+ * celles des spans OpenTelemetry (durée, statut…).
+ */
 export function isColumnVisible(
   settings: Pick<SettingsState, 'hiddenColumns' | 'shownColumns'>,
   name: string,
   kind: string,
 ) {
   if (settings.hiddenColumns.includes(name)) return false;
+  if (kind === 'property' && SPAN_COLUMNS.includes(name)) return true;
   if (kind === 'property' || name === '@parser') return settings.shownColumns.includes(name);
   return true;
 }
