@@ -12,6 +12,9 @@
 5. **Release automatique** : release-please met à jour une PR « chore: release x.y.z » avec le
    CHANGELOG. La fusionner crée le tag, la release GitHub, puis les installateurs Windows, macOS
    et Linux y sont attachés.
+   Prérequis : **Settings → Actions → General → Workflow permissions → « Allow GitHub Actions
+   to create and approve pull requests »**, sans quoi release-please ne peut pas ouvrir sa PR.
+   La première version est `0.1.0` (`initial-version` dans `release-please-config.json`).
 
 | Préfixe du titre                       | Effet sur la version (avant 1.0) | Section du CHANGELOG |
 | -------------------------------------- | -------------------------------- | -------------------- |
