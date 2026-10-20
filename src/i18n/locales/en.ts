@@ -235,8 +235,15 @@ export const en: Messages = {
     newFilter: 'New filter',
     toggle: 'Enable / disable',
     levels: 'Level: {values}',
-    hiddenSources: 'Hidden sources: {values}',
-    hiddenParsers: 'Hidden formats: {values}',
+    hiddenSources: {
+      one: 'Hidden source: {values}',
+      other: '{count} hidden sources',
+    },
+    hiddenParsers: {
+      one: 'Hidden format: {values}',
+      other: '{count} hidden formats',
+    },
+    moreValues: '{values} +{count}',
     timeWindow: '±{window} around {time}',
     timeRange: 'From {from} to {to}',
     correlation: 'Identifier “{value}”',

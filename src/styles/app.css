@@ -329,6 +329,18 @@ textarea.input {
   background: var(--bg-hover);
   color: var(--text);
 }
+/* Un filtre au libellé long reste dans la barre : texte tronqué, bouton × toujours visible. */
+.filter-chip {
+  max-width: min(480px, 100%);
+}
+.filter-chip .chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.filter-chip .remove {
+  flex: none;
+}
 
 .dot {
   width: 8px;

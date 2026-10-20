@@ -242,8 +242,15 @@ export const fr = {
     newFilter: 'Nouveau filtre',
     toggle: 'Activer / désactiver',
     levels: 'Niveau : {values}',
-    hiddenSources: 'Sources masquées : {values}',
-    hiddenParsers: 'Formats masqués : {values}',
+    hiddenSources: {
+      one: 'Source masquée : {values}',
+      other: '{count} sources masquées',
+    },
+    hiddenParsers: {
+      one: 'Format masqué : {values}',
+      other: '{count} formats masqués',
+    },
+    moreValues: '{values} +{count}',
     timeWindow: '±{window} autour de {time}',
     timeRange: 'De {from} à {to}',
     correlation: 'Identifiant « {value} »',

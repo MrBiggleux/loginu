@@ -33,13 +33,24 @@ const FILTER_OPS: FilterOp[] = [
   'notEmpty',
 ];
 
+/** Valeurs listées en entier dans un chip ; au-delà, « a, b, c +12 » (liste complète au survol). */
+const SHOWN_VALUES = 3;
+
 /**
  * Libellé d'un filtre, calculé à l'affichage (il suit la langue choisie). Les filtres
  * créés par l'interface (fenêtre de temps, sources ou formats masqués) ont un libellé
- * dédié, déduit de leur groupe.
+ * dédié, déduit de leur groupe. Le libellé reste court : la liste complète des valeurs
+ * est dans l'info-bulle du chip.
  */
 function describe(filter: ColumnFilter, all: ColumnFilter[], t: Translate, locale: string) {
-  const values = filter.values.join(', ');
+  const count = filter.values.length;
+  const values =
+    count > SHOWN_VALUES
+      ? t('filters.moreValues', {
+          values: filter.values.slice(0, SHOWN_VALUES).join(', '),
+          count: count - SHOWN_VALUES,
+        })
+      : filter.values.join(', ');
   switch (filter.group) {
     case TIME_GROUP:
       return describeTimeWindow(
@@ -49,10 +60,11 @@ function describe(filter: ColumnFilter, all: ColumnFilter[], t: Translate, local
       );
     case 'levels':
       return t('filters.levels', { values });
+    // Les noms de fichiers sont longs : au-delà d'un, seul leur nombre est affiché.
     case 'sources':
-      return t('filters.hiddenSources', { values });
+      return t('filters.hiddenSources', { values, count });
     case 'parsers':
-      return t('filters.hiddenParsers', { values });
+      return t('filters.hiddenParsers', { values, count });
     case 'correlation':
       return t('filters.correlation', { value: filter.value });
   }
@@ -86,8 +98,12 @@ export function FilterBar({ tab }: { tab: ViewTab }) {
         <Filter size={11} /> {t('filters.title')}
       </span>
       {visible.map((f) => (
-        <span key={f.id} className={`chip${f.enabled ? ' on' : ' off'}`}>
-          <span onClick={() => toggleFilter(tab.id, f.id)} title={t('filters.toggle')}>
+        <span key={f.id} className={`chip filter-chip${f.enabled ? ' on' : ' off'}`}>
+          <span
+            className="chip-label"
+            onClick={() => toggleFilter(tab.id, f.id)}
+            title={[...(f.values.length > 1 ? f.values : []), t('filters.toggle')].join('\n')}
+          >
             {describe(f, tab.query.filters, t, locale)}
           </span>
           <button
