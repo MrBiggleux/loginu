@@ -157,7 +157,7 @@ impl Source {
                 }
                 Decoder::W3c(W3cDecoder::default())
             }
-            FormatKind::Json => {
+            FormatKind::Json | FormatKind::CpuProfile => {
                 for name in JSON_COLUMNS {
                     columns.ensure(name, ColumnKind::Pattern);
                 }
@@ -255,6 +255,9 @@ impl Source {
             let name = name.to_owned();
             return self.poll_stream(&name);
         }
+        if self.config.format == FormatKind::CpuProfile {
+            return self.poll_profile();
+        }
         let mut file = File::open(&self.path)?;
         let len = file.metadata()?.len();
         let mut reset = false;
@@ -316,6 +319,43 @@ impl Source {
             old_len: if reset { 0 } else { old_len },
             reset,
             columns_changed: reset || self.columns.list().len() != columns_before,
+        }))
+    }
+
+    /// Profil CPU : un document JSON, relu en entier quand il change, puis converti en
+    /// lignes JSON (une par pile et fenêtre de temps) lues comme un fichier JSON.
+    fn poll_profile(&mut self) -> io::Result<Option<SourceChange>> {
+        let mut file = File::open(&self.path)?;
+        let len = file.metadata()?.len();
+        if len == self.size && self.offset > 0 {
+            return Ok(None);
+        }
+        let had = self.offset > 0;
+        self.clear()?;
+        let mut data = Vec::with_capacity(len as usize);
+        let mut buffer = Vec::new();
+        loop {
+            if progress::cancelled() {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            }
+            buffer.clear();
+            let read = (&mut file).take(READ_CHUNK).read_to_end(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            data.extend_from_slice(&buffer);
+            progress::advance(read as u64, &self.name);
+        }
+        let lines = crate::cpu_profile::convert(&data)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        self.size = len;
+        self.offset = len.max(1);
+        self.push_lines(lines);
+        Ok(Some(SourceChange {
+            first_changed: 0,
+            old_len: 0,
+            reset: had,
+            columns_changed: true,
         }))
     }
 

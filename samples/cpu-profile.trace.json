@@ -1,0 +1,8 @@
+{
+  "traceEvents": [
+    { "ph": "M", "name": "thread_name", "pid": 1, "tid": 2, "args": { "name": "worker" } },
+    { "ph": "X", "name": "HandleRequest", "pid": 1, "tid": 2, "ts": 1000, "dur": 8000 },
+    { "ph": "X", "name": "QueryDatabase", "pid": 1, "tid": 2, "ts": 2000, "dur": 6000 }
+  ],
+  "displayTimeUnit": "ms"
+}

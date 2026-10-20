@@ -121,7 +121,8 @@ describe('disposition des panneaux', () => {
 
   it('ancre un panneau en bas de la fenêtre, sur toute la largeur', () => {
     state().move('trace', { side: 'footer', place: 'area' });
-    expect(locate(state().areas, 'trace')).toEqual({ side: 'footer', group: 0 });
+    // Après le groupe du Profil, ancré là par défaut (replié).
+    expect(locate(state().areas, 'trace')).toEqual({ side: 'footer', group: 1 });
     expect(isPanelVisible(state().areas, 'trace')).toBe(true);
     expect(groups(state().areas, 'bottom')).toEqual([['detail']]);
     state().resize('footer', 5000);
@@ -143,7 +144,8 @@ describe('disposition des panneaux', () => {
       },
     };
     const merged = mergeLayout(saved, state());
-    expect(merged.areas.footer).toEqual({ groups: [], size: 220 });
+    expect(groups(merged.areas, 'footer')).toEqual([['profile']]);
+    expect(isPanelVisible(merged.areas, 'profile')).toBe(false);
     expect(groups(merged.areas, 'left')).toEqual([['sources']]);
     // Panneaux ajoutés depuis : dans leur zone par défaut, repliés.
     expect(sideOf(merged.areas, 'trace')).toBe('bottom');

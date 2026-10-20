@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::detect::detect_format;
 use crate::error::{Error, ErrorCode, Result};
 use crate::export::{ExportFormat, Span};
+use crate::flame::FlameMode;
 use crate::group::GroupSpec;
 use crate::parser::{Column, ParserConfig};
 use crate::query::Query;
@@ -412,6 +413,16 @@ impl Engine {
                 }
                 let a: A = parse(args)?;
                 json(self.with(a.id, |v| v.trace(a.source, a.index, a.limit))?)
+            }
+            "flame" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: u32,
+                    #[serde(default)]
+                    mode: Option<FlameMode>,
+                }
+                let a: A = parse(args)?;
+                json(self.with(a.id, |v| v.flame(a.mode))?)
             }
             "distinct_values" => {
                 #[derive(Deserialize)]

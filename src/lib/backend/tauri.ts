@@ -15,6 +15,7 @@ export const tauriBackend: Backend = {
       directory: false,
       filters: [
         { name: 'Logs', extensions: ['log', 'txt', 'out', 'err', 'xml', 'json', 'csv'] },
+        { name: 'Profils CPU', extensions: ['json', 'cpuprofile'] },
         { name: 'Tous les fichiers', extensions: ['*'] },
       ],
     });
@@ -49,6 +50,10 @@ export const tauriBackend: Backend = {
     invoke('export_view', { id, path, format, columns, headers, spans }),
   startIngest: (config, maxMb) => invoke('start_ingest', { config, maxMb }),
   stopIngest: () => invoke('stop_ingest'),
+  profilerProcesses: (path) => invoke('profiler_processes', { path }),
+  profilerStart: (path, pid, name) => invoke('profiler_start', { path, pid, name }),
+  profilerStop: (pid) => invoke('profiler_stop', { pid }),
+  profilerSessions: () => invoke('profiler_sessions'),
 
   ...engineCommands(invoke),
 

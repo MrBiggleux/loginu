@@ -13,7 +13,15 @@ export const SOURCE_COLUMN = '@source';
 export const PARSER_COLUMN = '@parser';
 
 export type FormatKind =
-  'regex' | 'log4jXml' | 'w3c' | 'json' | 'syslog5424' | 'logfmt' | 'cri' | 'journalExport';
+  | 'regex'
+  | 'log4jXml'
+  | 'w3c'
+  | 'json'
+  | 'syslog5424'
+  | 'logfmt'
+  | 'cri'
+  | 'journalExport'
+  | 'cpuProfile';
 
 export interface CustomColumn {
   name: string;
@@ -187,6 +195,23 @@ export const STREAM_SCHEME = 'stream://';
 
 export const isStreamPath = (path: string) => path.startsWith(STREAM_SCHEME);
 
+/** Processus .NET auquel le profileur peut s'attacher (compagnon `loggy-dotnet`). */
+export interface DotnetProcess {
+  pid: number;
+  name: string;
+  commandLine: string;
+}
+
+/** Session de profilage lancée par Loggy : ses piles arrivent dans le flux `source`. */
+export interface ProfilerSession {
+  pid: number;
+  name: string;
+  source: string;
+  running: boolean;
+  /** Dernières lignes d'erreur du compagnon. */
+  message: string;
+}
+
 /** Flux reçu par le réseau (HTTP, UDP, syslog, OpenTelemetry). */
 export interface StreamInfo {
   name: string;
@@ -282,6 +307,64 @@ export interface Trace {
   logs: TraceLog[];
   /** Plus d'évènements que la limite demandée. */
   truncated: boolean;
+}
+
+/** Ce que cumule le profil : spans des traces, ou piles échantillonnées d'un profil CPU. */
+export type FlameMode = 'spans' | 'samples';
+
+/** Chemin d'appel cumulé (flame graph, arbre d'appels). */
+export interface FlameNode {
+  name: string;
+  service: string;
+  operation: string;
+  /** Temps total (ms) ou échantillons, enfants compris. */
+  total: number;
+  /** Temps propre, hors enfants. */
+  selfTime: number;
+  /** Appels ou échantillons. */
+  count: number;
+  errors: number;
+  /** Durée médiane et 95e centile d'un appel (spans seulement). */
+  p50: number;
+  p95: number;
+  children: FlameNode[];
+}
+
+/** Requête d'un endpoint, à ouvrir dans le panneau Trace. */
+export interface SpanRef {
+  source: number;
+  index: number;
+  position: number | null;
+  start: number;
+  duration: number;
+  error: boolean;
+}
+
+export interface EndpointStats {
+  name: string;
+  service: string;
+  operation: string;
+  count: number;
+  errors: number;
+  mean: number;
+  p50: number;
+  p95: number;
+  max: number;
+  /** Requêtes les plus lentes, de la plus lente à la moins lente. */
+  slowest: SpanRef[];
+}
+
+/** Profil de la vue filtrée. */
+export interface FlameProfile {
+  mode: FlameMode;
+  unit: 'ms' | 'samples';
+  /** Racine virtuelle : ses enfants sont les endpoints ou les piles. */
+  root: FlameNode;
+  endpoints: EndpointStats[];
+  items: number;
+  traces: number;
+  hasSpans: boolean;
+  hasSamples: boolean;
 }
 
 /** Type de fichier enregistré : export de la vue, ou espace de travail (`.loggy.json`). */

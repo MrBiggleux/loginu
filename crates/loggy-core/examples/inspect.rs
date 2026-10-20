@@ -57,6 +57,20 @@ fn profiles() -> Vec<(&'static str, ParserConfig)> {
                 ..Default::default()
             },
         ),
+        (
+            "JSON",
+            ParserConfig {
+                format: FormatKind::Json,
+                ..Default::default()
+            },
+        ),
+        (
+            "profil CPU",
+            ParserConfig {
+                format: FormatKind::CpuProfile,
+                ..Default::default()
+            },
+        ),
         ("texte brut", ParserConfig::default()),
     ]
 }
@@ -140,5 +154,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect();
         println!("  {}", cells.join(" | "));
     }
+
+    // Profil (spans ou piles échantillonnées) : les appels les plus coûteux.
+    let started = Instant::now();
+    let profile = view.flame(None);
+    if profile.items > 0 {
+        println!(
+            "\nProfil ({:?}, {} éléments, {:?}) :",
+            profile.mode,
+            profile.items,
+            started.elapsed()
+        );
+        print_node(&profile.root, profile.root.total, 0);
+    }
     Ok(())
+}
+
+fn print_node(node: &loggy_core::FlameNode, total: f64, depth: usize) {
+    for child in node.children.iter().take(4) {
+        println!(
+            "  {:indent$}{:>5.1} %  {}",
+            "",
+            child.total / total * 100.0,
+            child.name.chars().take(70).collect::<String>(),
+            indent = depth * 2
+        );
+        if depth < 6 {
+            print_node(child, total, depth + 1);
+        }
+    }
 }

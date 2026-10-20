@@ -94,7 +94,8 @@ export const en: HelpContent = {
     correlate: {
       title: 'Follow a request',
       summary: 'Correlation identifiers, “Follow this identifier” and the waterfall of a trace.',
-      keywords: 'correlation correlationId traceId requestId trace waterfall span follow',
+      keywords:
+        'correlation correlationId traceId requestId trace waterfall span follow profile flame graph endpoint p95',
       blocks: [
         {
           type: 'p',
@@ -118,6 +119,19 @@ export const en: HelpContent = {
           type: 'tip',
           text: 'To get spans, the application must export its OpenTelemetry traces to Loggy: see [OpenTelemetry (.NET)](#opentelemetry). Without spans, the panel already shows the logs with the same `traceId`.',
         },
+        { type: 'h', text: 'The Profile panel' },
+        {
+          type: 'p',
+          text: 'Where time goes **across all requests**, not just one: the spans of the filtered view (period chosen on the timeline, filters) are cumulated by call path.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Flame graph**: a call’s width is its total time; click to zoom, search to highlight (and measure the share of) a call, colors by operation type or by service.',
+            '**Call tree**: total time, self time (excluding child calls), call count and p95, sortable; the most expensive path is expanded.',
+            '**Endpoints**: calls, mean, p50, p95, max and error rate per incoming request; a click lists the slowest requests, to open in the Trace panel.',
+          ],
+        },
       ],
     },
     formats: {
@@ -128,6 +142,10 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'Loggy recognizes about forty formats automatically: log4net, NLog, Serilog, ASP.NET Core console, IIS (W3C), SQL Server, JSON (CLEF, pino, GELF, Docker, journald), syslog, logfmt, Kubernetes, Nginx, Apache, PostgreSQL, MySQL, Spring Boot, Python… Examples of each format are in the project’s `samples/` folder.',
+        },
+        {
+          type: 'tip',
+          text: '**CPU profiles**: a speedscope file (`dotnet-trace convert --format speedscope`, py-spy), Chrome trace or `.cpuprofile` (Node, DevTools) opens like a log; its stacks are shown in the **Profile** panel (flame graph, call tree), filterable by thread.',
         },
         { type: 'h', text: 'Creating a format' },
         {
@@ -355,6 +373,88 @@ activity?.SetTag("order.id", id);`,
         {
           type: 'p',
           text: 'ASP.NET on .NET Framework (4.6.2 and later): `OpenTelemetry.Instrumentation.AspNet` package and `Sdk.CreateTracerProviderBuilder()` in `Global.asax` (details in `docs/OPENTELEMETRY.md`).',
+        },
+      ],
+    },
+    profiler: {
+      title: 'Live .NET profiler',
+      summary:
+        'Where a .NET application spends its CPU time, without changing its code or restarting it.',
+      keywords: 'profiler cpu eventpipe dotnet-trace flame graph sampling loggy-dotnet speedscope',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **loggy-dotnet** companion attaches to a .NET process (Core 3 and later) through its diagnostic port — same user, no administrator rights — and samples every thread’s stack about every millisecond. The stacks reach Loggy through HTTP reception, and the **Profile** panel shows their flame graph, next to the logs and traces of the same period.',
+        },
+        { type: 'h', text: 'Installing the companion' },
+        {
+          type: 'code',
+          title: 'From the Loggy repository (.NET 8 SDK)',
+          code: 'dotnet pack dotnet/src/Loggy.Profiler -c Release\ndotnet tool install --global loggy-dotnet --add-source dotnet/nupkg',
+        },
+        { type: 'h', text: 'Profiling from Loggy' },
+        {
+          type: 'steps',
+          items: [
+            'Turn on HTTP reception (Settings → Network reception).',
+            '**Profile** panel → **Profile .NET**: the list of the machine’s .NET processes.',
+            '**Profile**: the view of the `profile-<process>-<pid>` stream opens with the first stacks (2 s); **Stop** to finish.',
+          ],
+        },
+        { type: 'h', text: 'From the command line (server)' },
+        {
+          type: 'code',
+          title: 'To the desktop application or a loggy-server',
+          code: 'loggy-dotnet ps\nloggy-dotnet profile --pid 1234 --loggy {http}\nloggy-dotnet profile --pid 1234 --output profile.jsonl --duration 30',
+        },
+        {
+          type: 'list',
+          items: [
+            '`--window 2`: window length (stacks are sent at its end); `--duration 60`: automatic stop.',
+            '`--waits`: also keeps waiting threads (locks, I/O, idle pool) — useful for a request’s time, misleading for CPU.',
+            '`--token` (or `LOGGY_TOKEN`): token of a protected loggy-server.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'This is sampling: a very short method only shows up if it is called often; the overhead is a few percent. For .NET Framework, capture a profile with PerfView and open it converted to speedscope ([Formats and columns](#formats)).',
+        },
+      ],
+    },
+    'entity-framework': {
+      title: 'Entity Framework (SQL queries)',
+      summary: 'Every EF Core or EF6 query in Loggy: SQL, parameters, duration, rows, error.',
+      keywords:
+        'entity framework ef core ef6 sql query interceptor dbcontext eflogger parameters slow',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **Loggy.EntityFrameworkCore** and **Loggy.EntityFramework6** libraries (the project’s `dotnet/` folder) intercept every command: SQL text, parameters (sensitive values masked), duration, rows read or changed, error, DbContext and the current request’s `traceId`. Sending happens in the background, never slowing the application down.',
+        },
+        { type: 'h', text: 'EF Core (.NET 8 and later)' },
+        {
+          type: 'code',
+          title: 'Program.cs',
+          code: 'builder.Services.AddDbContext<OrdersContext>(o => o\n    .UseSqlServer(connectionString)\n    .AddLoggy(new Uri("{http}")));',
+        },
+        { type: 'h', text: 'EF6 (.NET Framework 4.6.2 and later)' },
+        {
+          type: 'code',
+          title: 'Global.asax.cs or Main',
+          code: 'LoggyEntityFramework6.Install(new LoggySqlOptions\n{\n    LoggyUrl = new Uri("{http}"),\n    SlowQueryThreshold = TimeSpan.FromMilliseconds(300),\n});',
+        },
+        {
+          type: 'list',
+          items: [
+            '`FilePath`: also (or only) writes to a JSON lines file, to open in Loggy.',
+            '`SensitiveParameters`: names of masked parameters (`password`, `token`, `key`… by default); `IncludeParameterValues = false` masks them all.',
+            '`SlowQueryThreshold`: above it (500 ms by default), the query arrives as a warning; the “Slow spans and SQL queries” rule colors its duration.',
+            '`Filter`: skips queries (health checks, migrations…).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'In the Detail panel, the query is formatted and colored. With the same `traceId` as the logs and OpenTelemetry spans, “Show the trace” and “Same identifier” link each query to the HTTP request that issued it.',
         },
       ],
     },

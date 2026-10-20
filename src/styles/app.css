@@ -1326,6 +1326,77 @@ mark {
   user-select: text;
 }
 
+/* Requête SQL d'un évènement : mise en forme et colorée (mots-clés, chaînes, paramètres…). */
+.sql-block {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 70px;
+  margin: 10px 14px 4px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  animation: fade-in 0.2s;
+}
+.sql-block figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+.sql-block figcaption .spacer {
+  flex: 1;
+}
+.sql-block pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font: var(--log-size) / 1.55 var(--font-log);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+.sql-keyword {
+  color: var(--accent);
+  font-weight: 600;
+}
+.sql-string {
+  color: var(--source-2);
+}
+.sql-number {
+  color: var(--source-5);
+}
+.sql-parameter {
+  color: var(--source-6);
+  font-weight: 600;
+}
+.sql-identifier {
+  color: var(--source-3);
+}
+.sql-comment {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.detail-raw-toggle {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+}
+.detail-raw-toggle summary {
+  padding: 4px 14px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
 /* --- Barre d'état ----------------------------------------------------------------- */
 
 .statusbar {
@@ -3307,7 +3378,8 @@ body.resizing-row * {
 }
 
 /* --- Panneau Trace : cascade d'une requête --------------------------------------- */
-.trace-panel {
+.trace-panel,
+.profile-panel {
   --op-http: var(--source-5);
   --op-db: var(--source-2);
   --op-rpc: var(--source-3);
@@ -3513,23 +3585,28 @@ body.resizing-row * {
   border-radius: 2px;
 }
 .op-dot.op-http,
-.trace-bar.op-http {
+.trace-bar.op-http,
+.flame-node.op-http {
   --op: var(--op-http);
 }
 .op-dot.op-db,
-.trace-bar.op-db {
+.trace-bar.op-db,
+.flame-node.op-db {
   --op: var(--op-db);
 }
 .op-dot.op-rpc,
-.trace-bar.op-rpc {
+.trace-bar.op-rpc,
+.flame-node.op-rpc {
   --op: var(--op-rpc);
 }
 .op-dot.op-messaging,
-.trace-bar.op-messaging {
+.trace-bar.op-messaging,
+.flame-node.op-messaging {
   --op: var(--op-messaging);
 }
 .op-dot.op-internal,
-.trace-bar.op-internal {
+.trace-bar.op-internal,
+.flame-node.op-internal {
   --op: var(--op-internal);
 }
 .op-dot {
@@ -3716,6 +3793,509 @@ body.resizing-row * {
   .trace-card {
     animation: none;
   }
+}
+
+/* --- Panneau Profil : flame graph, arbre d'appels, endpoints ----------------------- */
+.profile-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 12px;
+}
+.profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.profile-head .spacer {
+  flex: 1;
+}
+.profile-summary {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.profile-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.profile-search .input {
+  width: 160px;
+  height: 26px;
+  font-size: 12px;
+}
+.profile-search .share {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flame-hint,
+.flame-crumbs {
+  margin: 0;
+  padding: 5px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.flame-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  animation: fade-in 0.2s;
+}
+.flame-crumbs button {
+  max-width: 260px;
+  overflow: hidden;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.flame-crumbs button:not(:last-child)::after {
+  margin-left: 6px;
+  color: var(--text-muted);
+  content: '›';
+}
+.flame-crumbs button:last-child {
+  color: var(--text);
+  font-weight: 600;
+}
+.flame-crumbs button:hover {
+  background: var(--bg-elev-2);
+}
+.flame-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 10px 10px;
+}
+.flame {
+  position: relative;
+  min-width: 100%;
+}
+.flame-node {
+  --c: var(--op, var(--source-1));
+  position: absolute;
+  height: 20px;
+  overflow: hidden;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, var(--bg));
+  background: color-mix(in srgb, var(--c) 42%, var(--bg-elev));
+  color: var(--text);
+  font: 11px/20px var(--font-log);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  /* Zoom animé : les nœuds gardent leur clé, seules leur position et leur largeur changent. */
+  transition:
+    left 0.35s var(--ease),
+    width 0.35s var(--ease),
+    opacity 0.2s,
+    filter 0.15s;
+  animation: fade-in 0.25s both;
+}
+.flame-node.op-http,
+.flame-node.op-db,
+.flame-node.op-rpc,
+.flame-node.op-messaging,
+.flame-node.op-internal {
+  --c: var(--op);
+}
+.flame-node span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flame-node:hover {
+  filter: brightness(1.12);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.flame-node.ancestor {
+  opacity: 0.55;
+}
+.flame-node.focused {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.flame-node.others {
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+}
+/* Erreurs : liseré rouge en bas, lisible aussi sans la couleur (motif rayé). */
+.flame-node.has-errors::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--error) 0 4px, transparent 4px 6px);
+  content: '';
+}
+.flame-node.dim {
+  opacity: 0.28;
+}
+.flame-node.match {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 600;
+}
+.flame-tip {
+  position: fixed;
+  z-index: 60;
+  width: 262px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  font-size: 11.5px;
+  pointer-events: none;
+  animation: fade-in 0.12s ease both;
+}
+.flame-tip strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-log);
+  text-overflow: ellipsis;
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.flame-tip .muted {
+  color: var(--text-muted);
+}
+.flame-tip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 6px 0 0;
+}
+.flame-tip dt {
+  color: var(--text-muted);
+}
+.flame-tip dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.flame-tip em {
+  color: var(--text-muted);
+  font-style: normal;
+}
+.flame-tip .error {
+  color: var(--error);
+}
+.profile-table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.profile-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.profile-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.profile-table th.sortable {
+  cursor: pointer;
+}
+.profile-table th.sorted {
+  color: var(--accent);
+}
+.profile-table th.sorted::after {
+  margin-left: 4px;
+  content: '↓';
+}
+.profile-table td {
+  padding: 2px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  white-space: nowrap;
+}
+.profile-table .num {
+  position: relative;
+  width: 1%;
+  text-align: right;
+}
+.profile-table td.total {
+  min-width: 120px;
+}
+.profile-table td.num .bar {
+  position: absolute;
+  inset: 3px auto 3px 0;
+  max-width: 100%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  transition: width 0.3s var(--ease);
+}
+.profile-table td.error {
+  color: var(--error);
+  font-weight: 600;
+}
+.profile-table tr:hover td {
+  background: var(--bg-elev-2);
+}
+.profile-table tr.match td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.tree-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 60vw;
+}
+.tree-label {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 11.5px var(--font-log);
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.tree-label.muted {
+  color: var(--text-muted);
+}
+.tree-name .error-count {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+  color: var(--error);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.profile-table tr.endpoint {
+  cursor: pointer;
+}
+.profile-table tr.endpoint.open td {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.slow-request td {
+  padding-left: 36px;
+  animation: fade-up 0.2s var(--ease) both;
+}
+.slow-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.slow-link:hover {
+  background: var(--bg-elev-2);
+}
+.slow-link .time {
+  font-family: var(--font-log);
+}
+.slow-link .duration {
+  font-weight: 600;
+}
+.slow-link .duration.error {
+  color: var(--error);
+}
+.slow-link .muted {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .flame-node,
+  .slow-request td {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* --- Profileur .NET en direct --------------------------------------------------- */
+.profiler-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  font-size: 12px;
+}
+.profiler-menu header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.profiler-menu .muted,
+.profiler-note {
+  margin: 0;
+  color: var(--text-muted);
+}
+.profiler-note {
+  font-size: 11px;
+}
+.profiler-error {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+  white-space: pre-wrap;
+}
+.profiler-processes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.profiler-processes li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  animation: fade-up 0.2s var(--ease) both;
+}
+.profiler-processes li:hover {
+  background: var(--bg-elev-2);
+}
+.profiler-processes li.running {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.profiler-processes .what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.profiler-processes .name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.profiler-processes .pid {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.profiler-processes .command {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: 11px var(--font-log);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profiler-processes .live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.profiler-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.profiler-setup code {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-elev-2);
+  font: 11px var(--font-log);
+  user-select: text;
+  word-break: break-all;
+}
+.profiler-setup label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.profile-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.streams header .btn {
+  margin-left: auto;
+}
+
+/* --- Erreur d'affichage (ErrorBoundary) ---------------------------------------- */
+.error-card {
+  display: flex;
+  gap: 14px;
+  width: min(520px, calc(100vw - 32px));
+  margin: 48px auto;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--error) 40%, var(--border));
+  border-radius: 12px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 13px;
+  animation: fade-up 0.25s var(--ease);
+}
+.error-card > svg {
+  flex: none;
+  color: var(--error);
+}
+.error-card .text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.error-card .text > span {
+  color: var(--text-muted);
+}
+.error-card pre {
+  max-height: 120px;
+  margin: 4px 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  font: 12px/1.5 var(--font-log);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.error-card .actions {
+  display: flex;
+  gap: 8px;
+}
+/* L'aide est une boîte de dialogue : son message d'erreur aussi, au-dessus de l'application. */
+.error-card.error-help {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  margin: 0;
+  transform: translate(-50%, -50%);
 }
 
 /* --- Aide intégrée ------------------------------------------------------------- */

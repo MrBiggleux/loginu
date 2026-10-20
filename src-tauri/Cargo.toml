@@ -12,6 +12,9 @@ rust-version.workspace = true
 name = "loggy_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[dev-dependencies]
+tempfile = "3.27"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

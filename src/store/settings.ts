@@ -97,6 +97,8 @@ export interface SettingsState {
    */
   correlationColumns: string[];
   ingest: IngestSettings;
+  /** Compagnon `loggy-dotnet` du profileur .NET (vide : celui du PATH). */
+  profilerPath: string;
   /** Rouvrir les onglets de la dernière session au démarrage. */
   restoreSession: boolean;
   /** Intervalle de vérification des fichiers, en millisecondes. */
@@ -193,6 +195,7 @@ export const useSettings = create<SettingsState>()(
       pollInterval: 500,
       restoreSession: true,
       ingest: DEFAULT_INGEST,
+      profilerPath: '',
       correlationColumns: DEFAULT_CORRELATION_COLUMNS,
       profiles: BUILTIN_PROFILES,
       rules: DEFAULT_RULES,
@@ -228,7 +231,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'loggy-settings',
-      version: 12,
+      version: 13,
       migrate: migrateSettings,
     },
   ),

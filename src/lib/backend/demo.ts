@@ -22,7 +22,9 @@ import type {
   IngestStatus,
   Related,
   Trace,
+  FlameProfile,
   StreamInfo,
+  ProfilerSession,
   SourceInfo,
   SourceSpec,
   UpdateEvent,
@@ -39,6 +41,7 @@ import {
   TIME_COLUMN,
 } from '../types';
 import { levelTone, normalizeLevel } from '../rules';
+import { flameFromSamples, flameFromSpans, splitStack, type SpanInput } from '../flame';
 
 interface Entry {
   line: number;
@@ -107,7 +110,7 @@ function formatLocal(ms: number) {
 /** Découpe les lignes d'une source selon son profil (format texte uniquement). */
 function parse(source: Source) {
   const config: ParserConfig = source.spec.profile.parser;
-  if (config.format === 'json') return parseJson(source);
+  if (config.format === 'json' || config.format === 'cpuProfile') return parseJson(source);
   const usable = config.format === 'regex' && config.pattern.trim();
   const names = usable ? groupNames(config.pattern) : ['message'];
   const main = usable ? jsRegex(config.pattern) : null;
@@ -417,6 +420,7 @@ function stamp(ms: number) {
 function generate(kind: string, count: number, from: number) {
   if (kind === 'stream') return generateClef(count, from);
   if (kind === 'otel') return generateSpans(count, from);
+  if (kind === 'cpu') return generateCpuSamples(count, from);
   const app = APPS[kind] ?? APPS.application;
   const lines: string[] = [];
   let time = from;
@@ -491,6 +495,45 @@ const hexId = (bytes: number) =>
  * Spans OpenTelemetry fictifs, comme les écrit la réception OTLP du moteur (`otlp.rs`) : une
  * requête ASP.NET Core, puis ses requêtes SQL et appels HTTP, rangés par début.
  */
+/**
+ * Profil CPU simulé (compagnon .NET ou fichier speedscope converti) : une ligne par pile et
+ * fenêtre de 100 ms, avec son nombre d'échantillons (1 ms chacun).
+ */
+function generateCpuSamples(count: number, from: number) {
+  const request = 'Program.Main;Host.Run;Kestrel.ProcessRequest';
+  const stacks: [string, number][] = [
+    [`${request};OrdersController.Get;OrderService.Load;SqlCommand.ExecuteReader`, 30],
+    [`${request};OrdersController.Get;OrderService.Load;OrderMapper.Map`, 8],
+    [`${request};OrdersController.Get;JsonSerializer.Serialize`, 10],
+    [`${request};CartController.Post;PricingService.Compute;TaxCalculator.Apply`, 14],
+    [`${request};CartController.Post;PricingService.Compute`, 6],
+    [`${request};PaymentsController.Post;HttpClient.SendAsync`, 9],
+    ['Program.Main;ThreadPool.Worker;GC.Collect', 5],
+    ['Program.Main;ThreadPool.Worker;Timer.Fire;CacheRefresher.Refresh', 4],
+  ];
+  const lines: string[] = [];
+  let time = from;
+  while (lines.length < count) {
+    time += 100;
+    for (const [stack, weight] of stacks) {
+      if (Math.random() > 0.55) continue;
+      const samples = Math.max(1, Math.round(weight * (0.4 + Math.random())));
+      const frames = stack.split(';');
+      lines.push(
+        JSON.stringify({
+          timestamp: new Date(time).toISOString(),
+          message: frames[frames.length - 1],
+          thread: String(1 + Math.floor(Math.random() * 6)),
+          frames: stack,
+          samples,
+          weight: samples,
+        }),
+      );
+    }
+  }
+  return { lines: lines.slice(0, count), time };
+}
+
 function generateSpans(count: number, from: number) {
   const lines: string[] = [];
   let time = from;
@@ -698,14 +741,35 @@ const kindOf = (path: string) =>
   isStreamPath(path)
     ? path.includes('otel-')
       ? 'otel'
-      : 'stream'
-    : path.includes('gateway')
-      ? 'gateway'
-      : 'application';
+      : path.includes('profile-')
+        ? 'cpu'
+        : 'stream'
+    : /\.cpuprofile$|speedscope|\.trace\.json$/.test(path)
+      ? 'cpu'
+      : path.includes('gateway')
+        ? 'gateway'
+        : 'application';
 
 /** Réception simulée : deux flux apparaissent quand l'écoute démarre. */
 let ingest: IngestStatus | null = null;
 const demoStreams = new Map<string, StreamInfo>();
+const demoProfilers = new Map<number, ProfilerSession>();
+
+const demoStream = (
+  name: string,
+  protocol: StreamInfo['protocol'],
+  remote: string,
+): StreamInfo => ({
+  name,
+  path: `stream://${name}`,
+  format: 'json',
+  protocol,
+  remote,
+  events: 0,
+  bytes: 0,
+  firstSeen: Date.now(),
+  lastSeen: Date.now(),
+});
 
 function makeSource(spec: SourceSpec, folder: number | null = null, count = 2500): Source {
   const name = baseName(spec.path);
@@ -947,6 +1011,70 @@ export const demoBackend: Backend = {
     };
   },
 
+  async flame(id, mode): Promise<FlameProfile> {
+    const view = get(id);
+    const names = new Set(view.columns.map((c) => c.name));
+    const idColumns = view.columns
+      .map((c) => c.name)
+      .filter((name) => name === CORRELATION_COLUMN || name.toLowerCase() === 'traceid');
+    const hasSpans = names.has('spanId') && names.has('duration') && idColumns.length > 0;
+    const hasSamples = names.has('frames');
+    const chosen = mode ?? (!hasSpans && hasSamples ? 'samples' : 'spans');
+    const profile: FlameProfile = {
+      mode: chosen,
+      unit: 'ms',
+      root: flameFromSamples([]),
+      endpoints: [],
+      items: 0,
+      traces: 0,
+      hasSpans,
+      hasSamples,
+    };
+    const rows = view.filtered.map((pos, position) => ({ r: view.order[pos], position }));
+    if (chosen === 'spans' && hasSpans) {
+      const spans = rows.flatMap(({ r, position }): SpanInput[] => {
+        const text = (name: string) => cell(view, name, r);
+        const traceId = idColumns.map((c) => text(c)).find(Boolean);
+        const duration = Number(text('duration'));
+        if (!traceId || !text('spanId') || !text('duration') || !Number.isFinite(duration))
+          return [];
+        const level = text('level');
+        return [
+          {
+            traceId,
+            spanId: text('spanId'),
+            parentSpanId: text('parentSpanId'),
+            name: (text('message') || view.sources[r.src].entries[r.idx].raw.split('\n')[0]).slice(
+              0,
+              300,
+            ),
+            service: text('service'),
+            operation: text('operation'),
+            error: text('status') === 'error' || level === 'ERROR' || level === 'FATAL',
+            start: entryTs(view, r) ?? 0,
+            duration,
+            source: r.src,
+            index: r.idx,
+            position,
+          },
+        ];
+      });
+      const built = flameFromSpans(spans);
+      Object.assign(profile, built, { items: spans.length });
+    } else if (chosen === 'samples' && hasSamples) {
+      const samples = rows.flatMap(({ r }) => {
+        const frames = splitStack(cell(view, 'frames', r));
+        const count = Number(cell(view, 'samples', r) || 1) || 1;
+        const weight = Number(cell(view, 'weight', r) || count) || count;
+        return frames.length ? [{ frames, weight, count }] : [];
+      });
+      profile.unit = names.has('weight') ? 'ms' : 'samples';
+      profile.items = samples.length;
+      profile.root = flameFromSamples(samples);
+    }
+    return later(profile);
+  },
+
   async trace(id, source, index, limit): Promise<Trace | null> {
     const view = get(id);
     // Colonnes d'identifiant de trace : `traceId` (sans casse) ou la corrélation.
@@ -1024,22 +1152,7 @@ export const demoBackend: Backend = {
       otlp: config.otlp,
       error: null,
     };
-    const now = Date.now();
-    const stream = (
-      name: string,
-      protocol: StreamInfo['protocol'],
-      remote: string,
-    ): StreamInfo => ({
-      name,
-      path: `stream://${name}`,
-      format: 'json',
-      protocol,
-      remote,
-      events: 0,
-      bytes: 0,
-      firstSeen: now,
-      lastSeen: now,
-    });
+    const stream = demoStream;
     if (config.http) demoStreams.set('shop-api', stream('shop-api', 'http', '10.0.4.21:51234'));
     if (config.udp)
       demoStreams.set('Billing.Worker', stream('Billing.Worker', 'udp', '10.0.4.35:61000'));
@@ -1054,6 +1167,28 @@ export const demoBackend: Backend = {
   async stopIngest() {
     ingest = null;
   },
+
+  // Profileur .NET simulé : deux processus fictifs ; une session ajoute un flux de piles.
+  profilerProcesses: async () =>
+    later([
+      { pid: 4242, name: 'Acme.Orders.Api', commandLine: 'dotnet Acme.Orders.Api.dll' },
+      { pid: 5150, name: 'Billing.Worker', commandLine: '/opt/billing/Billing.Worker' },
+    ]),
+
+  async profilerStart(_path, pid, name) {
+    if (!ingest?.http) throw { code: 'ingestDisabled' };
+    const source = `profile-${name}-${pid}`;
+    const session: ProfilerSession = { pid, name, source, running: true, message: '' };
+    demoProfilers.set(pid, session);
+    demoStreams.set(source, demoStream(source, 'http', '127.0.0.1:53220'));
+    return later(session);
+  },
+
+  async profilerStop(pid) {
+    demoProfilers.delete(pid);
+  },
+
+  profilerSessions: async () => later([...demoProfilers.values()]),
 
   async listStreams() {
     const now = Date.now();
@@ -1089,6 +1224,10 @@ export const demoBackend: Backend = {
   async detect(path, candidates) {
     // Comme le moteur : le profil dont le motif reconnaît le plus de lignes d'exemple.
     const sample = generate(kindOf(path), 20, Date.now()).lines;
+    if (kindOf(path) === 'cpu' && !isStreamPath(path)) {
+      const profile = candidates.findIndex((c) => c.format === 'cpuProfile');
+      return profile >= 0 ? profile : null;
+    }
     if (isStreamPath(path)) {
       const json = candidates.findIndex((c) => c.format === 'json');
       return json >= 0 ? json : null;

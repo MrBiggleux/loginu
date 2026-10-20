@@ -143,7 +143,9 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     estimateSize: () => height,
     overscan: 25,
   });
-  useEffect(() => virtualizer.measure(), [height, virtualizer]);
+  useEffect(() => {
+    virtualizer.measure();
+  }, [height, virtualizer]);
 
   const items = virtualizer.getVirtualItems();
   const getRow = useRows({

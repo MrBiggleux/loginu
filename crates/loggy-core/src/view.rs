@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::detect::detect_format;
 use crate::error::{Error, ErrorCode, Result};
 use crate::export::{csv_field, ExportFormat, Span};
+use crate::flame::{self, FlameMode, FlameProfile, SampleInput, SpanInput};
 use crate::folder::{scan, NamePattern};
 use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
@@ -670,6 +671,136 @@ impl View {
             }
         }
         Some(trace)
+    }
+
+    /// Profil de la vue filtrée : spans cumulés par chemin d'appel et par endpoint, ou piles
+    /// échantillonnées d'un profil CPU (colonne `frames`). `mode` absent : les spans s'il y
+    /// en a, sinon les piles.
+    pub fn flame(&self, mode: Option<FlameMode>) -> FlameProfile {
+        let col = |name: &str| self.column_index(name);
+        let trace_columns: Vec<usize> = self
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                c.special == Special::Correlation || is_correlation(&c.column.name, "traceid")
+            })
+            .map(|(i, _)| i)
+            .collect();
+        let [span_id, parent, duration, message, service, operation, status, level] = [
+            "spanId",
+            "parentSpanId",
+            "duration",
+            "message",
+            "service",
+            "operation",
+            "status",
+            "level",
+        ]
+        .map(col);
+        let [stack, weight, samples] = ["frames", "weight", "samples"].map(col);
+        let has_spans = span_id.is_some() && duration.is_some() && !trace_columns.is_empty();
+        let has_samples = stack.is_some();
+        let mode = match mode {
+            Some(m) => m,
+            None if !has_spans && has_samples => FlameMode::Samples,
+            None => FlameMode::Spans,
+        };
+
+        let text = |c: Option<usize>, src: usize, entry: &Entry| -> String {
+            c.map_or(String::new(), |c| self.cell(c, src, entry).into_owned())
+        };
+        let number = |c: Option<usize>, src: usize, entry: &Entry| -> Option<f64> {
+            c.and_then(|c| self.cell(c, src, entry).trim().parse::<f64>().ok())
+        };
+        let mut profile = FlameProfile {
+            mode,
+            unit: "ms",
+            root: flame::from_samples(&[]),
+            endpoints: Vec::new(),
+            items: 0,
+            traces: 0,
+            has_spans,
+            has_samples,
+        };
+        match mode {
+            FlameMode::Spans if has_spans => {
+                let spans: Vec<SpanInput> = self
+                    .filtered
+                    .par_iter()
+                    .enumerate()
+                    .filter_map(|(position, &pos)| {
+                        let r = self.order[pos as usize];
+                        let src = usize::from(r.src);
+                        let entry = self.entry(r);
+                        let id = text(span_id, src, entry);
+                        let ms = number(duration, src, entry)?;
+                        if id.is_empty() {
+                            return None;
+                        }
+                        let trace_id = trace_columns
+                            .iter()
+                            .map(|&c| self.cell(c, src, entry))
+                            .find(|v| !v.is_empty())?
+                            .into_owned();
+                        let level = text(level, src, entry);
+                        let name = Some(text(message, src, entry))
+                            .filter(|m| !m.is_empty())
+                            .unwrap_or_else(|| {
+                                entry.text().lines().next().unwrap_or("").to_owned()
+                            });
+                        Some(SpanInput {
+                            trace_id,
+                            span_id: id,
+                            parent_span_id: text(parent, src, entry),
+                            name: truncate_to(&name, 300),
+                            service: text(service, src, entry),
+                            operation: text(operation, src, entry),
+                            error: text(status, src, entry) == "error"
+                                || level == "ERROR"
+                                || level == "FATAL",
+                            start: entry.ts.map_or(0, |t| t + self.slots[src].offset_ms),
+                            duration: ms,
+                            source: r.src,
+                            index: r.idx,
+                            position: Some(position),
+                        })
+                    })
+                    .collect();
+                let (root, endpoints, traces) = flame::from_spans(&spans);
+                profile.items = spans.len();
+                profile.root = root;
+                profile.endpoints = endpoints;
+                profile.traces = traces;
+            }
+            FlameMode::Samples if has_samples => {
+                let inputs: Vec<SampleInput> = self
+                    .filtered
+                    .par_iter()
+                    .filter_map(|&pos| {
+                        let r = self.order[pos as usize];
+                        let src = usize::from(r.src);
+                        let entry = self.entry(r);
+                        let frames = flame::split_stack(&text(stack, src, entry));
+                        if frames.is_empty() {
+                            return None;
+                        }
+                        let count = number(samples, src, entry).unwrap_or(1.0);
+                        let weight = number(weight, src, entry).unwrap_or(count);
+                        Some(SampleInput {
+                            frames,
+                            weight,
+                            count: count.max(0.0).round() as u64,
+                        })
+                    })
+                    .collect();
+                profile.unit = if weight.is_some() { "ms" } else { "samples" };
+                profile.items = inputs.len();
+                profile.root = flame::from_samples(&inputs);
+            }
+            _ => {}
+        }
+        profile
     }
 
     pub fn set_query(&mut self, query: Query) -> Result<()> {
@@ -1936,6 +2067,109 @@ mod tests {
         let related = view.related(1, 0, 10).unwrap();
         assert_eq!(related.events[0].position, None);
         assert_eq!(view.related(0, 1, 10).unwrap().events[0].position, Some(0));
+    }
+
+    #[test]
+    fn profiles_the_filtered_spans_and_sampled_stacks() {
+        use crate::stream;
+        let line = |json: serde_json::Value| json.to_string() + "\n";
+        let mut spans = String::new();
+        for (i, ms) in [100.0, 300.0].into_iter().enumerate() {
+            let t = format!("t{i}");
+            spans += &line(
+                serde_json::json!({"timestamp": 1_792_395_661_000u64 + i as u64,
+                "message": "GET api/orders/{id}", "service": "api", "operation": "http",
+                "duration": ms, "traceId": t, "spanId": format!("a{i}")}),
+            );
+            spans += &line(
+                serde_json::json!({"timestamp": 1_792_395_661_010u64 + i as u64,
+                "message": "SELECT * FROM Orders", "operation": "db", "duration": ms / 2.0,
+                "traceId": t, "spanId": format!("b{i}"), "parentSpanId": format!("a{i}")}),
+            );
+        }
+        spans += &line(serde_json::json!({"timestamp": 1_792_395_661_500u64,
+            "message": "Commande lue", "traceId": "t0"}));
+        stream::append(
+            "test-flame",
+            FormatKind::Json,
+            "otlp",
+            "t",
+            spans.as_bytes(),
+            5,
+        );
+        let mut view =
+            View::open(&[spec(Path::new("stream://test-flame"), FormatKind::Json)]).unwrap();
+
+        let profile = view.flame(None);
+        assert_eq!(profile.mode, FlameMode::Spans);
+        assert!(profile.has_spans && !profile.has_samples);
+        assert_eq!((profile.items, profile.traces), (4, 2));
+        let get = &profile.root.children[0];
+        assert_eq!(
+            (get.name.as_str(), get.total, get.self_time),
+            ("GET api/orders/{id}", 400.0, 200.0)
+        );
+        assert_eq!(get.children[0].name, "SELECT * FROM Orders");
+        assert_eq!(profile.endpoints[0].p95, 300.0);
+        assert_eq!(profile.endpoints[0].slowest[0].position, Some(1));
+
+        // Les filtres de la vue s'appliquent : seule la requête lente reste.
+        view.set_query(Query {
+            text: "t1".into(),
+            ..Query::default()
+        })
+        .unwrap();
+        assert_eq!(view.flame(None).root.total, 300.0);
+
+        let stacks = [("main;Load;Query", 3), ("main;Render", 1)]
+            .map(|(stack, n)| {
+                line(serde_json::json!({"timestamp": 1_792_395_661_000u64,
+                "thread": "1", "frames": stack, "samples": n}))
+            })
+            .concat();
+        stream::append(
+            "test-flame-cpu",
+            FormatKind::Json,
+            "profile",
+            "t",
+            stacks.as_bytes(),
+            2,
+        );
+        let view =
+            View::open(&[spec(Path::new("stream://test-flame-cpu"), FormatKind::Json)]).unwrap();
+        let profile = view.flame(None);
+        assert_eq!(
+            (profile.mode, profile.unit),
+            (FlameMode::Samples, "samples")
+        );
+        assert_eq!(profile.root.children[0].children[0].name, "Load");
+        assert_eq!(profile.root.total, 4.0);
+    }
+
+    #[test]
+    fn opens_cpu_profiles_and_profiles_their_stacks() {
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+        let path = samples.join("cpu-profile.speedscope.json");
+        let candidates = [
+            ParserConfig {
+                format: FormatKind::Json,
+                ..ParserConfig::default()
+            },
+            ParserConfig {
+                format: FormatKind::CpuProfile,
+                ..ParserConfig::default()
+            },
+        ];
+        // Un profil est un document JSON : reconnu comme profil, pas comme lignes JSON.
+        assert_eq!(detect_format(&path, &candidates).unwrap(), Some(1));
+        let view = View::open(&[spec(&path, FormatKind::CpuProfile)]).unwrap();
+        let profile = view.flame(None);
+        assert_eq!((profile.mode, profile.unit), (FlameMode::Samples, "ms"));
+        assert_eq!(profile.root.total, 50.0);
+        let main = &profile.root.children[0];
+        assert_eq!(main.name, "Program.Main");
+        assert_eq!(main.children[0].name, "OrderService.Load");
+        assert!(view.column_index("thread").is_some());
     }
 
     #[test]

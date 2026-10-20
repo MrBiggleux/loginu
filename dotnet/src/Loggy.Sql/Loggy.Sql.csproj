@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.0 : utilisable depuis EF6 sur .NET Framework 4.6.2 comme depuis EF Core. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PackageId>Loggy.Sql</PackageId>
+    <Description>Cœur des intégrations SQL de Loggy : évènements de requêtes (SQL, paramètres masquables, durée, lignes, erreur, corrélation) envoyés à Loggy en HTTP ou dans un fichier JSON lignes, en arrière-plan.</Description>
+    <PackageTags>loggy;sql;logging;entityframework</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="8.0.6" />
+    <PackageReference Include="System.Threading.Channels" Version="8.0.0" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Loggy.EntityFramework.Tests" />
+  </ItemGroup>
+
+</Project>

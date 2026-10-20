@@ -1,6 +1,8 @@
 //! Couche Tauri : expose le moteur `loggy-core` à l'interface via des commandes,
 //! et surveille les vues ouvertes pour le rafraîchissement automatique.
 
+mod profiler;
+
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -8,9 +10,9 @@ use std::time::Duration;
 use loggy_core::engine;
 use loggy_core::stream::{self, StreamInfo};
 use loggy_core::{
-    Engine, EntryDetail, Error, ErrorCode, ExportFormat, FolderSpec, GroupInfo, GroupPosition,
-    GroupSpec, Histogram, ParserConfig, Profile, Query, Related, Row, SourceSpec, Span, Trace,
-    ValueCount, View, ViewInfo, ViewStats,
+    Engine, EntryDetail, Error, ErrorCode, ExportFormat, FlameMode, FlameProfile, FolderSpec,
+    GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig, Profile, Query, Related, Row,
+    SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
 };
 use loggy_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -25,6 +27,8 @@ struct AppState {
     engine: Engine,
     /// Réception de logs par le réseau (HTTP, UDP), si elle est activée.
     ingest: Mutex<Option<loggy_ingest::Listener>>,
+    /// Profileurs .NET lancés (compagnon `loggy-dotnet`).
+    profilers: profiler::Profilers,
 }
 
 /// Pour chaque chemin, `true` s'il s'agit d'un dossier (dépôt de dossiers dans la fenêtre).
@@ -82,6 +86,48 @@ fn stop_ingest(state: State<'_, AppState>) {
             .unwrap_or_else(|p| p.into_inner())
             .take(),
     );
+}
+
+/// Processus .NET auxquels le profileur peut s'attacher (`path` : compagnon, vide = PATH).
+#[tauri::command]
+async fn profiler_processes(path: String) -> CmdResult<Vec<profiler::DotnetProcess>> {
+    tauri::async_runtime::spawn_blocking(move || profiler::processes(&path))
+        .await
+        .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
+}
+
+/// Lance le profileur sur un processus ; ses piles arrivent dans le flux renvoyé, par la
+/// réception HTTP (qui doit être active).
+#[tauri::command]
+fn profiler_start(
+    state: State<'_, AppState>,
+    path: String,
+    pid: u32,
+    name: String,
+) -> CmdResult<profiler::ProfilerSession> {
+    let http = state
+        .ingest
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+        .and_then(|l| l.status().http);
+    let Some(address) = http else {
+        return Err(ErrorCode::IngestDisabled.into());
+    };
+    // Écoute sur toutes les interfaces : le compagnon, local, passe par la boucle locale.
+    let loggy = format!("http://127.0.0.1:{}/", address.port());
+    state.profilers.start(&path, pid, &name, &loggy)
+}
+
+#[tauri::command]
+async fn profiler_stop(state: State<'_, AppState>, pid: u32) -> CmdResult<()> {
+    state.profilers.stop(pid);
+    Ok(())
+}
+
+#[tauri::command]
+fn profiler_sessions(state: State<'_, AppState>) -> Vec<profiler::ProfilerSession> {
+    state.profilers.list()
 }
 
 /// Flux reçus par le réseau, à ouvrir dans une vue (`stream://nom`).
@@ -252,6 +298,16 @@ async fn trace(
     state.engine.with(id, |v| v.trace(source, index, limit))
 }
 
+/// Profil de la vue filtrée (spans cumulés ou piles échantillonnées), pour le flame graph.
+#[tauri::command]
+async fn flame(
+    state: State<'_, AppState>,
+    id: u32,
+    mode: Option<FlameMode>,
+) -> CmdResult<FlameProfile> {
+    state.engine.with(id, |v| v.flame(mode))
+}
+
 #[tauri::command]
 async fn distinct_values(
     state: State<'_, AppState>,
@@ -373,6 +429,7 @@ pub fn run() {
         .manage(AppState {
             engine: Engine::default(),
             ingest: Mutex::default(),
+            profilers: profiler::Profilers::default(),
         })
         .setup(|app| {
             spawn_watcher(app.handle().clone());
@@ -406,6 +463,11 @@ pub fn run() {
             set_correlation,
             related,
             trace,
+            flame,
+            profiler_processes,
+            profiler_start,
+            profiler_stop,
+            profiler_sessions,
             distinct_values,
             histogram,
             set_grouping,

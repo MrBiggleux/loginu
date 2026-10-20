@@ -32,6 +32,12 @@ pub enum ErrorCode {
     Unauthorized,
     /// Ouverture annulée par l'utilisateur.
     Cancelled,
+    /// Profileur .NET : compagnon `loggy-dotnet` introuvable (sujet : le programme cherché).
+    ProfilerNotFound,
+    /// Profileur .NET : le compagnon a échoué (détail : son message).
+    ProfilerFailed,
+    /// La réception HTTP est désactivée : le profileur ne peut rien envoyer.
+    IngestDisabled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -98,6 +104,9 @@ impl fmt::Display for Error {
             ErrorCode::AccessDenied => "access denied",
             ErrorCode::Unauthorized => "invalid or missing access token",
             ErrorCode::Cancelled => "cancelled",
+            ErrorCode::ProfilerNotFound => "loggy-dotnet profiler not found",
+            ErrorCode::ProfilerFailed => "loggy-dotnet profiler failed",
+            ErrorCode::IngestDisabled => "HTTP reception is disabled",
         };
         f.write_str(message)?;
         if let Some(subject) = &self.subject {

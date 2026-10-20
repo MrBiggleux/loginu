@@ -6,6 +6,8 @@ import {
   Check,
   Coffee,
   Copy,
+  Cpu,
+  Database,
   FileCode2,
   Filter,
   GanttChart,
@@ -53,6 +55,8 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   serilog: FileCode2,
   mel: SquareTerminal,
   opentelemetry: GanttChart,
+  profiler: Cpu,
+  'entity-framework': Database,
   nlog: FileCode2,
   log4net: FileCode2,
   java: Coffee,
@@ -113,8 +117,12 @@ export function HelpDialog() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [close]);
-  // Nouveau sujet : retour en haut de la page.
-  useEffect(() => body.current?.scrollTo({ top: 0 }), [topic]);
+  // Nouveau sujet : retour en haut de la page. Accolades obligatoires : un effet ne doit
+  // rien renvoyer d'autre qu'une fonction de nettoyage, or `scrollTo` renvoie une promesse
+  // dans les Chromium récents (WebView2), que React appelait au changement de sujet suivant.
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [topic]);
 
   const go = (id: HelpTopicId) => setTopic(id);
   const text = (value: string) => <Inline text={fill(value, values)} onLink={go} />;

@@ -201,6 +201,17 @@ export const en: Messages = {
     hint: 'Focus mode · Esc or {shortcut} to go back',
   },
 
+  crash: {
+    app: 'Loggy ran into an error',
+    help: 'The help could not be displayed',
+    view: 'This view could not be displayed',
+    hint: 'The rest of the application still works. Copy the details to report the problem.',
+    retry: 'Try again',
+    reload: 'Reload',
+    copy: 'Copy details',
+    copied: 'Copied',
+  },
+
   toolbar: {
     search: 'Search events…',
     caseSensitive: 'Match case',
@@ -305,6 +316,8 @@ export const en: Messages = {
   },
 
   detail: {
+    raw: 'Raw event',
+    copySql: 'Copy the SQL query',
     placeholder: 'Select an event to see its details.',
     line: 'line {line}',
     windowHint: 'Show all events from every source around this one',
@@ -358,6 +371,51 @@ export const en: Messages = {
     detail: 'Details',
     stats: 'Statistics',
     trace: 'Trace',
+    profile: 'Profile',
+  },
+
+  profiler: {
+    button: 'Profile .NET',
+    hint: 'Profile a .NET application of this machine live (loggy-dotnet companion)',
+    title: 'Live .NET profiler',
+    refresh: 'Refresh',
+    none: 'No .NET process for this user.',
+    start: 'Profile',
+    stop: 'Stop',
+    started: 'Profiling {name}: the view opens with the first stacks.',
+    note: 'EventPipe sampling (.NET Core 3 and later), sent through HTTP reception.',
+    learnMore: 'Learn more',
+    install: 'Install the companion (.NET 8 SDK, from the Loggy repository):',
+    path: 'or set its path',
+  },
+
+  profile: {
+    empty:
+      'No spans or call stacks in this view. Send the application’s OpenTelemetry traces, or open a CPU profile.',
+    nothing: 'Nothing to profile with the current filters.',
+    flame: 'Flame graph',
+    tree: 'Call tree',
+    endpoints: 'Endpoints',
+    modeSpans: 'Traces',
+    modeSamples: 'CPU',
+    search: 'Search…',
+    byOperation: 'By type',
+    byService: 'By service',
+    summarySpans: '{traces} requests · {spans} spans',
+    summarySamples: '{count} samples',
+    sampleCount: { one: '{count} sample', other: '{count} samples' },
+    flameHint: 'Click: zoom into a call · width is total time, over the view’s period and filters',
+    all: 'All',
+    name: 'Call',
+    total: 'Total',
+    self: 'Self',
+    calls: 'Calls',
+    samples: 'Samples',
+    errors: 'Errors',
+    endpoint: 'Endpoint',
+    mean: 'Mean',
+    max: 'Max',
+    openTrace: 'Open trace',
   },
 
   trace: {
@@ -616,6 +674,7 @@ export const en: Messages = {
     logfmt: 'logfmt (key=value)',
     cri: 'Kubernetes CRI',
     journalExport: 'journald (journalctl -o export)',
+    cpuProfile: 'CPU profile (speedscope, Chrome trace)',
   },
 
   profiles: {
@@ -640,6 +699,7 @@ export const en: Messages = {
     logfmt: 'logfmt (key=value)',
     cri: 'Kubernetes CRI (containerd, CRI-O)',
     'journald-export': 'journald (journalctl -o export)',
+    'cpu-profile': 'CPU profile (speedscope, Chrome trace)',
     access: 'HTTP access (Nginx / Apache)',
     'journalctl-short': 'journalctl -o short-iso / rsyslog (ISO date)',
     syslog: 'BSD syslog (RFC 3164)',
@@ -653,7 +713,7 @@ export const en: Messages = {
     verbose: 'Dimmed debug and trace',
     sql: 'SQL queries',
     slow: 'Durations ≥ 1 second',
-    'slow-spans': 'Slow spans (> 500 ms)',
+    'slow-spans': 'Slow spans and SQL queries (> 500 ms)',
     'http-errors': 'HTTP errors (4xx, 5xx)',
   },
 
@@ -678,6 +738,12 @@ export const en: Messages = {
     accessDenied: 'Access denied: {subject} is outside the allowed folders',
     unauthorized: 'Missing or invalid access token',
     cancelled: 'Opening cancelled',
+    profilerNotFound: 'Companion {subject} not found',
+    profilerFailed: 'The .NET profiler failed',
+    ingestDisabled:
+      'Turn on HTTP reception (Settings → Network reception): the profiler sends its stacks there',
+    profilerUnavailable:
+      'The .NET profiler starts from the desktop application, or from the command line on the server',
     unknown: 'Unexpected error',
     withDetail: '{message}: {detail}',
   },

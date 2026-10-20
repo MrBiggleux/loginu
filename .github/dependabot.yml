@@ -23,6 +23,15 @@ updates:
     groups:
       cargo:
         patterns: ['*']
+  - package-ecosystem: nuget
+    directory: /dotnet
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+    groups:
+      nuget:
+        patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -60,7 +60,11 @@
   - **Syslog RFC 5424** (`<165>1 2026-10-19T09:41:02Z hôte app …`) : niveau et facility déduits
     de la priorité, données structurées `[id param="valeur"]` en colonnes `id:param` (un
     `traceId` y est reconnu par la corrélation) ;
-  - **Exception Management .NET** (blocs `------- Exception Log Entry -------`).
+  - **Exception Management .NET** (blocs `------- Exception Log Entry -------`) ;
+  - **profils CPU** : speedscope (`dotnet-trace convert --format speedscope`, py-spy, rbspy),
+    Chrome trace (`traceEvents`) et profil V8 (`.cpuprofile`, `node --cpu-prof`). Les piles
+    sont cumulées par fenêtre de 100 ms et par thread, et s'affichent dans le panneau Profil
+    (flame graph, arbre d'appels) ; un profil daté se place sur la chronologie.
 - **Onglets et panneaux ancrables** : un bouton **+** ouvre un onglet vide à remplir
   (double-clic pour le renommer, clic droit pour son menu). Les onglets se réordonnent par
   glisser-déposer et se rangent dans des **groupes d'onglets** nommés et colorés, repliables,
@@ -104,8 +108,19 @@
   et unité lisible, filtre « > 500 ms »), son statut et son `traceId`, relié aux logs par la
   corrélation ; règles « Spans lents » et « Erreurs HTTP » intégrées. Le panneau **Trace**
   montre la cascade d'une requête : spans imbriqués sur une ligne de temps, logs à leur
-  instant, chemin critique, zoom. Voir
-  [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
+  instant, chemin critique, zoom. Le panneau **Profil** cumule les spans de la période et des
+  filtres de la vue : flame graph (zoom, recherche, couleurs par type ou par service), arbre
+  d'appels (temps total, temps propre, p95) et statistiques par endpoint (moyenne, p50, p95,
+  erreurs, requêtes les plus lentes). Voir [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
+- **Profileur .NET en direct** : le compagnon `loggy-dotnet` ([dotnet/](dotnet/README.md))
+  s'attache à une application .NET sans la redémarrer (EventPipe, sans droits
+  d'administrateur) et envoie ses piles d'appels à Loggy ; le panneau Profil en montre le flame
+  graph, à côté des logs et des traces de la même période. Lancé depuis Loggy (**Profiler
+  .NET**) ou en ligne de commande vers un `loggy-server`.
+- **Requêtes SQL d'Entity Framework** : les bibliothèques `Loggy.EntityFrameworkCore` et
+  `Loggy.EntityFramework6` ([dotnet/](dotnet/README.md)) envoient chaque requête (SQL,
+  paramètres masquables, durée, lignes, erreur, `traceId`) ; requêtes lentes mises en
+  évidence, SQL mis en forme et coloré dans le panneau Détail.
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
   `.loggy.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
@@ -185,9 +200,15 @@ docker run -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp -v /var/log:/logs:ro \
 
 ## Développement
 
-Prérequis : [Node.js 22+](https://nodejs.org), [Rust stable](https://rustup.rs), et les
-[dépendances système de Tauri](https://tauri.app/start/prerequisites/) (WebView2 sous Windows,
-Xcode CLT sous macOS, `libwebkit2gtk-4.1-dev` sous Linux).
+Prérequis : [Node.js 22+](https://nodejs.org), [Rust](https://rustup.rs) (via rustup), et les
+[dépendances système de Tauri](https://tauri.app/start/prerequisites/) : sous Windows, les
+« Build Tools for Visual Studio » (charge de travail « Développement Desktop en C++ ») et
+WebView2 ; Xcode CLT sous macOS ; `libwebkit2gtk-4.1-dev` sous Linux.
+
+La version de Rust est fixée par [`rust-toolchain.toml`](rust-toolchain.toml) : rustup
+l'installe tout seul au premier lancement. `npm run app` vérifie d'abord les prérequis
+(`npm run doctor`) et indique quoi faire s'il en manque un. Par exemple, avec un rustup
+installé par winget sans toolchain : `rustup default stable`.
 
 ```bash
 npm install
@@ -202,6 +223,7 @@ Vérifications (exécutées aussi par la CI) :
 ```bash
 npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+dotnet test dotnet/Loggy.sln   # compagnons .NET (SDK .NET 8)
 ```
 
 Mesurer le moteur sur vos propres fichiers, sans interface :

@@ -1,0 +1,12 @@
+{
+  "nodes": [
+    { "id": 1, "callFrame": { "functionName": "(root)", "url": "" }, "children": [2] },
+    { "id": 2, "callFrame": { "functionName": "main", "url": "file:///app/server.js" }, "children": [3] },
+    { "id": 3, "callFrame": { "functionName": "handle", "url": "file:///app/server.js" }, "children": [4] },
+    { "id": 4, "callFrame": { "functionName": "parse", "url": "file:///app/parser.js" } }
+  ],
+  "startTime": 1792395661000000,
+  "endTime": 1792395661004000,
+  "samples": [4, 4, 3, 2],
+  "timeDeltas": [0, 1000, 1000, 1000]
+}

@@ -36,6 +36,9 @@ pub enum FormatKind {
     /// Export du journal systemd (`journalctl -o export`) : champs `NOM=valeur` ou binaires,
     /// une ligne vide entre deux entrées.
     JournalExport,
+    /// Profil CPU déjà capturé (speedscope, Chrome trace, `.cpuprofile`) : lu en entier et
+    /// converti en évènements (piles échantillonnées, voir `cpu_profile`).
+    CpuProfile,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

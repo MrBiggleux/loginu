@@ -15,6 +15,7 @@ import { BusyIndicator } from './components/BusyIndicator';
 import { TooltipLayer } from './components/TooltipLayer';
 import { ServerFileBrowser } from './components/ServerFileBrowser';
 import { HelpDialog } from './components/help/HelpDialog';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useHelp } from './store/help';
 import { useLayout } from './store/layout';
 
@@ -101,9 +102,19 @@ export function App() {
       {!focus && (
         <TitleBar isDark={theme === 'dark'} onOpenSettings={() => setSettingsOpen(true)} />
       )}
-      {tab ? <Workspace key={tab.id} tab={tab} /> : <EmptyState />}
+      {tab ? (
+        <ErrorBoundary key={tab.id} what="view">
+          <Workspace tab={tab} />
+        </ErrorBoundary>
+      ) : (
+        <EmptyState />
+      )}
       {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
-      {helpOpen && <HelpDialog />}
+      {helpOpen && (
+        <ErrorBoundary what="help" onDismiss={closeBrokenHelp}>
+          <HelpDialog />
+        </ErrorBoundary>
+      )}
       <Toasts />
       {backend.kind === 'server' && <ServerFileBrowser />}
     </div>
@@ -111,6 +122,13 @@ export function App() {
 }
 
 let dropIntoActive = false;
+
+/** Aide en erreur : fermée, et rouverte ensuite sur l'accueil plutôt que sur le même sujet. */
+function closeBrokenHelp() {
+  const help = useHelp.getState();
+  help.setTopic('start');
+  help.close();
+}
 
 /**
  * Échap quitte le mode focus, sauf s'il sert déjà ailleurs : champ de saisie, menu, boîte

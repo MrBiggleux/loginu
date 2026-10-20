@@ -66,6 +66,62 @@ de la grille.
   log dans la grille, zoom horizontal (boutons ou Ctrl + molette), « Filtrer la grille »
   pour n'y garder que la trace.
 
+## Panneau Profil : où part le temps sur toutes les requêtes
+
+Le panneau « Profil » (barre d'activité, ancré par défaut en bas de la fenêtre) cumule les
+spans de la vue filtrée : la période choisie sur la chronologie et les filtres s'appliquent.
+Chaque trace est parcourue de ses racines (spans sans parent connu : requêtes reçues, tâches)
+vers ses feuilles ; un même chemin de noms (`GET api/orders/{id}` → `OrderService.Load` →
+`SELECT … FROM Orders`) cumule durée, temps propre, appels, p50 / p95 et erreurs.
+
+- **Flame graph :** largeur = temps total ; clic pour zoomer (les ancêtres restent au-dessus,
+  un clic remonte), recherche qui met en évidence les appels et donne leur part du total,
+  couleurs par type d'opération ou par service ; les petits appels d'un même parent sont
+  réunis sous « … ».
+- **Arbre d'appels :** les mêmes chemins en tableau, triable par temps total, temps propre,
+  nombre d'appels ou p95 ; le chemin le plus coûteux est déplié.
+- **Endpoints :** par span racine, appels, moyenne, p50, p95, max et taux d'erreur ; un clic
+  liste les requêtes les plus lentes, ouvertes dans le panneau Trace.
+
+Le même flame graph affiche les profils CPU (piles échantillonnées, colonne `frames`) :
+bascule « Traces / CPU » quand la vue contient les deux.
+
+## Profils CPU : où part le temps processeur
+
+Les traces disent combien de temps prend une requête ; un profil CPU dit **dans quelles
+méthodes** le processeur passe ce temps, sans instrumenter le code. Loggy ouvre les profils
+déjà capturés comme des fichiers de log (format « Profil CPU », détecté à l'ouverture) :
+
+| Format                          | Produit par                                               |
+| ------------------------------- | --------------------------------------------------------- |
+| speedscope (`.speedscope.json`) | `dotnet-trace convert --format speedscope`, py-spy, rbspy |
+| Chrome trace (`traceEvents`)    | DevTools de Chrome, Perfetto, `chrome://tracing`          |
+| profil V8 (`.cpuprofile`)       | `node --cpu-prof`, DevTools                               |
+
+Avec .NET (aucun droit d'administrateur : même utilisateur que l'application) :
+
+```
+dotnet tool install --global dotnet-trace
+dotnet-trace collect -p <pid> --duration 00:00:30
+dotnet-trace convert --format speedscope trace.nettrace
+```
+
+Chaque pile est cumulée par fenêtre de 100 ms et par thread : un évènement par pile, avec
+`frames` (pile repliée `racine;…;feuille`), `samples`, `weight` (ms), `thread` et `offset`
+(ms depuis le début). La grille permet de filtrer un thread ou une période, et le panneau
+Profil en montre le flame graph et l'arbre d'appels. Un profil daté (horodatages absolus)
+se place sur la chronologie, à côté des logs de la même période ; la plupart des profils
+(horloge monotone) ne le sont pas.
+
+## Profileur .NET en direct
+
+Plutôt qu'un profil capturé puis converti, le compagnon `loggy-dotnet` profile une application
+.NET en continu : panneau **Profil** → **Profiler .NET** (réception HTTP active), ou
+`loggy-dotnet profile --pid …` en ligne de commande, vers l'application de bureau ou un
+`loggy-server`. Les piles arrivent dans un flux `profile-<processus>-<pid>`, horodatées : la
+chronologie et ses filtres choisissent la période du flame graph, à côté des logs et des traces
+de la même période. Voir [dotnet/README.md](../dotnet/README.md).
+
 ## ASP.NET Core (.NET 6 et plus)
 
 Paquets :

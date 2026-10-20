@@ -144,6 +144,17 @@ export function httpBackend(info: ServerInfo): Backend {
     }),
     stopIngest: async () => undefined,
 
+    // Profileur .NET : lancé à côté de l'application de bureau seulement. Sur un serveur,
+    // `loggy-dotnet profile --pid … --loggy <adresse du serveur>` en ligne de commande.
+    profilerProcesses: async () => {
+      throw { code: 'profilerUnavailable' };
+    },
+    profilerStart: async () => {
+      throw { code: 'profilerUnavailable' };
+    },
+    profilerStop: async () => undefined,
+    profilerSessions: async () => [],
+
     async onUpdate(handler) {
       const url = `/api/updates${token ? `?token=${encodeURIComponent(token)}` : ''}`;
       const source = new EventSource(url);

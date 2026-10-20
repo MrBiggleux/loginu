@@ -1,4 +1,5 @@
 import {
+  Database,
   Copy,
   Crosshair,
   EyeOff,
@@ -8,12 +9,13 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { backend } from '../../lib/backend';
 import { useLocale, useT } from '../../i18n';
 import { columnLabel } from '../../lib/labels';
 import { sourceColor } from '../../lib/presets';
 import { levelTone } from '../../lib/rules';
+import { formatSql, sqlOf, tokenizeSql } from '../../lib/sql';
 import { durationLabel, timeWindow, TIME_GROUP } from '../../lib/timeWindow';
 import { formatCount, formatOffset } from '../../lib/text';
 import { CORRELATION_COLUMN, SOURCE_COLUMN, type EntryDetail, type Related } from '../../lib/types';
@@ -112,6 +114,7 @@ function Detail({
   const fields = tab.columns
     .map((c, i) => ({ name: c.name, value: detail.fields[i] ?? '' }))
     .filter((f) => f.value.trim() && f.name !== SOURCE_COLUMN);
+  const sql = sqlOf(fields);
 
   return (
     <section className="detail" ref={ref}>
@@ -182,9 +185,22 @@ function Detail({
         </div>
         <SplitHandle layout={layout} split={split} />
         <div className="detail-main">
-          <pre className="detail-raw">
-            <Highlighted text={detail.raw} ranges={detail.highlights} />
-          </pre>
+          {sql ? (
+            <>
+              <SqlBlock sql={sql} />
+              {/* Requête SQL : l'évènement brut (JSON) est replié, la requête suffit. */}
+              <details className="detail-raw-toggle">
+                <summary>{t('detail.raw')}</summary>
+                <pre className="detail-raw">
+                  <Highlighted text={detail.raw} ranges={detail.highlights} />
+                </pre>
+              </details>
+            </>
+          ) : (
+            <pre className="detail-raw">
+              <Highlighted text={detail.raw} ranges={detail.highlights} />
+            </pre>
+          )}
           <RelatedEvents tab={tab} detail={detail} />
         </div>
       </div>
@@ -344,5 +360,39 @@ function RelatedEvents({ tab, detail }: { tab: ViewTab; detail: EntryDetail }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Requête SQL mise en forme (une clause par ligne) et colorée, avec copie. */
+function SqlBlock({ sql }: { sql: string }) {
+  const t = useT();
+  const formatted = useMemo(() => formatSql(sql), [sql]);
+  const tokens = useMemo(() => tokenizeSql(formatted), [formatted]);
+  return (
+    <figure className="sql-block">
+      <figcaption>
+        <Database size={12} />
+        SQL
+        <div className="spacer" />
+        <button
+          className="icon-btn small"
+          title={t('detail.copySql')}
+          onClick={() => navigator.clipboard.writeText(formatted)}
+        >
+          <Copy size={13} />
+        </button>
+      </figcaption>
+      <pre>
+        {tokens.map((token, i) =>
+          token.kind === 'text' ? (
+            token.text
+          ) : (
+            <span key={i} className={`sql-${token.kind}`}>
+              {token.text}
+            </span>
+          ),
+        )}
+      </pre>
+    </figure>
   );
 }

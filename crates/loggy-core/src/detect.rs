@@ -20,7 +20,10 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
             let w3c = start.starts_with('#') && lines.iter().any(|l| l.starts_with("#Fields:"));
             f64::from(u8::from(w3c))
         }
+        // Un profil CPU est aussi un objet JSON : il revient au format « Profil CPU ».
+        FormatKind::Json if crate::cpu_profile::detect(text) => 0.0,
         FormatKind::Json => crate::formats::json_ratio(lines),
+        FormatKind::CpuProfile => f64::from(u8::from(crate::cpu_profile::detect(text))),
         FormatKind::Syslog5424 => ratio(lines, crate::formats::is_syslog_line),
         FormatKind::Logfmt => ratio(lines, crate::formats::is_logfmt_line),
         FormatKind::Cri => ratio(lines, crate::formats::is_cri_line),
@@ -286,6 +289,10 @@ mod tests {
             ("python.log", "python"),
             ("python-basic.log", "python-basic"),
             ("cbs.log", "cbs"),
+            ("efcore-sql.log", "json"),
+            ("cpu-profile.speedscope.json", "cpu-profile"),
+            ("cpu-profile.trace.json", "cpu-profile"),
+            ("cpu-profile.cpuprofile", "cpu-profile"),
         ];
         for (file, profile) in expected {
             let found = detect_format(&samples.join(file), &candidates)

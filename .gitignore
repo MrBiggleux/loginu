@@ -14,3 +14,9 @@ samples/live*.log
 .idea/
 .DS_Store
 Thumbs.db
+
+# .NET (compagnon et intégrations)
+dotnet/**/bin/
+dotnet/**/obj/
+dotnet/nupkg/
+*.nettrace

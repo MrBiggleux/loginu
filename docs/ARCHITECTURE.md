@@ -5,6 +5,7 @@ loggy/
 ├── crates/loggy-core/   Moteur (Rust pur, sans Tauri) : testable et réutilisable
 ├── src-tauri/           Application de bureau : commandes et surveillance des fichiers
 ├── src/                 Interface React + TypeScript (Vite)
+├── dotnet/              Compagnons .NET : profileur loggy-dotnet (EventPipe), intégrations
 ├── samples/             Un exemple par format
 └── .github/             CI, releases, modèles d'issues
 ```
@@ -44,6 +45,8 @@ taille du fichier ne change donc rien au coût de l'affichage.
 | `error.rs`              | Erreurs structurées (code, sujet, détail), traduites par l'interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `query.rs`              | Recherche plein texte et filtres compilés une fois (regex), dont la fenêtre de temps `@time`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `detect.rs`             | Choix automatique du format d'un fichier parmi les profils fournis par l'interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `flame.rs`              | Profil de la vue : spans cumulés par chemin d'appel (temps total, temps propre, p50 / p95, erreurs) et par endpoint, ou piles échantillonnées (`frames`) ; petits nœuds réunis sous « … »                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `cpu_profile.rs`        | Profils CPU importés (speedscope, Chrome trace, `.cpuprofile`) convertis en évènements : une pile repliée par fenêtre de 100 ms et par thread                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 Choix techniques :
 
@@ -95,6 +98,23 @@ HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente
 `position_at`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`, `export_view`, `selection_text`, `read_workspace`, `set_correlation`, `related`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
 active et émet l'évènement `view-updated`.
 
+`profiler.rs` lance le compagnon `loggy-dotnet` (commandes `profiler_processes`,
+`profiler_start`, `profiler_stop`, `profiler_sessions`) : il liste les processus .NET, s'attache
+à l'un d'eux et envoie ses piles à la réception HTTP ; Loggy l'arrête (SIGTERM, puis arrêt
+forcé) à la demande ou à la fermeture.
+
+## Compagnons .NET (`dotnet/`)
+
+`Loggy.Profiler` (outil `loggy-dotnet`, .NET 8) : profileur CPU en direct par EventPipe
+(`Microsoft.Diagnostics.NETCore.Client`), enregistré par fenêtres de 2 s dont chacune finit par
+le rundown du runtime ; TraceEvent résout les piles du `SampleProfiler` en noms de méthodes,
+cumulées par 100 ms, thread et pile (`frames`) avant l'envoi. Voir [dotnet/README.md](../dotnet/README.md).
+
+`Loggy.EntityFrameworkCore` (net8.0) et `Loggy.EntityFramework6` (net462, netstandard2.1) :
+intercepteurs de commandes, sur un cœur commun `Loggy.Sql` (netstandard2.0) qui construit
+l'évènement (paramètres masqués, activité en cours) et l'envoie en arrière-plan (file bornée,
+HTTP `POST /ingest/{source}` ou fichier JSON lignes).
+
 ## Interface (`src`)
 
 | Dossier              | Rôle                                                                                                                                                                                                                                                                                                            |
@@ -128,5 +148,5 @@ s'en sert pour masquer une source ou tout un format (« filtre par parser »).
 ## Évolutions prévues
 
 Le modèle « vue = plusieurs sources » est prévu pour accueillir d'autres sources que des
-fichiers : serveur d'ingestion HTTP/UDP (log4net `UdpAppender` réutiliserait le décodeur
-log4j XML), journal des requêtes Entity Framework / EF Core… Voir les issues `zone: intégrations`.
+fichiers : flux reçus par le réseau (HTTP, UDP, syslog, OpenTelemetry), requêtes Entity
+Framework, profils CPU… Voir les issues `zone: intégrations`.

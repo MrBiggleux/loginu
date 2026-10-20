@@ -61,3 +61,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p loggy-core -p loggy-ingest -p loggy-server
+
+  dotnet:
+    name: .NET sur ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # Compagnon de profilage (`loggy-dotnet`) et intégrations Entity Framework.
+      - run: dotnet test dotnet/Loggy.sln --configuration Release

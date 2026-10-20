@@ -207,6 +207,17 @@ export const fr = {
     hint: 'Mode focus · Échap ou {shortcut} pour revenir',
   },
 
+  crash: {
+    app: 'Loggy a rencontré une erreur',
+    help: 'L’aide n’a pas pu s’afficher',
+    view: 'Cette vue n’a pas pu s’afficher',
+    hint: 'Le reste de l’application fonctionne. Copiez le détail pour signaler le problème.',
+    retry: 'Réessayer',
+    reload: 'Recharger',
+    copy: 'Copier le détail',
+    copied: 'Copié',
+  },
+
   toolbar: {
     search: 'Rechercher dans les évènements…',
     caseSensitive: 'Respecter la casse',
@@ -313,6 +324,8 @@ export const fr = {
   },
 
   detail: {
+    raw: 'Évènement brut',
+    copySql: 'Copier la requête SQL',
     placeholder: 'Sélectionnez un évènement pour afficher son détail.',
     line: 'ligne {line}',
     windowHint: 'Afficher tous les évènements de toutes les sources autour de celui-ci',
@@ -366,6 +379,53 @@ export const fr = {
     detail: 'Détail',
     stats: 'Statistiques',
     trace: 'Trace',
+    profile: 'Profil',
+  },
+
+  profiler: {
+    button: 'Profiler .NET',
+    hint: 'Profiler en direct une application .NET de cette machine (compagnon loggy-dotnet)',
+    title: 'Profileur .NET en direct',
+    refresh: 'Actualiser',
+    none: 'Aucun processus .NET de cet utilisateur.',
+    start: 'Profiler',
+    stop: 'Arrêter',
+    started: 'Profilage de {name} : la vue s’ouvre dès les premières piles.',
+    note: 'Échantillonnage EventPipe (.NET Core 3 et plus), envoyé par la réception HTTP.',
+    learnMore: 'En savoir plus',
+    install: 'Installez le compagnon (SDK .NET 8, depuis le dépôt de Loggy) :',
+    path: 'ou indiquez son chemin',
+  },
+
+  /** Panneau Profil : flame graph des traces ou d'un profil CPU, vue par endpoint. */
+  profile: {
+    empty:
+      'Pas de spans ni de piles d’appels dans cette vue. Envoyez les traces OpenTelemetry de l’application, ou ouvrez un profil CPU.',
+    nothing: 'Rien à profiler avec les filtres actuels.',
+    flame: 'Flame graph',
+    tree: 'Arbre d’appels',
+    endpoints: 'Endpoints',
+    modeSpans: 'Traces',
+    modeSamples: 'CPU',
+    search: 'Rechercher…',
+    byOperation: 'Par type',
+    byService: 'Par service',
+    summarySpans: '{traces} requêtes · {spans} spans',
+    summarySamples: '{count} échantillons',
+    sampleCount: { one: '{count} échantillon', other: '{count} échantillons' },
+    flameHint:
+      'Clic : zoomer sur un appel · la largeur est le temps total, sur la période et les filtres de la vue',
+    all: 'Tout',
+    name: 'Appel',
+    total: 'Total',
+    self: 'Propre',
+    calls: 'Appels',
+    samples: 'Échantillons',
+    errors: 'Erreurs',
+    endpoint: 'Endpoint',
+    mean: 'Moyenne',
+    max: 'Max',
+    openTrace: 'Voir la trace',
   },
 
   /** Panneau Trace : cascade d'une requête (spans OpenTelemetry et logs liés). */
@@ -627,6 +687,7 @@ export const fr = {
     logfmt: 'logfmt (clé=valeur)',
     cri: 'Kubernetes CRI',
     journalExport: 'journald (journalctl -o export)',
+    cpuProfile: 'Profil CPU (speedscope, Chrome trace)',
   },
 
   /** Noms des profils de format intégrés (tant qu'ils n'ont pas été renommés). */
@@ -652,6 +713,7 @@ export const fr = {
     logfmt: 'logfmt (clé=valeur)',
     cri: 'Kubernetes CRI (containerd, CRI-O)',
     'journald-export': 'journald (journalctl -o export)',
+    'cpu-profile': 'Profil CPU (speedscope, Chrome trace)',
     access: 'Accès HTTP (Nginx / Apache)',
     'journalctl-short': 'journalctl -o short-iso / rsyslog (date ISO)',
     syslog: 'Syslog BSD (RFC 3164)',
@@ -666,7 +728,7 @@ export const fr = {
     verbose: 'Debug et trace atténués',
     sql: 'Requêtes SQL',
     slow: 'Durées ≥ 1 seconde',
-    'slow-spans': 'Spans lents (> 500 ms)',
+    'slow-spans': 'Spans et requêtes SQL lents (> 500 ms)',
     'http-errors': 'Erreurs HTTP (4xx, 5xx)',
   },
 
@@ -691,6 +753,12 @@ export const fr = {
     accessDenied: 'Accès refusé : {subject} est hors des dossiers autorisés',
     unauthorized: 'Jeton d’accès absent ou incorrect',
     cancelled: 'Ouverture annulée',
+    profilerNotFound: 'Compagnon {subject} introuvable',
+    profilerFailed: 'Le profileur .NET a échoué',
+    ingestDisabled:
+      'Activez la réception HTTP (Réglages → Réception réseau) : le profileur y envoie ses piles',
+    profilerUnavailable:
+      'Le profileur .NET se lance depuis l’application de bureau, ou en ligne de commande sur le serveur',
     unknown: 'Erreur inattendue',
     withDetail: '{message} : {detail}',
   },

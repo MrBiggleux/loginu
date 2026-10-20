@@ -3,11 +3,13 @@
 //! découpage en colonnes, fusion chronologique de plusieurs sources, recherche et
 //! filtres. Indépendant de l'interface, et testable seul.
 
+pub mod cpu_profile;
 mod detect;
 pub mod encoding;
 pub mod engine;
 pub mod error;
 pub mod export;
+pub mod flame;
 pub mod folder;
 mod formats;
 pub mod group;
@@ -25,6 +27,7 @@ pub use detect::detect_format;
 pub use engine::{Engine, UpdateEvent, ViewInfo};
 pub use error::{Error, ErrorCode};
 pub use export::{ExportFormat, Span};
+pub use flame::{EndpointStats, FlameMode, FlameNode, FlameProfile, SpanRef};
 pub use group::{GroupInfo, GroupOrder, GroupPosition, GroupSpec};
 pub use parser::{Column, ColumnKind, CustomColumn, FormatKind, ParserConfig, RAW_SOURCE};
 pub use query::{ColumnFilter, FilterOp, Query, LINE_COLUMN, TEXT_COLUMN, TIME_COLUMN};

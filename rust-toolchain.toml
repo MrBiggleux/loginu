@@ -1,0 +1,7 @@
+# Toolchain Rust du projet. rustup l'installe au premier `cargo` ou `npm run app`, même sur
+# une machine où aucune toolchain par défaut n'est configurée (rustup installé par winget,
+# par exemple) : sans elle, `tauri dev` s'arrêtait sur une erreur peu parlante.
+[toolchain]
+channel = "stable"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

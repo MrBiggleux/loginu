@@ -5,6 +5,7 @@ import { formatCount } from '../lib/text';
 import type { StreamInfo } from '../lib/types';
 import { forgetStream, useStreams } from '../store/streams';
 import { useViews, type ViewTab } from '../store/views';
+import { ProfilerMenu } from './panels/ProfilerMenu';
 
 /** Un flux est « actif » s'il a reçu des évènements dans les dernières secondes. */
 const LIVE_MS = 5_000;
@@ -25,6 +26,8 @@ export function StreamList({ tab }: { tab?: ViewTab }) {
       <header>
         <Radio size={13} className={status ? 'listening' : undefined} />
         <h2>{t('ingest.streams')}</h2>
+        {/* Profileur .NET : ses piles arrivent par la réception HTTP, comme un flux. */}
+        {status?.http && <ProfilerMenu />}
       </header>
       {shown.length === 0 && address && (
         <p className="waiting">{t('ingest.waiting', { address })}</p>

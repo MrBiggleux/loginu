@@ -8,7 +8,8 @@ Voir docs/ARCHITECTURE.md.
   `src/lib/backend/index.ts` ; garder `tauri.ts` et `demo.ts` alignés sur les commandes Rust.
 - Vérifications : `npm run format:check && npm run lint && npm run typecheck && npm test` et
   `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-  (sous Linux, `src-tauri` exige `dist/` : `mkdir -p dist && touch dist/index.html`).
+  (sous Linux, `src-tauri` exige `dist/` : `mkdir -p dist && touch dist/index.html`), et
+  `dotnet test dotnet/Loggy.sln` pour les compagnons .NET (`dotnet/`).
 - Textes de l'interface, commentaires et docs en français.
 - Titres de PR / commits en Conventional Commits (release-please).
 - Ne jamais ajouter de logs réels au dépôt ; `samples/` contient des exemples fictifs.

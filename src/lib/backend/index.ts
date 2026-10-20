@@ -17,7 +17,11 @@ import type {
   Query,
   Related,
   Trace,
+  FlameMode,
+  FlameProfile,
   StreamInfo,
+  DotnetProcess,
+  ProfilerSession,
   SourceSpec,
   UpdateEvent,
   ValueCount,
@@ -60,6 +64,15 @@ export interface Backend {
   stopIngest(): Promise<void>;
   listStreams(): Promise<StreamInfo[]>;
   removeStream(name: string): Promise<boolean>;
+  /**
+   * Profileur .NET en direct (application de bureau) : le compagnon `loggy-dotnet` (chemin
+   * `path`, vide : celui du PATH) liste les processus .NET et s'attache à l'un d'eux ; ses
+   * piles arrivent par la réception HTTP dans le flux de la session.
+   */
+  profilerProcesses(path: string): Promise<DotnetProcess[]>;
+  profilerStart(path: string, pid: number, name: string): Promise<ProfilerSession>;
+  profilerStop(pid: number): Promise<void>;
+  profilerSessions(): Promise<ProfilerSession[]>;
   /** Avancement des lectures en cours (barre de progression des ouvertures). */
   progress(): Promise<Progress>;
   /**
@@ -95,6 +108,11 @@ export interface Backend {
   related(id: number, source: number, index: number, limit: number): Promise<Related | null>;
   /** Trace de l'évènement : spans et logs de même `traceId` (`null` : pas d'identifiant). */
   trace(id: number, source: number, index: number, limit: number): Promise<Trace | null>;
+  /**
+   * Profil de la vue filtrée : spans cumulés par chemin d'appel et par endpoint, ou piles
+   * échantillonnées (colonne `frames`). `mode` absent : les spans s'il y en a.
+   */
+  flame(id: number, mode?: FlameMode): Promise<FlameProfile>;
   /**
    * Valeurs les plus fréquentes d'une colonne, sur toute la vue ou la vue filtrée ;
    * `search` : seulement celles qui le contiennent (sans tenir compte de la casse).

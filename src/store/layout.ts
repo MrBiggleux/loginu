@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 /** Panneaux disponibles (voir components/dock/panels.tsx). */
-export type PanelId = 'sources' | 'detail' | 'stats' | 'trace';
+export type PanelId = 'sources' | 'detail' | 'stats' | 'trace' | 'profile';
 /**
  * Zones d'ancrage : à gauche, à droite, sous la grille (`bottom`, largeur partagée avec la
  * grille, entre les zones latérales) et en bas de la fenêtre (`footer`, toute la largeur,
@@ -10,7 +10,7 @@ export type PanelId = 'sources' | 'detail' | 'stats' | 'trace';
  */
 export type DockSide = 'left' | 'right' | 'bottom' | 'footer';
 
-export const PANEL_IDS: PanelId[] = ['sources', 'detail', 'stats', 'trace'];
+export const PANEL_IDS: PanelId[] = ['sources', 'detail', 'stats', 'trace', 'profile'];
 export const DOCK_SIDES: DockSide[] = ['left', 'right', 'bottom', 'footer'];
 
 /** Zones du bas : groupes côte à côte, taille = hauteur. */
@@ -109,7 +109,8 @@ const defaultAreas = (): Areas => ({
   left: { groups: [group(['sources'])], size: 300 },
   right: { groups: [group(['stats'], false)], size: 340 },
   bottom: { groups: [group(['detail', 'trace'], false)], size: 250 },
-  footer: { groups: [], size: 220 },
+  // Profil : le flame graph a besoin de largeur.
+  footer: { groups: [group(['profile'], false)], size: 280 },
 });
 
 export const DEFAULT_DETAIL_SPLIT: Record<DetailLayout, number> = { beside: 0.34, stacked: 0.4 };

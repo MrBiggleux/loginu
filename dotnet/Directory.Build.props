@@ -1,0 +1,19 @@
+<Project>
+  <!-- Réglages communs aux projets .NET de Loggy (compagnon de profilage, intégrations). -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Authors>MrBiggleux</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/MrBiggleux/loggy</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/MrBiggleux/loggy</PackageProjectUrl>
+    <Version>0.1.0</Version>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)nupkg</PackageOutputPath>
+    <!-- Messages des analyseurs en anglais, commentaires en français : pas d'avertissement
+         sur la langue des chaînes. -->
+    <NoWarn>$(NoWarn);CA1303</NoWarn>
+  </PropertyGroup>
+</Project>

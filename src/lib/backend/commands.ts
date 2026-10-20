@@ -12,6 +12,7 @@ type EngineCommands = Pick<
   | 'setCorrelation'
   | 'related'
   | 'trace'
+  | 'flame'
   | 'listStreams'
   | 'removeStream'
   | 'classifyPaths'
@@ -60,6 +61,7 @@ export const engineCommands = (call: Call): EngineCommands => ({
   setCorrelation: (names) => call('set_correlation', { names }),
   related: (id, source, index, limit) => call('related', { id, source, index, limit }),
   trace: (id, source, index, limit) => call('trace', { id, source, index, limit }),
+  flame: (id, mode) => call('flame', { id, mode: mode ?? null }),
   listStreams: () => call('list_streams'),
   removeStream: (name) => call('remove_stream', { name }),
   classifyPaths: (paths) => call('classify_paths', { paths }),
