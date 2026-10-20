@@ -32,9 +32,28 @@ updates:
     groups:
       nuget:
         patterns: ['*']
+    ignore:
+      # Les bibliothèques publiées (Loggy.Sql, Loggy.EntityFrameworkCore) référencent la plus
+      # petite version prise en charge : l'imposer plus haute mettrait à niveau EF Core ou
+      # System.* chez l'utilisateur (un fournisseur EF Core 8, Npgsql par exemple, casse avec
+      # EF Core 9). Les correctifs restent proposés ; le test Sqlite suit la même version.
+      - dependency-name: 'Microsoft.EntityFrameworkCore*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'System.*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
     commit-message:
       prefix: ci
+    # Une seule PR par mois pour toutes les actions.
+    groups:
+      actions:
+        patterns: ['*']
+    ignore:
+      # tauri-action v1 réécrit le nom et le texte des releases existantes : sans
+      # `releaseBody`, il effacerait les notes écrites par release-please. À reprendre en
+      # même temps que la publication des installateurs.
+      - dependency-name: tauri-apps/tauri-action
+        update-types: ['version-update:semver-major']
