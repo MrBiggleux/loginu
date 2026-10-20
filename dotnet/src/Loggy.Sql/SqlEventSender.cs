@@ -1,11 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace Loggy.Sql
@@ -23,7 +23,9 @@ namespace Loggy.Sql
     /// </summary>
     public sealed class SqlEventSender : IDisposable
     {
-        private readonly Channel<SqlEvent> _queue;
+        private readonly ConcurrentQueue<SqlEvent> _queue = new ConcurrentQueue<SqlEvent>();
+        private readonly int _capacity;
+        private int _count;
         private readonly LoggySqlOptions _options;
         private readonly IReadOnlyList<ISqlEventTarget> _targets;
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
@@ -34,11 +36,7 @@ namespace Loggy.Sql
         {
             _options = options;
             _targets = targets ?? DefaultTargets(options);
-            _queue = Channel.CreateBounded<SqlEvent>(new BoundedChannelOptions(Math.Max(16, options.QueueCapacity))
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = true,
-            });
+            _capacity = Math.Max(16, options.QueueCapacity);
             _loop = Task.Run(RunAsync);
         }
 
@@ -51,7 +49,9 @@ namespace Loggy.Sql
             {
                 return;
             }
-            if (!_queue.Writer.TryWrite(e))
+            _queue.Enqueue(e);
+            // Pleine : le plus ancien est abandonné, l'application n'attend jamais.
+            if (Interlocked.Increment(ref _count) > _capacity && TryTake(out _))
             {
                 Interlocked.Increment(ref _dropped);
             }
@@ -61,11 +61,21 @@ namespace Loggy.Sql
         public async Task FlushAsync()
         {
             var lines = new List<string>();
-            while (_queue.Reader.TryRead(out var e))
+            while (TryTake(out var e))
             {
                 lines.Add(SqlEventJson.Write(e, _options));
             }
             await SendAsync(lines, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        private bool TryTake(out SqlEvent e)
+        {
+            if (!_queue.TryDequeue(out e!))
+            {
+                return false;
+            }
+            Interlocked.Decrement(ref _count);
+            return true;
         }
 
         private async Task RunAsync()
@@ -81,7 +91,7 @@ namespace Loggy.Sql
                 {
                     break;
                 }
-                while (lines.Count < 5000 && _queue.Reader.TryRead(out var e))
+                while (lines.Count < 5000 && TryTake(out var e))
                 {
                     lines.Add(SqlEventJson.Write(e, _options));
                 }

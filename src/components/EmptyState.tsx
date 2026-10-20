@@ -1,5 +1,15 @@
-import { FolderOpen, FolderSearch, Layers, Radio, Regex, Palette, BookOpen } from 'lucide-react';
+import {
+  FolderOpen,
+  FolderSearch,
+  Layers,
+  Radio,
+  Regex,
+  Palette,
+  BookOpen,
+  Plug,
+} from 'lucide-react';
 import { useHelp } from '../store/help';
+import { useDotnet } from '../store/dotnet';
 import { Fragment, useState } from 'react';
 import { useT } from '../i18n';
 import { backend } from '../lib/backend';
@@ -38,6 +48,15 @@ export function EmptyState({ intoTab = false }: { intoTab?: boolean }) {
             <button className="btn" onClick={() => openFolder(intoTab)}>
               <FolderSearch size={15} /> {t('empty.chooseFolder')}
             </button>
+            {backend.kind !== 'server' && (
+              <button
+                className="btn"
+                title={t('dotnet.hint')}
+                onClick={() => useDotnet.getState().show('launch')}
+              >
+                <Plug size={15} /> {t('dotnet.button')}
+              </button>
+            )}
           </div>
           <div className="features">
             <span className="chip">

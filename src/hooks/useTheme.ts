@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { themeFor, type ThemeKind } from '../lib/themes';
 import { FONT_STACKS, ROW_HEIGHT_FACTOR, useSettings } from '../store/settings';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -14,22 +15,36 @@ function useSystemDark() {
   );
 }
 
-/** Applique les réglages d'apparence sous forme de variables CSS sur `<html>`. */
-export function useTheme() {
-  const { theme, accent, fontSize, fontFamily, density } = useSettings();
+/** Famille affichée : celle du mode choisi, ou celle du système. */
+export function useThemeKind(): ThemeKind {
+  const theme = useSettings((s) => s.theme);
   const systemDark = useSystemDark();
-  const resolved = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+  return theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+}
 
-  useEffect(() => {
+/**
+ * Applique les réglages d'apparence sur `<html>` : thème (`data-palette`, `data-kind`, voir
+ * styles/themes.css) et variables CSS. Renvoie la famille affichée (clair ou sombre).
+ */
+export function useTheme(): ThemeKind {
+  const { lightTheme, darkTheme, accent, fontSize, fontFamily, density } = useSettings();
+  const kind = useThemeKind();
+  const palette = themeFor(kind, kind === 'dark' ? darkTheme : lightTheme);
+
+  // Avant l'affichage (astuce React : `useLayoutEffect`), pour ne jamais montrer un
+  // instant l'ancien thème.
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = resolved;
-    root.style.setProperty('--accent', accent);
+    root.dataset.kind = kind;
+    root.dataset.palette = palette;
+    if (accent) root.style.setProperty('--accent', accent);
+    else root.style.removeProperty('--accent');
     root.style.setProperty('--log-size', `${fontSize}px`);
     root.style.setProperty('--font-log', FONT_STACKS[fontFamily] ?? FONT_STACKS.system);
     root.style.setProperty('--row-height', `${rowHeight(fontSize, density)}px`);
-  }, [resolved, accent, fontSize, fontFamily, density]);
+  }, [kind, palette, accent, fontSize, fontFamily, density]);
 
-  return resolved;
+  return kind;
 }
 
 export const rowHeight = (fontSize: number, density: keyof typeof ROW_HEIGHT_FACTOR) =>

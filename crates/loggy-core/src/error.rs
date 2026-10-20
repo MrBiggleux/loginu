@@ -36,6 +36,8 @@ pub enum ErrorCode {
     ProfilerNotFound,
     /// Profileur .NET : le compagnon a échoué (détail : son message).
     ProfilerFailed,
+    /// Compagnon .NET livré, mais pas d'hôte `dotnet` pour le lancer (runtime .NET absent).
+    DotnetNotFound,
     /// La réception HTTP est désactivée : le profileur ne peut rien envoyer.
     IngestDisabled,
 }
@@ -106,6 +108,7 @@ impl fmt::Display for Error {
             ErrorCode::Cancelled => "cancelled",
             ErrorCode::ProfilerNotFound => "loggy-dotnet profiler not found",
             ErrorCode::ProfilerFailed => "loggy-dotnet profiler failed",
+            ErrorCode::DotnetNotFound => ".NET runtime not found",
             ErrorCode::IngestDisabled => "HTTP reception is disabled",
         };
         f.write_str(message)?;

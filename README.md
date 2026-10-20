@@ -117,9 +117,16 @@
   d'administrateur) et envoie ses piles d'appels à Loggy ; le panneau Profil en montre le flame
   graph, à côté des logs et des traces de la même période. Lancé depuis Loggy (**Profiler
   .NET**) ou en ligne de commande vers un `loggy-server`.
-- **Requêtes SQL d'Entity Framework** : les bibliothèques `Loggy.EntityFrameworkCore` et
-  `Loggy.EntityFramework6` ([dotnet/](dotnet/README.md)) envoient chaque requête (SQL,
-  paramètres masquables, durée, lignes, erreur, `traceId`) ; requêtes lentes mises en
+- **Requêtes SQL d'Entity Framework, sans modifier l'application** : l'assistant
+  **Application .NET** lance une application .NET 6+ (projet, DLL ou exécutable) avec le
+  startup hook livré avec Loggy — ses requêtes EF Core et EF6, sa sortie console et, au besoin,
+  son profil CPU arrivent dans des flux —, donne les variables d'environnement à poser pour
+  Visual Studio, IIS ou un service, et installe l'intercepteur EF6 d'une application .NET
+  Framework (deux DLL sans dépendance, déclarées dans son `web.config`, avec sauvegarde). Loggy
+  exécute lui-même les commandes du compagnon `loggy-dotnet`, livré avec l'application. Dans le
+  code, les bibliothèques `Loggy.EntityFrameworkCore` et `Loggy.EntityFramework6`
+  ([dotnet/](dotnet/README.md)) font de même. Chaque requête porte son SQL, ses paramètres
+  (masquables), sa durée, ses lignes, son erreur et son `traceId` ; requêtes lentes mises en
   évidence, SQL mis en forme et coloré dans le panneau Détail.
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
@@ -141,7 +148,14 @@
   complet ou d'une autre colonne, puis filtrez dessus.
 - **Mise en forme conditionnelle** : couleur, fond, barre latérale, gras, italique, barré,
   atténué ; sur la ligne ou la cellule, selon une condition sur une colonne.
-- **Personnalisable** : thème clair/sombre/système, couleur d'accent, densité, police, taille.
+- **Thèmes complets** : Loggy, Darcula et IntelliJ (JetBrains), One Dark, Nord, Solarized et
+  GitHub, en clair et en sombre (surfaces, texte, niveaux, coloration syntaxique) ; mode
+  système, clair ou sombre, avec un thème de chaque famille au choix ; couleur d'accent,
+  densité, police, taille.
+- **Coloration syntaxique** du panneau Détail : JSON, piles d'appels .NET, Java, JavaScript et
+  Python (cadres des bibliothèques atténués, méthodes de l'application en évidence),
+  exceptions, niveaux, dates, GUID, nombres, chemins et URL — une passe linéaire, bornée, sans
+  effet sur la grille.
 - **Raccourcis clavier adaptés au système** : ⌘ sur macOS (⌘O, ⌘T, ⌘F, ⌘,), Ctrl sous
   Windows et Linux.
 - **Multilingue** : français et anglais (langue du système par défaut, choix dans les

@@ -15,8 +15,10 @@ import { BusyIndicator } from './components/BusyIndicator';
 import { TooltipLayer } from './components/TooltipLayer';
 import { ServerFileBrowser } from './components/ServerFileBrowser';
 import { HelpDialog } from './components/help/HelpDialog';
+import { DotnetDialog } from './components/dotnet/DotnetDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useHelp } from './store/help';
+import { useDotnet } from './store/dotnet';
 import { useLayout } from './store/layout';
 
 export function App() {
@@ -26,6 +28,7 @@ export function App() {
   const pollInterval = useSettings((s) => s.pollInterval);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const helpOpen = useHelp((s) => s.open);
+  const dotnetOpen = useDotnet((s) => s.open);
   // Mode focus : seulement pour un onglet qui affiche des évènements.
   const canFocus = !!tab && tab.sources.length > 0;
   const focus = useLayout((s) => s.focus) && canFocus;
@@ -113,6 +116,11 @@ export function App() {
       {helpOpen && (
         <ErrorBoundary what="help" onDismiss={closeBrokenHelp}>
           <HelpDialog />
+        </ErrorBoundary>
+      )}
+      {dotnetOpen && (
+        <ErrorBoundary what="help" onDismiss={() => useDotnet.getState().close()}>
+          <DotnetDialog />
         </ErrorBoundary>
       )}
       <Toasts />

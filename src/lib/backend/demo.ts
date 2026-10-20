@@ -25,6 +25,7 @@ import type {
   FlameProfile,
   StreamInfo,
   ProfilerSession,
+  LaunchSession,
   SourceInfo,
   SourceSpec,
   UpdateEvent,
@@ -421,6 +422,7 @@ function generate(kind: string, count: number, from: number) {
   if (kind === 'stream') return generateClef(count, from);
   if (kind === 'otel') return generateSpans(count, from);
   if (kind === 'cpu') return generateCpuSamples(count, from);
+  if (kind === 'sql') return generateSql(count, from);
   const app = APPS[kind] ?? APPS.application;
   const lines: string[] = [];
   let time = from;
@@ -445,8 +447,14 @@ function generate(kind: string, count: number, from: number) {
     );
     if (level === 'ERROR' && Math.random() < 0.6) {
       lines.push(
-        'System.NullReferenceException: Object reference not set to an instance of an object.',
-        '   at Acme.Orders.OrderService.Process(Int32 id) in OrderService.cs:line 88',
+        'System.InvalidOperationException: Order could not be processed',
+        ' ---> System.NullReferenceException: Object reference not set to an instance of an object.',
+        '   at Acme.Orders.PricingService.Compute(Order order) in C:\\src\\Acme.Orders\\PricingService.cs:line 42',
+        '   at Acme.Orders.OrderService.Process(Int32 id) in C:\\src\\Acme.Orders\\OrderService.cs:line 88',
+        '   --- End of inner exception stack trace ---',
+        '   at Acme.Orders.OrderService.Process(Int32 id) in C:\\src\\Acme.Orders\\OrderService.cs:line 95',
+        '   at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.Execute(ActionContext context)',
+        '   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTask)',
       );
     }
   }
@@ -532,6 +540,58 @@ function generateCpuSamples(count: number, from: number) {
     }
   }
   return { lines: lines.slice(0, count), time };
+}
+
+/** Requêtes SQL d'EF Core, comme les envoie le startup hook de `loggy-dotnet run`. */
+function generateSql(count: number, from: number) {
+  const lines: string[] = [];
+  let time = from;
+  const queries: [string, string, Record<string, string>][] = [
+    [
+      'SELECT "o"."Id", "o"."Customer", "o"."Total" FROM "Orders" AS "o" WHERE "o"."Customer" = @__name_0 ORDER BY "o"."Id"',
+      'LinqQuery',
+      { '@__name_0': 'alice' },
+    ],
+    [
+      'SELECT COUNT(*) FROM "Orders" AS "o" WHERE "o"."Status" = @__status_0',
+      'LinqQuery',
+      { '@__status_0': 'Pending' },
+    ],
+    [
+      'INSERT INTO "Orders" ("Customer", "Total") VALUES (@p0, @p1) RETURNING "Id";',
+      'SaveChanges',
+      { '@p0': 'bob', '@p1': '40.0' },
+    ],
+    [
+      'UPDATE "Users" SET "PasswordHash" = @p0 WHERE "Id" = @p1;',
+      'SaveChanges',
+      { '@p0': '***', '@p1': '12' },
+    ],
+  ];
+  for (let i = 0; i < count; i++) {
+    time += Math.floor(Math.random() * 1200);
+    const [sql, commandSource, parameters] = pick(queries);
+    const slow = Math.random() < 0.08;
+    const duration = slow ? 500 + Math.random() * 900 : 0.4 + Math.random() * 25;
+    lines.push(
+      JSON.stringify({
+        timestamp: new Date(time).toISOString(),
+        level: slow ? 'WARN' : 'INFO',
+        logger: 'ShopContext',
+        message: sql,
+        type: 'sql',
+        operation: 'db',
+        duration: Number(duration.toFixed(3)),
+        rows: sql.startsWith('SELECT COUNT') ? 0 : 1 + Math.floor(Math.random() * 20),
+        kind: 'Reader',
+        context: 'ShopContext',
+        database: 'shop',
+        commandSource,
+        parameters,
+      }),
+    );
+  }
+  return { lines, time };
 }
 
 function generateSpans(count: number, from: number) {
@@ -743,7 +803,9 @@ const kindOf = (path: string) =>
       ? 'otel'
       : path.includes('profile-')
         ? 'cpu'
-        : 'stream'
+        : path.includes('sql-')
+          ? 'sql'
+          : 'stream'
     : /\.cpuprofile$|speedscope|\.trace\.json$/.test(path)
       ? 'cpu'
       : path.includes('gateway')
@@ -754,6 +816,7 @@ const kindOf = (path: string) =>
 let ingest: IngestStatus | null = null;
 const demoStreams = new Map<string, StreamInfo>();
 const demoProfilers = new Map<number, ProfilerSession>();
+const demoLaunches = new Map<number, LaunchSession>();
 
 const demoStream = (
   name: string,
@@ -1189,6 +1252,66 @@ export const demoBackend: Backend = {
   },
 
   profilerSessions: async () => later([...demoProfilers.values()]),
+
+  // Applications .NET lancées (simulées) : un flux SQL, et la console si demandée.
+  async dotnetLaunch(_path, request) {
+    if (!ingest?.http) throw { code: 'ingestDisabled' };
+    const name = baseName(request.target).replace(/\.(csproj|dll|exe)$/i, '');
+    const session: LaunchSession = {
+      id: demoLaunches.size + 1,
+      name,
+      target: request.target,
+      source: `sql-${name}`,
+      console: request.console ? `console-${name}` : null,
+      running: true,
+      message: `[loggy] dotnet run --project ${request.target} : requêtes SQL → sql-${name}`,
+    };
+    demoLaunches.set(session.id, session);
+    demoStreams.set(session.source, demoStream(session.source, 'http', '127.0.0.1:53300'));
+    if (session.console)
+      demoStreams.set(session.console, demoStream(session.console, 'http', '127.0.0.1:53301'));
+    return later(session);
+  },
+
+  async dotnetLaunchStop(id) {
+    demoLaunches.delete(id);
+  },
+
+  dotnetLaunches: async () => later([...demoLaunches.values()]),
+
+  async dotnetEnv(_path, shell) {
+    if (!ingest?.http) throw { code: 'ingestDisabled' };
+    const hook = 'C:\\Program Files\\Loggy\\dotnet\\hook\\Loggy.StartupHook.dll';
+    const vars: [string, string][] = [
+      ['DOTNET_STARTUP_HOOKS', hook],
+      ['LOGGY_URL', 'http://127.0.0.1:5341/'],
+    ];
+    const text = {
+      powershell: vars.map(([k, v]) => `$env:${k} = "${v}"`).join('\n'),
+      cmd: vars.map(([k, v]) => `set ${k}=${v}`).join('\n'),
+      bash: vars.map(([k, v]) => `export ${k}='${v}'`).join('\n'),
+      launchSettings: `"environmentVariables": ${JSON.stringify(Object.fromEntries(vars), null, 2)}`,
+    }[shell];
+    return later(text);
+  },
+
+  async dotnetEf6(_path, action, target, dryRun) {
+    if (!ingest?.http) throw { code: 'ingestDisabled' };
+    const bin = target.endsWith('.config') ? target.replace(/[^\\/]+$/, '') : `${target}\\bin`;
+    return later(
+      action === 'uninstall'
+        ? `Intercepteur retiré de ${target}\\web.config.\nLoggy.EntityFramework6.dll et Loggy.Sql.dll retirés de ${bin}.`
+        : [
+            `Intercepteur déclaré dans ${target}\\web.config → http://127.0.0.1:5341/.`,
+            dryRun
+              ? `Simulation : rien n'est modifié (Loggy.EntityFramework6.dll, Loggy.Sql.dll seraient copiés dans ${bin}).`
+              : `Loggy.EntityFramework6.dll et Loggy.Sql.dll copiés dans ${bin}.\nSauvegarde : ${target}\\web.config.loggy.bak.\nLe site redémarre de lui-même (web.config modifié).`,
+          ].join('\n'),
+    );
+  },
+
+  pickDotnetTarget: async (kind) =>
+    kind === 'app' ? 'C:\\src\\Acme.Shop\\Acme.Shop.csproj' : 'C:\\inetpub\\Acme.Legacy',
 
   async listStreams() {
     const now = Date.now();

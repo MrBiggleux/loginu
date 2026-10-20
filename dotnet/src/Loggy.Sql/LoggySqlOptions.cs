@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Loggy.Sql
@@ -45,6 +46,49 @@ namespace Loggy.Sql
 
         /// <summary>Filtre : `false` ignore la requête (par exemple les requêtes de santé).</summary>
         public Func<SqlEvent, bool>? Filter { get; set; }
+
+        /// <summary>Adresse par défaut : la réception HTTP de l'application de bureau.</summary>
+        public static readonly Uri DefaultLoggyUrl = new Uri("http://localhost:5341");
+
+        /// <summary>
+        /// Options lues dans les variables d'environnement, pour un branchement sans code
+        /// (startup hook lancé par `loggy-dotnet run`, intercepteur EF6 déclaré dans le .config) :
+        /// `LOGGY_URL` (défaut http://localhost:5341 ; `off` : pas d'envoi HTTP), `LOGGY_TOKEN`,
+        /// `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`, `LOGGY_SQL_VALUES` (`false` : valeurs
+        /// des paramètres masquées).
+        /// </summary>
+        public static LoggySqlOptions FromEnvironment(string? loggyUrl = null, string? source = null)
+        {
+            string? Env(string name)
+            {
+                var value = Environment.GetEnvironmentVariable(name);
+                return string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
+            }
+            var url = string.IsNullOrWhiteSpace(loggyUrl) ? Env("LOGGY_URL") : loggyUrl!.Trim();
+            var options = new LoggySqlOptions
+            {
+                Token = Env("LOGGY_TOKEN"),
+                Source = string.IsNullOrWhiteSpace(source) ? Env("LOGGY_SOURCE") : source,
+                FilePath = Env("LOGGY_FILE"),
+            };
+            if (url == null)
+            {
+                options.LoggyUrl = DefaultLoggyUrl;
+            }
+            else if (!string.Equals(url, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                options.LoggyUrl = new Uri(url, UriKind.Absolute);
+            }
+            if (Env("LOGGY_SLOW_MS") is string slow && double.TryParse(slow, NumberStyles.Float, CultureInfo.InvariantCulture, out var ms) && ms > 0)
+            {
+                options.SlowQueryThreshold = TimeSpan.FromMilliseconds(ms);
+            }
+            if (Env("LOGGY_SQL_VALUES") is string values)
+            {
+                options.IncludeParameterValues = !(values == "0" || string.Equals(values, "false", StringComparison.OrdinalIgnoreCase));
+            }
+            return options;
+        }
 
         /// <summary>Nom du flux effectif : <see cref="Source"/>, ou `sql-` suivi du nom du programme.</summary>
         public string SourceName => string.IsNullOrWhiteSpace(Source)

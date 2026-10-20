@@ -20,3 +20,7 @@ dotnet/**/bin/
 dotnet/**/obj/
 dotnet/nupkg/
 *.nettrace
+
+# Compagnon .NET publié pour les installateurs (npm run dotnet:bundle)
+src-tauri/resources/dotnet/*
+!src-tauri/resources/dotnet/README.md

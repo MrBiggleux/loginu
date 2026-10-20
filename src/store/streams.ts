@@ -77,3 +77,38 @@ export async function forgetStream(name: string) {
   await backend.removeStream(name);
   await refresh();
 }
+
+/** Attente de la réception (démarrage de l'écoute, premier évènement d'un flux). */
+const WAIT_STEP_MS = 250;
+
+/**
+ * Réception HTTP active, pour les fonctions .NET qui y envoient leurs données : activée
+ * (dans les réglages) si besoin. Renvoie `false` si elle n'a pas pu démarrer (port pris…).
+ */
+export async function ensureHttpIngest(): Promise<boolean> {
+  if (useStreams.getState().status?.http) return true;
+  const { ingest, set } = useSettings.getState();
+  set({ ingest: { ...ingest, enabled: true, http: true } });
+  for (let waited = 0; waited < 5000; waited += WAIT_STEP_MS) {
+    if (useStreams.getState().status?.http) return true;
+    await new Promise((r) => setTimeout(r, WAIT_STEP_MS));
+  }
+  return !!useStreams.getState().status?.http;
+}
+
+/** Ouvre un flux dans une vue dès qu'il existe (premiers évènements reçus). */
+export async function openStreamWhenReady(source: string, timeoutMs = 20_000) {
+  const path = `stream://${source}`;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const streams = await backend.listStreams().catch(() => []);
+    if (streams.some((s) => s.path === path)) {
+      const views = useViews.getState();
+      if (!views.tabs.some((tab) => tab.sources.some((s) => s.path === path)))
+        await views.openPaths([path]);
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 2 * WAIT_STEP_MS));
+  }
+  return false;
+}

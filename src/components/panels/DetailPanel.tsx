@@ -28,7 +28,7 @@ import {
   type DockSide,
 } from '../../store/layout';
 import { useViews, type ViewTab } from '../../store/views';
-import { Highlighted } from '../LogTable';
+import { SyntaxText } from '../SyntaxText';
 
 const WINDOWS = [5, 30, 120];
 /** Largeur minimale (px) pour afficher les propriétés à côté du message. */
@@ -179,7 +179,9 @@ function Detail({
               <span className="key" title={f.name}>
                 {columnLabel(f.name, t)}
               </span>
-              <span className="value">{f.value}</span>
+              <span className="value">
+                <SyntaxText text={f.value} />
+              </span>
             </div>
           ))}
         </div>
@@ -192,13 +194,13 @@ function Detail({
               <details className="detail-raw-toggle">
                 <summary>{t('detail.raw')}</summary>
                 <pre className="detail-raw">
-                  <Highlighted text={detail.raw} ranges={detail.highlights} />
+                  <SyntaxText text={detail.raw} ranges={detail.highlights} />
                 </pre>
               </details>
             </>
           ) : (
             <pre className="detail-raw">
-              <Highlighted text={detail.raw} ranges={detail.highlights} />
+              <SyntaxText text={detail.raw} ranges={detail.highlights} />
             </pre>
           )}
           <RelatedEvents tab={tab} detail={detail} />

@@ -154,6 +154,19 @@ export function httpBackend(info: ServerInfo): Backend {
     },
     profilerStop: async () => undefined,
     profilerSessions: async () => [],
+    // Fonctions .NET : celles de l'application de bureau (le serveur n'a pas de compagnon).
+    dotnetLaunch: async () => {
+      throw { code: 'profilerUnavailable' };
+    },
+    dotnetLaunchStop: async () => undefined,
+    dotnetLaunches: async () => [],
+    dotnetEnv: async () => {
+      throw { code: 'profilerUnavailable' };
+    },
+    dotnetEf6: async () => {
+      throw { code: 'profilerUnavailable' };
+    },
+    pickDotnetTarget: async () => null,
 
     async onUpdate(handler) {
       const url = `/api/updates${token ? `?token=${encodeURIComponent(token)}` : ''}`;

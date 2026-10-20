@@ -41,6 +41,8 @@ function blockText(block: HelpBlock): string {
       return `${block.title ?? ''} ${block.code}`;
     case 'table':
       return [...block.head, ...block.rows.flat()].join(' ');
+    case 'action':
+      return block.label;
     case 'shortcuts':
       return '';
   }

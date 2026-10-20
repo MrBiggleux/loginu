@@ -212,6 +212,34 @@ export interface ProfilerSession {
   message: string;
 }
 
+/** Application .NET à lancer avec Loggy (startup hook : requêtes SQL sans modifier son code). */
+export interface LaunchRequest {
+  /** Projet (.csproj ou son dossier), DLL ou exécutable. */
+  target: string;
+  args: string[];
+  /** Envoie aussi la sortie console (flux `console-<nom>`). */
+  console: boolean;
+  /** Profile aussi le CPU (flux `profile-<nom>-<pid>`). */
+  profile: boolean;
+}
+
+/** Application .NET lancée par Loggy (`loggy-dotnet run`). */
+export interface LaunchSession {
+  id: number;
+  name: string;
+  target: string;
+  /** Flux des requêtes SQL. */
+  source: string;
+  /** Flux de la sortie console, si demandée. */
+  console: string | null;
+  running: boolean;
+  /** Dernières lignes du compagnon (démarrage, fin, erreurs). */
+  message: string;
+}
+
+/** Syntaxe des variables d'environnement (`loggy-dotnet env`). */
+export type EnvShell = 'powershell' | 'cmd' | 'bash' | 'launchSettings';
+
 /** Flux reçu par le réseau (HTTP, UDP, syslog, OpenTelemetry). */
 export interface StreamInfo {
   name: string;

@@ -392,8 +392,62 @@ export const en: Messages = {
     started: 'Profiling {name}: the view opens with the first stacks.',
     note: 'EventPipe sampling (.NET Core 3 and later), sent through HTTP reception.',
     learnMore: 'Learn more',
-    install: 'Install the companion (.NET 8 SDK, from the Loggy repository):',
+    install:
+      'The companion is missing from this installation: publish it (npm run dotnet:bundle), or install the .NET tool:',
     path: 'or set its path',
+  },
+
+  dotnet: {
+    button: '.NET application',
+    hint: 'Entity Framework SQL queries, console and profile of a .NET application, without changing its code',
+    title: 'Connect a .NET application',
+    subtitle:
+      'Loggy runs the commands for you: nothing to install in the application, no code to write.',
+    tabs: {
+      launch: 'Launch',
+      env: 'Visual Studio, IIS, service',
+      ef6: '.NET Framework (EF6)',
+    },
+    launch: {
+      intro:
+        'Pick the project, DLL or executable of a .NET 6+ application: Loggy launches it with its startup hook, and its EF Core and EF6 queries arrive in a stream.',
+      target: 'Application',
+      placeholder: 'C:\\src\\MyApi\\MyApi.csproj',
+      file: 'File…',
+      folder: 'Folder…',
+      args: 'Arguments',
+      argsPlaceholder: '--urls http://localhost:5000',
+      console: 'Console output',
+      consoleHint: 'Console messages, in their own stream',
+      profile: 'CPU profile',
+      profileHint: 'Live flame graph (compiled DLL or executable)',
+      start: 'Launch with Loggy',
+      started: '{name} launched: its SQL queries open with the first one.',
+      running: 'Launched applications',
+      stop: 'Stop',
+      ended: 'Ended',
+      command: 'Command run',
+    },
+    env: {
+      intro:
+        'Application launched elsewhere (Visual Studio, IIS, Windows service, container): set these environment variables and restart it. The startup hook shipped with Loggy does the rest.',
+      shell: 'Format',
+      copy: 'Copy',
+      copied: 'Copied to the clipboard',
+      iis: 'IIS (ASP.NET Core): in web.config, under <aspNetCore><environmentVariables>, or in the application pool variables.',
+    },
+    ef6: {
+      intro:
+        '.NET Framework application with EF6: Loggy copies two DLLs (no dependencies) into its bin folder and declares the interceptor in its web.config or .exe.config, after a backup.',
+      target: 'Site or application',
+      placeholder: 'C:\\inetpub\\MySite',
+      dryRun: 'Simulate',
+      install: 'Install',
+      uninstall: 'Remove',
+      note: 'An IIS site restarts by itself; a desktop application must be restarted. “Remove” takes out the interceptor and the copied files.',
+    },
+    learnMore: 'How it works',
+    required: 'Pick the application first.',
   },
 
   profile: {
@@ -559,6 +613,24 @@ export const en: Messages = {
       light: 'Light',
       dark: 'Dark',
       accent: 'Accent color',
+      accentTheme: 'Theme default',
+      darkThemes: 'Dark themes',
+      lightThemes: 'Light themes',
+      shown: 'Shown',
+      whenDark: 'Used when the system is in dark mode',
+      whenLight: 'Used when the system is in light mode',
+      syntax: 'Syntax highlighting',
+      syntaxHint:
+        'In the Detail panel: JSON, stack traces, exceptions, numbers, identifiers, paths and URLs.',
+      palettes: {
+        'loggy-dark': 'Loggy dark',
+        'solarized-dark': 'Solarized dark',
+        'github-dark': 'GitHub dark',
+        'loggy-light': 'Loggy light',
+        'intellij-light': 'IntelliJ light',
+        'github-light': 'GitHub light',
+        'solarized-light': 'Solarized light',
+      },
     },
     lines: {
       title: 'Log lines',
@@ -746,9 +818,11 @@ export const en: Messages = {
     unauthorized: 'Missing or invalid access token',
     cancelled: 'Opening cancelled',
     profilerNotFound: 'Companion {subject} not found',
-    profilerFailed: 'The .NET profiler failed',
+    profilerFailed: 'The .NET companion failed',
+    dotnetNotFound:
+      '.NET runtime not found: install the .NET 8 runtime or later (https://dot.net) for the .NET features',
     ingestDisabled:
-      'Turn on HTTP reception (Settings → Network reception): the profiler sends its stacks there',
+      'Turn on HTTP reception (Settings → Network reception): the .NET data arrives there',
     profilerUnavailable:
       'The .NET profiler starts from the desktop application, or from the command line on the server',
     unknown: 'Unexpected error',

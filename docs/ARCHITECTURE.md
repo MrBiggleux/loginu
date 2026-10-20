@@ -5,7 +5,7 @@ loggy/
 ├── crates/loggy-core/   Moteur (Rust pur, sans Tauri) : testable et réutilisable
 ├── src-tauri/           Application de bureau : commandes et surveillance des fichiers
 ├── src/                 Interface React + TypeScript (Vite)
-├── dotnet/              Compagnons .NET : profileur loggy-dotnet (EventPipe), intégrations
+├── dotnet/              Compagnons .NET : loggy-dotnet (profileur EventPipe, run, env, ef6), intégrations
 ├── samples/             Un exemple par format
 └── .github/             CI, releases, modèles d'issues
 ```
@@ -98,10 +98,19 @@ HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente
 `position_at`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`, `export_view`, `selection_text`, `read_workspace`, `set_correlation`, `related`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
 active et émet l'évènement `view-updated`.
 
-`profiler.rs` lance le compagnon `loggy-dotnet` (commandes `profiler_processes`,
-`profiler_start`, `profiler_stop`, `profiler_sessions`) : il liste les processus .NET, s'attache
-à l'un d'eux et envoie ses piles à la réception HTTP ; Loggy l'arrête (SIGTERM, puis arrêt
-forcé) à la demande ou à la fermeture.
+`profiler.rs` lance le compagnon `loggy-dotnet`, livré dans les ressources (`dotnet/`, lancé par
+`dotnet loggy-dotnet.dll` ; un chemin réglé ou le PATH le remplace) :
+
+- profileur (`profiler_processes`, `profiler_start`, `profiler_stop`, `profiler_sessions`) : il
+  liste les processus .NET, s'attache à l'un d'eux et envoie ses piles à la réception HTTP ;
+- applications lancées (`dotnet_launch`, `dotnet_launch_stop`, `dotnet_launches`) :
+  `loggy-dotnet run --attached` démarre l'application avec le startup hook ; fermer son entrée
+  standard l'arrête, avec l'application (sous Windows comme ailleurs) ;
+- commandes ponctuelles (`dotnet_env`, `dotnet_ef6`) : leur sortie est renvoyée à l'interface.
+
+Loggy arrête les compagnons (entrée fermée ou SIGTERM, puis arrêt forcé) à la demande ou à la
+fermeture. `npm run dotnet:bundle` publie le compagnon dans `src-tauri/resources/dotnet/`
+(fait par `app:build` et par la construction des installateurs).
 
 ## Compagnons .NET (`dotnet/`)
 
@@ -111,9 +120,16 @@ le rundown du runtime ; TraceEvent résout les piles du `SampleProfiler` en noms
 cumulées par 100 ms, thread et pile (`frames`) avant l'envoi. Voir [dotnet/README.md](../dotnet/README.md).
 
 `Loggy.EntityFrameworkCore` (net8.0) et `Loggy.EntityFramework6` (net462, netstandard2.1) :
-intercepteurs de commandes, sur un cœur commun `Loggy.Sql` (netstandard2.0) qui construit
-l'évènement (paramètres masqués, activité en cours) et l'envoie en arrière-plan (file bornée,
-HTTP `POST /ingest/{source}` ou fichier JSON lignes).
+intercepteurs de commandes, sur un cœur commun `Loggy.Sql` (net462, netstandard2.0, sans
+dépendance NuGet) qui construit l'évènement (paramètres masqués, activité en cours lue par
+réflexion) et l'envoie en arrière-plan (file bornée, HTTP `POST /ingest/{source}` ou fichier
+JSON lignes).
+
+`Loggy.StartupHook` (netstandard2.0) : startup hook de `loggy-dotnet run` (`DOTNET_STARTUP_HOOKS`).
+Il écoute le DiagnosticListener d'EF Core (données des évènements lues par réflexion : toutes
+versions, sans référence à EF Core) et installe l'intercepteur EF6 au chargement d'EF6. Le
+compagnon livre ces assemblies dans `hook/`, et la version .NET Framework de l'intercepteur
+dans `ef6/` (copiée par `loggy-dotnet ef6 install`, déclarée dans le `.config`).
 
 ## Interface (`src`)
 
@@ -130,6 +146,24 @@ HTTP `POST /ingest/{source}` ou fichier JSON lignes).
 | `help/`              | Aide intégrée : sujets et blocs typés (`types.ts`), contenu par langue (`fr.ts`, `en.ts`), recherche et mise en forme (`index.ts`) ; affichée par `components/help/HelpDialog.tsx`.                                                                                                                             |
 | `components/dock/`   | Docking : barre d'activité, zones d'ancrage, glisser-déposer des panneaux, registre `panels.tsx`.                                                                                                                                                                                                               |
 | `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques, Trace (cascade d'une requête : `View::trace` côté moteur, arbre et chemin critique dans `lib/trace.ts`).                                                                                                             |
+
+### Thèmes et coloration syntaxique
+
+Les couleurs ne sont que des variables CSS. `styles/themes.css` définit chaque palette
+(`[data-palette='darcula']` : surfaces, texte, accent, niveaux, `--syn-*`) et chaque famille
+(`[data-kind='dark']` : couleurs des sources et des groupes d'onglets, contrôles natifs) ;
+`hooks/useTheme.ts` pose les deux attributs sur `<html>`, et les cartes des réglages les posent
+sur leur aperçu. Ajouter un thème : un bloc dans `themes.css`, une ligne dans `lib/themes.ts`.
+
+`lib/syntax.ts` colore le texte du panneau Détail (JSON, piles d'appels, exceptions, valeurs) en
+une passe linéaire par ligne, bornée à 100 000 caractères ; `components/SyntaxText.tsx` y
+superpose les résultats de recherche.
+
+### Assistant « Application .NET »
+
+`components/dotnet/DotnetDialog.tsx` (état : `store/dotnet.ts`) appelle les commandes `dotnet_*`
+du contrat `Backend` ; `store/streams.ts` active la réception HTTP au besoin
+(`ensureHttpIngest`) et ouvre les flux à leur premier évènement (`openStreamWhenReady`).
 
 ### Colonnes spéciales des vues multi-sources
 

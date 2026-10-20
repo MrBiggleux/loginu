@@ -21,6 +21,9 @@ import type {
   FlameProfile,
   StreamInfo,
   DotnetProcess,
+  EnvShell,
+  LaunchRequest,
+  LaunchSession,
   ProfilerSession,
   SourceSpec,
   UpdateEvent,
@@ -73,6 +76,28 @@ export interface Backend {
   profilerStart(path: string, pid: number, name: string): Promise<ProfilerSession>;
   profilerStop(pid: number): Promise<void>;
   profilerSessions(): Promise<ProfilerSession[]>;
+  /**
+   * Application .NET lancée par Loggy avec son startup hook (`loggy-dotnet run`) : ses
+   * requêtes SQL d'EF Core et d'EF6 (et sa sortie console, son profil CPU si demandés)
+   * arrivent par la réception HTTP, sans modifier son code.
+   */
+  dotnetLaunch(path: string, request: LaunchRequest): Promise<LaunchSession>;
+  dotnetLaunchStop(id: number): Promise<void>;
+  dotnetLaunches(): Promise<LaunchSession[]>;
+  /** Variables d'environnement qui branchent une application lancée ailleurs (IIS, Visual Studio). */
+  dotnetEnv(path: string, shell: EnvShell): Promise<string>;
+  /**
+   * Intercepteur EF6 d'une application .NET Framework (dossier, .exe ou .config) : copie
+   * des DLL et déclaration dans le .config (ou simulation), ou retrait. Renvoie le compte rendu.
+   */
+  dotnetEf6(
+    path: string,
+    action: 'install' | 'uninstall',
+    target: string,
+    dryRun: boolean,
+  ): Promise<string>;
+  /** Choix d'une application .NET : projet, DLL ou exécutable (`app`), .config ou .exe (`framework`). */
+  pickDotnetTarget(kind: 'app' | 'framework'): Promise<string | null>;
   /** Avancement des lectures en cours (barre de progression des ouvertures). */
   progress(): Promise<Progress>;
   /**

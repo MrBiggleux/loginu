@@ -15,6 +15,7 @@ import {
   Lightbulb,
   MonitorCog,
   Network,
+  Plug,
   Regex,
   Rocket,
   Search,
@@ -40,6 +41,7 @@ import {
   type HelpTopicId,
   type HelpValues,
 } from '../../help';
+import { useDotnet } from '../../store/dotnet';
 import { useHelp } from '../../store/help';
 import { useSettings } from '../../store/settings';
 import { useStreams } from '../../store/streams';
@@ -245,6 +247,21 @@ function Block({
       );
     case 'code':
       return <CodeBlock code={fill(block.code, values)} title={block.title} />;
+    case 'action':
+      return (
+        <p className="help-action">
+          <button
+            className="btn primary"
+            onClick={() => {
+              useHelp.getState().close();
+              useDotnet.getState().show(block.tab);
+            }}
+          >
+            <Plug size={14} />
+            {block.label}
+          </button>
+        </p>
+      );
     case 'table':
       return (
         <table className="help-table">

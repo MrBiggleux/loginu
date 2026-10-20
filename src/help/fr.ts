@@ -387,18 +387,15 @@ activity?.SetTag("commande.id", id);`,
           type: 'p',
           text: 'Le compagnon **loggy-dotnet** s’attache à un processus .NET (Core 3 et plus) par son port de diagnostic — même utilisateur, sans droits d’administrateur — et relève la pile de chaque thread environ toutes les millisecondes. Les piles arrivent dans Loggy par la réception HTTP, et le panneau **Profil** en montre le flame graph, à côté des logs et des traces de la même période.',
         },
-        { type: 'h', text: 'Installer le compagnon' },
         {
-          type: 'code',
-          title: 'Depuis le dépôt de Loggy (SDK .NET 8)',
-          code: 'dotnet pack dotnet/src/Loggy.Profiler -c Release\ndotnet tool install --global loggy-dotnet --add-source dotnet/nupkg',
+          type: 'tip',
+          text: 'Le compagnon est livré avec Loggy : il suffit du runtime .NET 8 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loggy.Profiler -c Release`, puis `dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg`.',
         },
         { type: 'h', text: 'Profiler depuis Loggy' },
         {
           type: 'steps',
           items: [
-            'Activez la réception HTTP (Réglages → Réception réseau).',
-            'Panneau **Profil** → **Profiler .NET** : la liste des processus .NET de la machine.',
+            'Panneau **Profil** (ou flux reçus) → **Profiler .NET** : la liste des processus .NET de la machine ; la réception HTTP s’active si besoin.',
             '**Profiler** : la vue du flux `profile-<processus>-<pid>` s’ouvre dès les premières piles (2 s) ; **Arrêter** pour finir.',
           ],
         },
@@ -425,24 +422,67 @@ activity?.SetTag("commande.id", id);`,
     'entity-framework': {
       title: 'Entity Framework (requêtes SQL)',
       summary:
-        'Chaque requête d’EF Core ou d’EF6 dans Loggy : SQL, paramètres, durée, lignes, erreur.',
+        'Chaque requête d’EF Core ou d’EF6 dans Loggy, sans modifier l’application : SQL, paramètres, durée, lignes, erreur.',
       keywords:
-        'entity framework ef core ef6 sql requête intercepteur dbcontext eflogger paramètres lente',
+        'entity framework ef core ef6 sql requête intercepteur dbcontext eflogger paramètres lente startup hook dotnet_startup_hooks web.config iis launchsettings déploiement dll',
       blocks: [
         {
           type: 'p',
-          text: 'Les bibliothèques **Loggy.EntityFrameworkCore** et **Loggy.EntityFramework6** (dossier `dotnet/` du projet) interceptent chaque commande : texte SQL, paramètres (valeurs sensibles masquées), durée, lignes lues ou modifiées, erreur, DbContext et `traceId` de la requête en cours. L’envoi se fait en arrière-plan, sans jamais ralentir l’application.',
+          text: 'Chaque requête d’EF Core ou d’EF6 arrive dans Loggy : texte SQL, paramètres (valeurs sensibles masquées), durée, lignes lues ou modifiées, erreur, DbContext, origine (LINQ, `SaveChanges`) et `traceId` de la requête en cours. Le plus simple ne demande aucune modification de l’application : Loggy exécute les commandes pour vous.',
         },
-        { type: 'h', text: 'EF Core (.NET 8 et plus)' },
+        { type: 'action', label: 'Brancher une application .NET', tab: 'launch' },
+        { type: 'h', text: 'Sans code : Loggy lance l’application (.NET 6 et plus)' },
+        {
+          type: 'steps',
+          items: [
+            '**Application .NET** (accueil, panneau Sources ou flux reçus) → **Lancer**.',
+            'Choisissez le projet (`.csproj` ou son dossier), la DLL ou l’exécutable, puis **Lancer avec Loggy** : la réception HTTP s’active si besoin.',
+            'Les flux `sql-<application>` (et `console-<application>`, la sortie console) s’ouvrent dès les premiers évènements ; **Arrêter** arrête l’application.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Loggy démarre l’application avec un **startup hook** .NET (`DOTNET_STARTUP_HOOKS`), livré avec lui : il écoute les évènements d’EF Core (toutes versions) et installe l’intercepteur d’EF6, sans rien changer au code ni au projet. **Profil CPU** ajoute le flame graph de l’application ([Profileur .NET](#profiler)).',
+        },
         {
           type: 'code',
-          title: 'Program.cs',
+          title: 'Les mêmes commandes, en ligne de commande',
+          code: 'loggy-dotnet run src/Acme.Api --console\nloggy-dotnet run bin/Release/net8.0/Acme.Api.dll --profile -- --urls http://localhost:5000',
+        },
+        { type: 'h', text: 'Application lancée ailleurs (Visual Studio, IIS, service)' },
+        {
+          type: 'p',
+          text: 'Onglet **Visual Studio, IIS, service** de l’assistant : les variables d’environnement à poser, en PowerShell, cmd, bash ou en extrait de `launchSettings.json` (profil de lancement de Visual Studio), puis relancez l’application.',
+        },
+        {
+          type: 'code',
+          title: 'loggy-dotnet env --shell powershell',
+          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loggy\\dotnet\\hook\\Loggy.StartupHook.dll"\n$env:LOGGY_URL = "{http}"',
+        },
+        { type: 'h', text: '.NET Framework (EF6, 4.6.2 et plus)' },
+        { type: 'action', label: 'Installer dans un site ou une application', tab: 'ef6' },
+        {
+          type: 'p',
+          text: 'Choisissez le dossier du site (avec son `web.config`) ou de l’application (`.exe`). Loggy copie `Loggy.EntityFramework6.dll` et `Loggy.Sql.dll` — sans autre dépendance, ni redirection de liaison — dans son dossier `bin`, et déclare l’intercepteur dans le `.config`, après une sauvegarde (`.loggy.bak`). **Simuler** montre les changements sans rien modifier ; **Retirer** les annule.',
+        },
+        {
+          type: 'code',
+          title: 'web.config, section entityFramework (écrite par Loggy)',
+          code: '<interceptors>\n  <interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6">\n    <parameters><parameter value="{http}" /></parameters>\n  </interceptor>\n</interceptors>',
+        },
+        { type: 'h', text: 'Dans le code (bibliothèques)' },
+        {
+          type: 'p',
+          text: 'Pour garder l’envoi dans le code, référencez **Loggy.EntityFrameworkCore** ou **Loggy.EntityFramework6** (dossier `dotnet/` du projet).',
+        },
+        {
+          type: 'code',
+          title: 'EF Core (.NET 8 et plus) — Program.cs',
           code: 'builder.Services.AddDbContext<CommandesContext>(o => o\n    .UseSqlServer(connectionString)\n    .AddLoggy(new Uri("{http}")));',
         },
-        { type: 'h', text: 'EF6 (.NET Framework 4.6.2 et plus)' },
         {
           type: 'code',
-          title: 'Global.asax.cs ou Main',
+          title: 'EF6 — Global.asax.cs ou Main',
           code: 'LoggyEntityFramework6.Install(new LoggySqlOptions\n{\n    LoggyUrl = new Uri("{http}"),\n    SlowQueryThreshold = TimeSpan.FromMilliseconds(300),\n});',
         },
         {
@@ -452,6 +492,7 @@ activity?.SetTag("commande.id", id);`,
             '`SensitiveParameters` : noms des paramètres masqués (`password`, `token`, `key`… par défaut) ; `IncludeParameterValues = false` les masque tous.',
             '`SlowQueryThreshold` : au-delà (500 ms par défaut), la requête arrive en avertissement ; la règle « Spans et requêtes SQL lents » colore sa durée.',
             '`Filter` : ignore des requêtes (santé, migrations…).',
+            'Sans code (startup hook, intercepteur du `.config`) : variables `LOGGY_URL`, `LOGGY_TOKEN`, `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`, `LOGGY_SQL_VALUES=false`.',
           ],
         },
         {

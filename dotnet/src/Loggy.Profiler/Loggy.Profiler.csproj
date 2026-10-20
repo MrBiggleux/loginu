@@ -22,4 +22,28 @@
     <InternalsVisibleTo Include="Loggy.Profiler.Tests" />
   </ItemGroup>
 
+  <!--
+    Compagnons livrés avec loggy-dotnet (et donc avec l'application de bureau) :
+      hook/ : startup hook de `loggy-dotnet run` (EF Core, EF6 sous .NET) ;
+      ef6/  : intercepteur EF6 pour .NET Framework, copié par `loggy-dotnet ef6 install`.
+    Construits avant (références de projet sans référence d'assembly), puis copiés à la
+    sortie et à la publication : la liste est faite une fois qu'ils existent.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Loggy.StartupHook\Loggy.StartupHook.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\Loggy.EntityFramework6\Loggy.EntityFramework6.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <Target Name="LoggyCompanions" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <LoggyBin>$(MSBuildThisFileDirectory)..\</LoggyBin>
+    </PropertyGroup>
+    <ItemGroup>
+      <_LoggyHook Include="$(LoggyBin)Loggy.StartupHook\bin\$(Configuration)\netstandard2.0\Loggy.StartupHook.dll;$(LoggyBin)Loggy.Sql\bin\$(Configuration)\netstandard2.0\Loggy.Sql.dll;$(LoggyBin)Loggy.EntityFramework6\bin\$(Configuration)\netstandard2.1\Loggy.EntityFramework6.dll" />
+      <_LoggyEf6 Include="$(LoggyBin)Loggy.Sql\bin\$(Configuration)\net462\Loggy.Sql.dll;$(LoggyBin)Loggy.EntityFramework6\bin\$(Configuration)\net462\Loggy.EntityFramework6.dll" />
+      <None Include="@(_LoggyHook)" Link="hook\%(_LoggyHook.Filename)%(_LoggyHook.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <None Include="@(_LoggyEf6)" Link="ef6\%(_LoggyEf6.Filename)%(_LoggyEf6.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>

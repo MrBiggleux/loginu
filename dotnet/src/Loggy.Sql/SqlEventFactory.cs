@@ -46,11 +46,10 @@ namespace Loggy.Sql
             {
                 e.Parameters.Add(new KeyValuePair<string, string>(parameter.ParameterName, ValueOf(parameter, options)));
             }
-            var activity = Activity.Current;
-            if (activity != null && activity.IdFormat == ActivityIdFormat.W3C)
+            if (CurrentActivity.TryGetIds(out var traceId, out var spanId))
             {
-                e.TraceId = activity.TraceId.ToHexString();
-                e.SpanId = activity.SpanId.ToHexString();
+                e.TraceId = traceId;
+                e.SpanId = spanId;
             }
             else if (Trace.CorrelationManager.ActivityId != Guid.Empty)
             {

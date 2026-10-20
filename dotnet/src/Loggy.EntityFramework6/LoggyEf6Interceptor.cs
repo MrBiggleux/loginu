@@ -15,6 +15,15 @@ namespace Loggy.EntityFramework6
     /// <code>
     /// LoggyEntityFramework6.Install(new LoggySqlOptions { LoggyUrl = new Uri("http://localhost:5341") });
     /// </code>
+    ///
+    /// Ou sans code, dans le web.config / app.config (ce qu'écrit `loggy-dotnet ef6 install`) :
+    /// <code>
+    /// &lt;entityFramework&gt;&lt;interceptors&gt;
+    ///   &lt;interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6"&gt;
+    ///     &lt;parameters&gt;&lt;parameter value="http://localhost:5341" /&gt;&lt;/parameters&gt;
+    ///   &lt;/interceptor&gt;
+    /// &lt;/interceptors&gt;&lt;/entityFramework&gt;
+    /// </code>
     /// </summary>
     public sealed class LoggyEf6Interceptor : IDbCommandInterceptor, IDisposable
     {
@@ -36,6 +45,24 @@ namespace Loggy.EntityFramework6
 
         public LoggyEf6Interceptor(LoggySqlOptions options)
             : this(options, new SqlEventSender(options))
+        {
+        }
+
+        /// <summary>Déclaré dans le .config sans paramètre : options des variables d'environnement (`LOGGY_URL`…).</summary>
+        public LoggyEf6Interceptor()
+            : this(LoggySqlOptions.FromEnvironment())
+        {
+        }
+
+        /// <summary>Déclaré dans le .config : adresse de Loggy (`off` : pas d'envoi HTTP), le reste des variables d'environnement.</summary>
+        public LoggyEf6Interceptor(string loggyUrl)
+            : this(LoggySqlOptions.FromEnvironment(loggyUrl))
+        {
+        }
+
+        /// <summary>Déclaré dans le .config : adresse de Loggy et nom du flux.</summary>
+        public LoggyEf6Interceptor(string loggyUrl, string source)
+            : this(LoggySqlOptions.FromEnvironment(loggyUrl, source))
         {
         }
 

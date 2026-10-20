@@ -400,8 +400,63 @@ export const fr = {
     started: 'Profilage de {name} : la vue s’ouvre dès les premières piles.',
     note: 'Échantillonnage EventPipe (.NET Core 3 et plus), envoyé par la réception HTTP.',
     learnMore: 'En savoir plus',
-    install: 'Installez le compagnon (SDK .NET 8, depuis le dépôt de Loggy) :',
+    install:
+      'Compagnon absent de cette installation : publiez-le (npm run dotnet:bundle), ou installez l’outil .NET :',
     path: 'ou indiquez son chemin',
+  },
+
+  /** Assistant « Application .NET » : lancer avec Loggy, variables, EF6 (.NET Framework). */
+  dotnet: {
+    button: 'Application .NET',
+    hint: 'Requêtes SQL d’Entity Framework, console et profil d’une application .NET, sans modifier son code',
+    title: 'Brancher une application .NET',
+    subtitle:
+      'Loggy exécute les commandes pour vous : rien à installer dans l’application, rien à coder.',
+    tabs: {
+      launch: 'Lancer',
+      env: 'Visual Studio, IIS, service',
+      ef6: '.NET Framework (EF6)',
+    },
+    launch: {
+      intro:
+        'Choisissez le projet, la DLL ou l’exécutable d’une application .NET 6 ou plus : Loggy la lance avec son startup hook, et ses requêtes EF Core et EF6 arrivent dans un flux.',
+      target: 'Application',
+      placeholder: 'C:\\src\\MonApi\\MonApi.csproj',
+      file: 'Fichier…',
+      folder: 'Dossier…',
+      args: 'Arguments',
+      argsPlaceholder: '--urls http://localhost:5000',
+      console: 'Sortie console',
+      consoleHint: 'Les messages de la console, dans leur propre flux',
+      profile: 'Profil CPU',
+      profileHint: 'Flame graph en direct (DLL ou exécutable compilé)',
+      start: 'Lancer avec Loggy',
+      started: '{name} lancé : ses requêtes SQL s’ouvrent dès la première.',
+      running: 'Applications lancées',
+      stop: 'Arrêter',
+      ended: 'Terminée',
+      command: 'Commande exécutée',
+    },
+    env: {
+      intro:
+        'Application lancée ailleurs (Visual Studio, IIS, service Windows, conteneur) : posez ces variables d’environnement et relancez-la. Le startup hook livré avec Loggy fait le reste.',
+      shell: 'Format',
+      copy: 'Copier',
+      copied: 'Copié dans le presse-papiers',
+      iis: 'IIS (ASP.NET Core) : dans le web.config, sous <aspNetCore><environmentVariables>, ou dans les variables du pool d’applications.',
+    },
+    ef6: {
+      intro:
+        'Application .NET Framework avec EF6 : Loggy copie deux DLL (sans dépendance) dans son dossier bin et déclare l’intercepteur dans son web.config ou .exe.config, après une sauvegarde.',
+      target: 'Site ou application',
+      placeholder: 'C:\\inetpub\\MonSite',
+      dryRun: 'Simuler',
+      install: 'Installer',
+      uninstall: 'Retirer',
+      note: 'Un site IIS redémarre de lui-même ; une application de bureau est à relancer. « Retirer » enlève l’intercepteur et les fichiers copiés.',
+    },
+    learnMore: 'Comment ça marche',
+    required: 'Choisissez d’abord l’application.',
   },
 
   /** Panneau Profil : flame graph des traces ou d'un profil CPU, vue par endpoint. */
@@ -571,6 +626,24 @@ export const fr = {
       light: 'Clair',
       dark: 'Sombre',
       accent: 'Couleur d’accent',
+      accentTheme: 'Celle du thème',
+      darkThemes: 'Thèmes sombres',
+      lightThemes: 'Thèmes clairs',
+      shown: 'Affiché',
+      whenDark: 'Utilisé quand le système est en mode sombre',
+      whenLight: 'Utilisé quand le système est en mode clair',
+      syntax: 'Coloration syntaxique',
+      syntaxHint:
+        'Dans le panneau Détail : JSON, piles d’appels, exceptions, nombres, identifiants, chemins et URL.',
+      palettes: {
+        'loggy-dark': 'Loggy sombre',
+        'solarized-dark': 'Solarized sombre',
+        'github-dark': 'GitHub sombre',
+        'loggy-light': 'Loggy clair',
+        'intellij-light': 'IntelliJ clair',
+        'github-light': 'GitHub clair',
+        'solarized-light': 'Solarized clair',
+      },
     },
     lines: {
       title: 'Lignes de log',
@@ -761,9 +834,11 @@ export const fr = {
     unauthorized: 'Jeton d’accès absent ou incorrect',
     cancelled: 'Ouverture annulée',
     profilerNotFound: 'Compagnon {subject} introuvable',
-    profilerFailed: 'Le profileur .NET a échoué',
+    profilerFailed: 'Le compagnon .NET a échoué',
+    dotnetNotFound:
+      'Runtime .NET introuvable : installez le runtime .NET 8 ou plus (https://dot.net) pour les fonctions .NET',
     ingestDisabled:
-      'Activez la réception HTTP (Réglages → Réception réseau) : le profileur y envoie ses piles',
+      'Activez la réception HTTP (Réglages → Réception réseau) : les données .NET y arrivent',
     profilerUnavailable:
       'Le profileur .NET se lance depuis l’application de bureau, ou en ligne de commande sur le serveur',
     unknown: 'Erreur inattendue',

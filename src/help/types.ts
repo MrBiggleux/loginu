@@ -68,7 +68,9 @@ export type HelpBlock =
   | { type: 'tip'; text: string }
   | { type: 'table'; head: string[]; rows: string[][] }
   /** Tableau des raccourcis clavier, construit depuis `lib/shortcuts.ts`. */
-  | { type: 'shortcuts' };
+  | { type: 'shortcuts' }
+  /** Bouton qui ouvre l'assistant « Application .NET » (onglet donné). */
+  | { type: 'action'; label: string; tab: 'launch' | 'env' | 'ef6' };
 
 export interface HelpTopicContent {
   title: string;

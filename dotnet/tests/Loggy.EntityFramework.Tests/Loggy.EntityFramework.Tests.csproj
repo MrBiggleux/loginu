@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Loggy.EntityFrameworkCore\Loggy.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\src\Loggy.EntityFramework6\Loggy.EntityFramework6.csproj" />
+    <ProjectReference Include="..\..\src\Loggy.StartupHook\Loggy.StartupHook.csproj" />
   </ItemGroup>
 
   <ItemGroup>

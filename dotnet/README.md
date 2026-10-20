@@ -2,14 +2,17 @@
 
 Outils et bibliothèques .NET qui envoient à Loggy ce que les fichiers de log ne disent pas.
 
-| Projet                                                           | Rôle                                                                        |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [`src/Loggy.Profiler`](src/Loggy.Profiler)                       | `loggy-dotnet` : profileur CPU en direct d'une application .NET (EventPipe) |
-| [`src/Loggy.EntityFrameworkCore`](src/Loggy.EntityFrameworkCore) | Requêtes SQL d'EF Core envoyées à Loggy (intercepteur)                      |
-| [`src/Loggy.EntityFramework6`](src/Loggy.EntityFramework6)       | Requêtes SQL d'EF6 (.NET Framework 4.6.2 et plus, et .NET)                  |
-| [`src/Loggy.Sql`](src/Loggy.Sql)                                 | Cœur commun : évènement SQL, masquage des paramètres, envoi en arrière-plan |
+| Projet                                                           | Rôle                                                                    |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`src/Loggy.Profiler`](src/Loggy.Profiler)                       | `loggy-dotnet` : profileur en direct (EventPipe), `run`, `env`, `ef6`   |
+| [`src/Loggy.StartupHook`](src/Loggy.StartupHook)                 | Startup hook : requêtes EF Core et EF6 d'une application, sans son code |
+| [`src/Loggy.EntityFrameworkCore`](src/Loggy.EntityFrameworkCore) | Requêtes SQL d'EF Core envoyées à Loggy (intercepteur)                  |
+| [`src/Loggy.EntityFramework6`](src/Loggy.EntityFramework6)       | Requêtes SQL d'EF6 (.NET Framework 4.6.2 et plus, et .NET)              |
+| [`src/Loggy.Sql`](src/Loggy.Sql)                                 | Cœur commun (sans dépendance) : évènement SQL, masquage, envoi          |
 
-Prérequis : SDK .NET 8. Vérifications :
+Le compagnon est livré avec l'application de bureau (ressources `dotnet/`) : la machine n'a
+besoin que du runtime .NET 8 ou plus, et Loggy exécute lui-même ses commandes (assistant
+**Application .NET**, profileur). Pour le développement : SDK .NET 8. Vérifications :
 
 ```bash
 dotnet test dotnet/Loggy.sln
@@ -54,11 +57,60 @@ est lue, cumulée par 100 ms, thread et pile, puis envoyée : une ligne JSON par
 
 ## Entity Framework : les requêtes SQL dans Loggy
 
-Successeur moderne d'[EFlogger](https://github.com/Diaver/EFlogger) : un intercepteur EF Core
-(`DbCommandInterceptor`) ou EF6 (`IDbCommandInterceptor`) transforme chaque commande en
+Successeur moderne d'[EFlogger](https://github.com/Diaver/EFlogger) : chaque commande devient un
 évènement — texte SQL, paramètres, durée, lignes lues ou modifiées, erreur, DbContext,
 origine (requête LINQ, `SaveChanges`…) et activité en cours (`traceId`, `spanId`) — envoyé à
-Loggy en arrière-plan.
+Loggy en arrière-plan. Trois façons de le brancher, de la plus simple à la plus explicite.
+
+### 1. Sans code : `loggy-dotnet run` (.NET 6 et plus)
+
+```bash
+loggy-dotnet run src/Acme.Api                      # projet (dotnet run) : requêtes → sql-Acme.Api
+loggy-dotnet run bin/Release/net8.0/Acme.Api.dll --console --profile -- --urls http://localhost:5000
+```
+
+L'application démarre avec le startup hook de Loggy (`DOTNET_STARTUP_HOOKS`) : il écoute le
+DiagnosticListener d'EF Core (toutes versions, sans référence à EF Core) et installe
+l'intercepteur d'EF6 au chargement d'EF6. `--console` envoie aussi la sortie console
+(`console-<application>`, messages multi-lignes de la console ASP.NET Core regroupés, niveau
+de `info:`/`warn:`/`fail:`) ; `--profile` le profil CPU. Arrêter loggy-dotnet arrête
+l'application. Dans l'application de bureau : **Application .NET** → **Lancer**.
+
+### 2. Application lancée ailleurs : `loggy-dotnet env`
+
+```bash
+loggy-dotnet env --shell powershell        # ou cmd, bash, json, launchSettings
+```
+
+Les variables à poser (Visual Studio, IIS, service Windows, conteneur) : `DOTNET_STARTUP_HOOKS`
+(chemin du hook livré) et `LOGGY_URL` ; `launchSettings` donne l'extrait
+`"environmentVariables"` d'un profil de lancement de Visual Studio.
+
+### 3. .NET Framework (EF6) : `loggy-dotnet ef6 install`
+
+```bash
+loggy-dotnet ef6 install C:\inetpub\Acme.Legacy --dry-run   # montre les changements
+loggy-dotnet ef6 install C:\inetpub\Acme.Legacy             # site (web.config, bin\)
+loggy-dotnet ef6 install C:\Apps\Acme.Desktop.exe            # application (Acme.Desktop.exe.config)
+loggy-dotnet ef6 uninstall C:\inetpub\Acme.Legacy
+```
+
+Copie `Loggy.EntityFramework6.dll` et `Loggy.Sql.dll` — sans autre dépendance, donc sans
+redirection de liaison — dans le dossier des assemblies, et déclare l'intercepteur dans le
+`.config` (section `entityFramework` ajoutée si EF6 est configuré par code), après une
+sauvegarde `.loggy.bak`. `uninstall` retire l'intercepteur et les seuls fichiers copiés.
+
+```xml
+<entityFramework>
+  <interceptors>
+    <interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6">
+      <parameters><parameter value="http://localhost:5341" /></parameters>
+    </interceptor>
+  </interceptors>
+</entityFramework>
+```
+
+### 4. Dans le code
 
 ```csharp
 // EF Core (.NET 8 et plus)
@@ -70,7 +122,9 @@ builder.Services.AddDbContext<CommandesContext>(o => o
 LoggyEntityFramework6.Install(new LoggySqlOptions { LoggyUrl = new Uri("http://localhost:5341") });
 ```
 
-Options (`LoggySqlOptions`) :
+Options (`LoggySqlOptions`, ou variables d'environnement pour les branchements sans code :
+`LOGGY_URL`, `LOGGY_TOKEN`, `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`,
+`LOGGY_SQL_VALUES=false`) :
 
 | Option                                          | Rôle                                                                                                  |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

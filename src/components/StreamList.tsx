@@ -1,8 +1,10 @@
-import { Plus, Radio, X } from 'lucide-react';
+import { Plug, Plus, Radio, X } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useLocale, useT } from '../i18n';
 import { formatCount } from '../lib/text';
 import type { StreamInfo } from '../lib/types';
+import { backend } from '../lib/backend';
+import { useDotnet } from '../store/dotnet';
 import { forgetStream, useStreams } from '../store/streams';
 import { useViews, type ViewTab } from '../store/views';
 import { ProfilerMenu } from './panels/ProfilerMenu';
@@ -28,6 +30,15 @@ export function StreamList({ tab }: { tab?: ViewTab }) {
         <h2>{t('ingest.streams')}</h2>
         {/* Profileur .NET : ses piles arrivent par la réception HTTP, comme un flux. */}
         {status?.http && <ProfilerMenu />}
+        {status?.http && backend.kind !== 'server' && (
+          <button
+            className="icon-btn small"
+            title={`${t('dotnet.button')} — ${t('dotnet.hint')}`}
+            onClick={() => useDotnet.getState().show('launch')}
+          >
+            <Plug size={13} />
+          </button>
+        )}
       </header>
       {shown.length === 0 && address && (
         <p className="waiting">{t('ingest.waiting', { address })}</p>

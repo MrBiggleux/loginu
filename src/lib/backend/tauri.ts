@@ -54,6 +54,21 @@ export const tauriBackend: Backend = {
   profilerStart: (path, pid, name) => invoke('profiler_start', { path, pid, name }),
   profilerStop: (pid) => invoke('profiler_stop', { pid }),
   profilerSessions: () => invoke('profiler_sessions'),
+  dotnetLaunch: (path, request) => invoke('dotnet_launch', { path, request }),
+  dotnetLaunchStop: (id) => invoke('dotnet_launch_stop', { id }),
+  dotnetLaunches: () => invoke('dotnet_launches'),
+  dotnetEnv: (path, shell) => invoke('dotnet_env', { path, shell }),
+  dotnetEf6: (path, action, target, dryRun) =>
+    invoke('dotnet_ef6', { path, action, target, dryRun }),
+
+  async pickDotnetTarget(kind) {
+    const filters =
+      kind === 'app'
+        ? [{ name: '.NET', extensions: ['csproj', 'fsproj', 'vbproj', 'dll', 'exe'] }]
+        : [{ name: '.NET Framework', extensions: ['config', 'exe'] }];
+    const selected = await open({ multiple: false, directory: false, filters });
+    return typeof selected === 'string' ? selected : null;
+  },
 
   ...engineCommands(invoke),
 

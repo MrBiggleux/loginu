@@ -10,6 +10,7 @@ import type { FormatRule } from '../lib/rules';
 import { SPAN_COLUMNS } from '../lib/spans';
 import { systemLanguage, type Language } from '../i18n/languages';
 import { fr } from '../i18n/locales/fr';
+import { DEFAULT_THEMES } from '../lib/themes';
 
 /** Noms usuels des identifiants de corrélation (log4net, ASP.NET, OpenTelemetry…). */
 export const DEFAULT_CORRELATION_COLUMNS = [
@@ -70,6 +71,9 @@ export const FONT_STACKS = {
 };
 export type FontId = keyof typeof FONT_STACKS;
 
+/** Accent par défaut des versions ≤ 13, enregistré avec les réglages. */
+const LEGACY_ACCENT = '#7c5cff';
+
 /** Anciennes valeurs (libellés français, versions ≤ 2) → identifiants. */
 const LEGACY_FONTS: Record<string, FontId> = {
   'Système (monospace)': 'system',
@@ -81,8 +85,15 @@ const LEGACY_FONTS: Record<string, FontId> = {
 export interface SettingsState {
   /** Langue de l'interface (par défaut celle du système). */
   language: Language;
+  /** Mode : suivre le système, ou toujours le thème clair ou sombre choisi. */
   theme: Theme;
+  /** Thème utilisé en mode clair, et en mode sombre (identifiants de lib/themes.ts). */
+  lightTheme: string;
+  darkTheme: string;
+  /** Couleur d'accent ; vide : celle du thème. */
   accent: string;
+  /** Coloration syntaxique du panneau Détail (JSON, piles d'appels, mots-clés). */
+  syntaxHighlight: boolean;
   density: Density;
   fontSize: number;
   fontFamily: FontId;
@@ -164,6 +175,8 @@ export function migrateSettings(state: unknown, version: number): SettingsState 
   return {
     ...s,
     ...(rules && { rules }),
+    // ≤ v13 : l'accent par défaut était enregistré ; il suit désormais le thème.
+    ...(version < 14 && s.accent === LEGACY_ACCENT && { accent: '' }),
     // Réglages de réception ajoutés depuis (syslog…) : valeurs par défaut.
     ingest: { ...DEFAULT_INGEST, ...s.ingest },
     fontFamily: font && font in FONT_STACKS ? font : (LEGACY_FONTS[font ?? ''] ?? 'system'),
@@ -184,7 +197,10 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       language: systemLanguage(),
       theme: 'system',
-      accent: '#7c5cff',
+      lightTheme: DEFAULT_THEMES.light,
+      darkTheme: DEFAULT_THEMES.dark,
+      accent: '',
+      syntaxHighlight: true,
       density: 'normal',
       fontSize: 13,
       fontFamily: 'system',
@@ -231,7 +247,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'loggy-settings',
-      version: 13,
+      version: 14,
       migrate: migrateSettings,
     },
   ),

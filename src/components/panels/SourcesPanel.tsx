@@ -7,6 +7,7 @@ import {
   FilePlus2,
   Folder,
   FolderPlus,
+  Plug,
   Settings2,
   Trash2,
 } from 'lucide-react';
@@ -15,7 +16,9 @@ import { useLocale, useT, type Translate } from '../../i18n';
 import { formatLabel, profileLabel, sourceColor, type ParserProfile } from '../../lib/presets';
 import { formatBytes, formatCount } from '../../lib/text';
 import { PARSER_COLUMN, SOURCE_COLUMN, type FolderInfo, type SourceInfo } from '../../lib/types';
+import { backend } from '../../lib/backend';
 import { openFiles, openFolder } from '../../store/actions';
+import { useDotnet } from '../../store/dotnet';
 import { useSettings } from '../../store/settings';
 import { StreamList } from '../StreamList';
 import { useViews, type FolderSettings, type ViewTab } from '../../store/views';
@@ -116,6 +119,15 @@ export function SourcesPanel({ tab }: { tab: ViewTab }) {
         >
           <FolderPlus size={15} />
         </button>
+        {backend.kind !== 'server' && (
+          <button
+            className="icon-btn small"
+            title={t('dotnet.hint')}
+            onClick={() => useDotnet.getState().show('launch')}
+          >
+            <Plug size={15} />
+          </button>
+        )}
       </div>
 
       {tab.folders.length > 0 && (

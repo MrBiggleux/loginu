@@ -88,12 +88,31 @@ fn stop_ingest(state: State<'_, AppState>) {
     );
 }
 
-/// Processus .NET auxquels le profileur peut s'attacher (`path` : compagnon, vide = PATH).
+/// Processus .NET auxquels le profileur peut s'attacher (`path` : compagnon, vide = celui
+/// livré avec l'application, sinon le PATH).
 #[tauri::command]
-async fn profiler_processes(path: String) -> CmdResult<Vec<profiler::DotnetProcess>> {
-    tauri::async_runtime::spawn_blocking(move || profiler::processes(&path))
+async fn profiler_processes(
+    app: tauri::AppHandle,
+    path: String,
+) -> CmdResult<Vec<profiler::DotnetProcess>> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().profilers.processes(&path))
         .await
         .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
+}
+
+/// Adresse de la réception HTTP pour le compagnon, local : il passe par la boucle locale
+/// (même si la réception écoute sur toutes les interfaces).
+fn local_ingest_url(state: &AppState) -> CmdResult<String> {
+    let http = state
+        .ingest
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+        .and_then(|l| l.status().http);
+    match http {
+        Some(address) => Ok(format!("http://127.0.0.1:{}/", address.port())),
+        None => Err(ErrorCode::IngestDisabled.into()),
+    }
 }
 
 /// Lance le profileur sur un processus ; ses piles arrivent dans le flux renvoyé, par la
@@ -105,17 +124,7 @@ fn profiler_start(
     pid: u32,
     name: String,
 ) -> CmdResult<profiler::ProfilerSession> {
-    let http = state
-        .ingest
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .as_ref()
-        .and_then(|l| l.status().http);
-    let Some(address) = http else {
-        return Err(ErrorCode::IngestDisabled.into());
-    };
-    // Écoute sur toutes les interfaces : le compagnon, local, passe par la boucle locale.
-    let loggy = format!("http://127.0.0.1:{}/", address.port());
+    let loggy = local_ingest_url(&state)?;
     state.profilers.start(&path, pid, &name, &loggy)
 }
 
@@ -128,6 +137,71 @@ async fn profiler_stop(state: State<'_, AppState>, pid: u32) -> CmdResult<()> {
 #[tauri::command]
 fn profiler_sessions(state: State<'_, AppState>) -> Vec<profiler::ProfilerSession> {
     state.profilers.list()
+}
+
+/// Lance une application .NET avec le startup hook de Loggy : ses requêtes SQL (et sa
+/// sortie console si demandée) arrivent par la réception HTTP, sans modifier son code.
+#[tauri::command]
+fn dotnet_launch(
+    state: State<'_, AppState>,
+    path: String,
+    request: profiler::LaunchRequest,
+) -> CmdResult<profiler::LaunchSession> {
+    let loggy = local_ingest_url(&state)?;
+    state.profilers.launch(&path, &request, &loggy)
+}
+
+#[tauri::command]
+async fn dotnet_launch_stop(state: State<'_, AppState>, id: u32) -> CmdResult<()> {
+    state.profilers.stop_launch(id);
+    Ok(())
+}
+
+#[tauri::command]
+fn dotnet_launches(state: State<'_, AppState>) -> Vec<profiler::LaunchSession> {
+    state.profilers.launches()
+}
+
+/// Variables d'environnement qui branchent une application lancée ailleurs (Visual Studio,
+/// IIS, service) : `shell` = powershell, cmd, bash, json ou launchSettings.
+#[tauri::command]
+async fn dotnet_env(app: tauri::AppHandle, path: String, shell: String) -> CmdResult<String> {
+    let loggy = local_ingest_url(&app.state::<AppState>())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppState>()
+            .profilers
+            .output(&path, &["env", "--shell", &shell, "--loggy", &loggy])
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
+}
+
+/// Intercepteur EF6 d'une application .NET Framework : `install` (copie et déclaration
+/// dans son .config, ou simulation) ou `uninstall`. Renvoie le compte rendu du compagnon.
+#[tauri::command]
+async fn dotnet_ef6(
+    app: tauri::AppHandle,
+    path: String,
+    action: String,
+    target: String,
+    dry_run: bool,
+) -> CmdResult<String> {
+    let loggy = local_ingest_url(&app.state::<AppState>())?;
+    if action != "install" && action != "uninstall" {
+        return Err(ErrorCode::InvalidArguments.into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut args = vec!["ef6", action.as_str(), target.as_str()];
+        if action == "install" {
+            args.extend(["--loggy", loggy.as_str()]);
+            if dry_run {
+                args.push("--dry-run");
+            }
+        }
+        app.state::<AppState>().profilers.output(&path, &args)
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
 }
 
 /// Flux reçus par le réseau, à ouvrir dans une vue (`stream://nom`).
@@ -432,6 +506,12 @@ pub fn run() {
             profilers: profiler::Profilers::default(),
         })
         .setup(|app| {
+            // Compagnon .NET livré dans les ressources (dossier `dotnet/`).
+            if let Ok(resources) = app.path().resource_dir() {
+                app.state::<AppState>()
+                    .profilers
+                    .set_bundled(resources.join("dotnet"));
+            }
             spawn_watcher(app.handle().clone());
             Ok(())
         })
@@ -468,6 +548,11 @@ pub fn run() {
             profiler_start,
             profiler_stop,
             profiler_sessions,
+            dotnet_launch,
+            dotnet_launch_stop,
+            dotnet_launches,
+            dotnet_env,
+            dotnet_ef6,
             distinct_values,
             histogram,
             set_grouping,

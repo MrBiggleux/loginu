@@ -6,12 +6,9 @@ import { backend } from '../../lib/backend';
 import type { DotnetProcess, ProfilerSession } from '../../lib/types';
 import { useHelp } from '../../store/help';
 import { useSettings } from '../../store/settings';
+import { ensureHttpIngest, openStreamWhenReady } from '../../store/streams';
 import { useViews } from '../../store/views';
 import { Popover } from '../Popover';
-
-/** Attente du flux d'une session : la première fenêtre (2 s) arrive, puis la vue s'ouvre. */
-const OPEN_TIMEOUT_MS = 20_000;
-const POLL_MS = 500;
 
 /**
  * Profileur .NET en direct : liste les processus .NET de la machine (compagnon
@@ -76,11 +73,13 @@ function ProfilerList({ onOpened }: { onOpened: () => void }) {
     setPending(p.pid);
     setError(null);
     try {
+      // La réception HTTP s'active si besoin : les piles y arrivent.
+      if (!(await ensureHttpIngest())) throw { code: 'ingestDisabled' };
       const session = await backend.profilerStart(path, p.pid, p.name);
       setSessions((s) => [...s.filter((x) => x.pid !== p.pid), session]);
       useViews.getState().toast(t('profiler.started', { name: p.name }), 'info');
       onOpened();
-      void openWhenReady(session.source);
+      void openStreamWhenReady(session.source);
     } catch (e) {
       setError(e);
     } finally {
@@ -193,20 +192,4 @@ function CompanionSetup() {
       </label>
     </div>
   );
-}
-
-/** Ouvre le flux de la session dans une vue dès qu'il existe (premières piles reçues). */
-async function openWhenReady(source: string) {
-  const path = `stream://${source}`;
-  const deadline = Date.now() + OPEN_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    const streams = await backend.listStreams().catch(() => []);
-    if (streams.some((s) => s.path === path)) {
-      const views = useViews.getState();
-      if (!views.tabs.some((tab) => tab.sources.some((s) => s.path === path)))
-        await views.openPaths([path]);
-      return;
-    }
-    await new Promise((r) => setTimeout(r, POLL_MS));
-  }
 }

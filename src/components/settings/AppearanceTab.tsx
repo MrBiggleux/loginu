@@ -1,5 +1,8 @@
-import { useT } from '../../i18n';
+import { Check } from 'lucide-react';
+import { useT, type MessageKey } from '../../i18n';
+import { useThemeKind } from '../../hooks/useTheme';
 import { ACCENT_PRESETS } from '../../lib/presets';
+import { THEMES, themeFor, type ThemeInfo, type ThemeKind } from '../../lib/themes';
 import { useLayout } from '../../store/layout';
 import {
   FONT_STACKS,
@@ -38,8 +41,16 @@ export function AppearanceTab() {
             ]}
           />
         </Setting>
+        <ThemeGrid kind="dark" />
+        <ThemeGrid kind="light" />
         <Setting title={t('settings.theme.accent')}>
           <div className="swatches">
+            <button
+              className={`swatch theme-accent${s.accent ? '' : ' active'}`}
+              onClick={() => s.set({ accent: '' })}
+              title={t('settings.theme.accentTheme')}
+              aria-label={t('settings.theme.accentTheme')}
+            />
             {ACCENT_PRESETS.map((color) => (
               <button
                 key={color}
@@ -51,10 +62,16 @@ export function AppearanceTab() {
             ))}
             <input
               type="color"
-              value={s.accent}
+              value={s.accent || themeAccent()}
               onChange={(e) => s.set({ accent: e.target.value })}
             />
           </div>
+        </Setting>
+        <Setting title={t('settings.theme.syntax')} desc={t('settings.theme.syntaxHint')}>
+          <Switch
+            on={s.syntaxHighlight}
+            onChange={(syntaxHighlight) => s.set({ syntaxHighlight })}
+          />
         </Setting>
       </section>
 
@@ -143,5 +160,92 @@ export function AppearanceTab() {
         </Setting>
       </section>
     </>
+  );
+}
+
+/** Accent du thème affiché (pour le sélecteur de couleur, qui veut une valeur). */
+function themeAccent() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : '#7c5cff';
+}
+
+/**
+ * Thèmes d'une famille, en cartes d'aperçu : chaque carte porte la palette (`data-palette`)
+ * et dessine une petite fenêtre avec ses vraies couleurs.
+ */
+function ThemeGrid({ kind }: { kind: ThemeKind }) {
+  const s = useSettings();
+  const t = useT();
+  const chosen = themeFor(kind, kind === 'dark' ? s.darkTheme : s.lightTheme);
+  const shown = useThemeKind() === kind;
+  const choose = (theme: ThemeInfo) =>
+    s.set({
+      ...(kind === 'dark' ? { darkTheme: theme.id } : { lightTheme: theme.id }),
+      // Un thème de l'autre famille que celle affichée : on passe dans son mode, pour le voir.
+      ...(!shown && { theme: kind }),
+    });
+  return (
+    <div className="theme-group">
+      <div className="theme-group-head">
+        <span>
+          {t(kind === 'dark' ? 'settings.theme.darkThemes' : 'settings.theme.lightThemes')}
+        </span>
+        {s.theme === 'system' && (
+          <span className="desc">
+            {t(kind === 'dark' ? 'settings.theme.whenDark' : 'settings.theme.whenLight')}
+          </span>
+        )}
+      </div>
+      <div className="theme-grid">
+        {THEMES.filter((theme) => theme.kind === kind).map((theme) => {
+          const active = theme.id === chosen;
+          return (
+            <button
+              key={theme.id}
+              className={`theme-card${active ? ' active' : ''}`}
+              aria-pressed={active}
+              onClick={() => choose(theme)}
+            >
+              <ThemePreview theme={theme} />
+              <span className="theme-name">
+                {theme.name ?? t(`settings.theme.palettes.${theme.id}` as MessageKey)}
+                {active && shown && (
+                  <span className="theme-shown">{t('settings.theme.shown')}</span>
+                )}
+                {active && <Check size={13} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Mini-fenêtre aux couleurs du thème : barre, lignes de log, pile d'appels colorée. */
+function ThemePreview({ theme }: { theme: ThemeInfo }) {
+  return (
+    <span className="theme-preview" data-kind={theme.kind} data-palette={theme.id} aria-hidden>
+      <span className="tp-bar">
+        <span className="tp-accent" />
+        <span className="tp-line short" />
+      </span>
+      <span className="tp-row">
+        <span className="tp-level error">ERR</span>
+        <span className="syn-type">InvalidOperation</span>
+      </span>
+      <span className="tp-row">
+        <span className="tp-level warn">WRN</span>
+        <span className="syn-keyword">at </span>
+        <span className="syn-method">Load</span>
+        <span className="syn-number">(42)</span>
+      </span>
+      <span className="tp-row">
+        <span className="tp-level info">INF</span>
+        <span className="syn-key">"user"</span>
+        <span className="tp-faint">: </span>
+        <span className="syn-string">"ana"</span>
+      </span>
+    </span>
   );
 }

@@ -81,6 +81,14 @@ jobs:
 
       - run: npm ci
 
+      # Compagnon .NET (profileur, startup hook des requêtes SQL, intercepteur EF6) livré
+      # dans les ressources de l'application : une DLL portable, lancée par `dotnet`.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Compagnon .NET
+        run: npm run dotnet:bundle
+
       - name: Construire et publier
         if: github.event_name == 'push'
         uses: tauri-apps/tauri-action@v0

@@ -1,0 +1,368 @@
+/*
+ * Thèmes de Loggy : une palette (`data-palette`, surfaces, texte, accent, coloration
+ * syntaxique) et sa famille (`data-kind`, clair ou sombre : couleurs des sources, des
+ * groupes d'onglets, contrôles natifs). Posés sur <html> par hooks/useTheme.ts, et sur les
+ * aperçus des réglages, d'où des sélecteurs d'attribut plutôt que `:root`. La liste des
+ * thèmes (nom, famille) est dans lib/themes.ts.
+ *
+ * Variables d'une palette :
+ *   --bg, --bg-elev, --bg-elev-2, --bg-hover  fond, panneaux, champs et cartes, survol
+ *   --border, --border-strong                 bordures
+ *   --text, --text-muted, --text-faint        texte principal, secondaire, discret
+ *   --highlight, --highlight-text             résultat de recherche
+ *   --accent                                  accent par défaut (un réglage le remplace)
+ *   --syn-*                                   coloration syntaxique (Détail, piles, SQL)
+ */
+
+/* Famille sombre (par défaut, avant que le thème ne soit appliqué). */
+:root,
+[data-kind='dark'] {
+  --row-alt: rgba(255, 255, 255, 0.018);
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --source-1: #9085e9;
+  --source-2: #199e70;
+  --source-3: #c26bd6;
+  --source-4: #5f9e1a;
+  --source-5: #3987e5;
+  --source-6: #d55181;
+  /* Groupes d'onglets : couleurs des navigateurs Chromium (thème sombre). */
+  --tg-grey: #dadce0;
+  --tg-blue: #8ab4f8;
+  --tg-red: #f28b82;
+  --tg-yellow: #fdd663;
+  --tg-green: #81c995;
+  --tg-pink: #ff8bcb;
+  --tg-purple: #c58af9;
+  --tg-cyan: #78d9ec;
+  --tg-orange: #fcad70;
+  --tg-text: #202124;
+  color-scheme: dark;
+}
+
+[data-kind='light'] {
+  --row-alt: rgba(15, 23, 42, 0.025);
+  --shadow: 0 12px 40px rgba(15, 23, 42, 0.14);
+  --source-1: #6250d6;
+  --source-2: #1baf7a;
+  --source-3: #a347c2;
+  --source-4: #008300;
+  --source-5: #2a78d6;
+  --source-6: #e87ba4;
+  --tg-grey: #5f6368;
+  --tg-blue: #1a73e8;
+  --tg-red: #d93025;
+  --tg-yellow: #e37400;
+  --tg-green: #1e8e3e;
+  --tg-pink: #d01884;
+  --tg-purple: #9334e6;
+  --tg-cyan: #007b83;
+  --tg-orange: #fa7b17;
+  --tg-text: #ffffff;
+  color-scheme: light;
+}
+
+/* ── Thèmes sombres ─────────────────────────────────────────────────────────── */
+
+:root,
+[data-palette='loggy-dark'] {
+  --bg: #0f1117;
+  --bg-elev: #161923;
+  --bg-elev-2: #1d2130;
+  --bg-hover: #232839;
+  --border: #262b3b;
+  --border-strong: #343a4f;
+  --text: #e3e6ee;
+  --text-muted: #9097ab;
+  --text-faint: #646b80;
+  --highlight: #facc15;
+  --highlight-text: #1a1a1a;
+  --accent: #7c5cff;
+  --error: #ef4444;
+  --warn: #f59e0b;
+  --info: #3b82f6;
+  --ok: #22c55e;
+  --syn-keyword: #a594ff;
+  --syn-string: #3fbf8f;
+  --syn-number: #5aa2f0;
+  --syn-comment: #7a8197;
+  --syn-type: #e0b45c;
+  --syn-method: #82aaff;
+  --syn-key: #d08ce8;
+  --syn-constant: #f78c6c;
+  --syn-path: #7fb6d9;
+}
+
+/* Darcula : le thème sombre des IDE JetBrains (IntelliJ, Rider). */
+[data-palette='darcula'] {
+  --bg: #2b2b2b;
+  --bg-elev: #313335;
+  --bg-elev-2: #3c3f41;
+  --bg-hover: #4b4f52;
+  --border: #4a4d50;
+  --border-strong: #5e6164;
+  --text: #bbbbbb;
+  --text-muted: #9a9a9a;
+  --text-faint: #7c7c7c;
+  --highlight: #32593d;
+  --highlight-text: #e6e6e6;
+  --accent: #4a88c7;
+  --row-alt: rgba(255, 255, 255, 0.022);
+  --error: #ff6b68;
+  --warn: #e0a84e;
+  --info: #749fc0;
+  --ok: #85a373;
+  --syn-keyword: #d38a4c;
+  --syn-string: #85a373;
+  --syn-number: #749fc0;
+  --syn-comment: #9a9a9a;
+  --syn-type: #e8bf6a;
+  --syn-method: #ffc66d;
+  --syn-key: #ac90ba;
+  --syn-constant: #d38a4c;
+  --syn-path: #8fa9c4;
+}
+
+/* One Dark : le thème sombre d'Atom, repris par VS Code. */
+[data-palette='one-dark'] {
+  --bg: #282c34;
+  --bg-elev: #21252b;
+  --bg-elev-2: #2c313a;
+  --bg-hover: #333842;
+  --border: #181a1f;
+  --border-strong: #3e4451;
+  --text: #d7dae0;
+  --text-muted: #9da5b4;
+  --text-faint: #6f7581;
+  --highlight: #e5c07b;
+  --highlight-text: #282c34;
+  --accent: #61afef;
+  --error: #e17079;
+  --warn: #d19a66;
+  --info: #61afef;
+  --ok: #98c379;
+  --syn-keyword: #c678dd;
+  --syn-string: #98c379;
+  --syn-number: #d19a66;
+  --syn-comment: #8e939c;
+  --syn-type: #e5c07b;
+  --syn-method: #61afef;
+  --syn-key: #e17079;
+  --syn-constant: #d19a66;
+  --syn-path: #56b6c2;
+}
+
+/* Nord : bleus arctiques. */
+[data-palette='nord'] {
+  --bg: #2e3440;
+  --bg-elev: #3b4252;
+  --bg-elev-2: #343a47;
+  --bg-hover: #434c5e;
+  --border: #434c5e;
+  --border-strong: #4c566a;
+  --text: #eceff4;
+  --text-muted: #b4bccb;
+  --text-faint: #808da5;
+  --highlight: #ebcb8b;
+  --highlight-text: #2e3440;
+  --accent: #88c0d0;
+  --error: #d89fa5;
+  --warn: #daa08e;
+  --info: #97b1cc;
+  --ok: #a3be8c;
+  --syn-keyword: #97b1cc;
+  --syn-string: #a3be8c;
+  --syn-number: #c3a5be;
+  --syn-comment: #a5aec0;
+  --syn-type: #ebcb8b;
+  --syn-method: #88c0d0;
+  --syn-key: #8fbcbb;
+  --syn-constant: #daa08e;
+  --syn-path: #98b0cd;
+}
+
+/* Solarized sombre. */
+[data-palette='solarized-dark'] {
+  --bg: #002b36;
+  --bg-elev: #073642;
+  --bg-elev-2: #04313c;
+  --bg-hover: #0d4351;
+  --border: #0e4452;
+  --border-strong: #1a5463;
+  --text: #c0cbcb;
+  --text-muted: #93a1a1;
+  --text-faint: #6c8288;
+  --highlight: #b58900;
+  --highlight-text: #002b36;
+  --accent: #268bd2;
+  --error: #e87674;
+  --warn: #eb7848;
+  --info: #479fde;
+  --ok: #8da200;
+  --syn-keyword: #8da200;
+  --syn-string: #2ca9a0;
+  --syn-number: #e175a9;
+  --syn-comment: #899ca1;
+  --syn-type: #c09100;
+  --syn-method: #429fe1;
+  --syn-key: #9093da;
+  --syn-constant: #e57c4d;
+  --syn-path: #93a1a1;
+}
+
+/* GitHub sombre. */
+[data-palette='github-dark'] {
+  --bg: #0d1117;
+  --bg-elev: #161b22;
+  --bg-elev-2: #1c2128;
+  --bg-hover: #262c36;
+  --border: #30363d;
+  --border-strong: #3d444d;
+  --text: #e6edf3;
+  --text-muted: #9198a1;
+  --text-faint: #6e7681;
+  --highlight: #d29922;
+  --highlight-text: #0d1117;
+  --accent: #2f81f7;
+  --error: #f85149;
+  --warn: #d29922;
+  --info: #58a6ff;
+  --ok: #3fb950;
+  --syn-keyword: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-number: #79c0ff;
+  --syn-comment: #8b949e;
+  --syn-type: #ffa657;
+  --syn-method: #d2a8ff;
+  --syn-key: #7ee787;
+  --syn-constant: #79c0ff;
+  --syn-path: #a5d6ff;
+}
+
+/* ── Thèmes clairs ──────────────────────────────────────────────────────────── */
+
+[data-palette='loggy-light'] {
+  --bg: #f7f8fb;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f0f2f7;
+  --bg-hover: #e9ecf4;
+  --border: #e1e5ee;
+  --border-strong: #cdd3e0;
+  --text: #1c2030;
+  --text-muted: #5d6478;
+  --text-faint: #8990a4;
+  --highlight: #fde047;
+  --highlight-text: #1a1a1a;
+  --accent: #7c5cff;
+  --error: #ef4444;
+  --warn: #f59e0b;
+  --info: #3b82f6;
+  --ok: #22c55e;
+  --syn-keyword: #5b3fd6;
+  --syn-string: #137a52;
+  --syn-number: #1f63c4;
+  --syn-comment: #6c7286;
+  --syn-type: #9a5b00;
+  --syn-method: #2f55c9;
+  --syn-key: #9334b8;
+  --syn-constant: #c2410c;
+  --syn-path: #2b6f99;
+}
+
+/* IntelliJ clair : le thème clair des IDE JetBrains. */
+[data-palette='intellij-light'] {
+  --bg: #ffffff;
+  --bg-elev: #f7f8fa;
+  --bg-elev-2: #f2f3f5;
+  --bg-hover: #e8eaf0;
+  --border: #ebecf0;
+  --border-strong: #c9ccd6;
+  --text: #1e1f22;
+  --text-muted: #5e626e;
+  --text-faint: #8c909c;
+  --highlight: #f2e6a7;
+  --highlight-text: #1e1f22;
+  --accent: #3574f0;
+  --error: #d82d3e;
+  --warn: #9e6603;
+  --info: #2569ef;
+  --ok: #1e8339;
+  --syn-keyword: #0033b3;
+  --syn-string: #067d17;
+  --syn-number: #1750eb;
+  --syn-comment: #727272;
+  --syn-type: #7a5b00;
+  --syn-method: #00627a;
+  --syn-key: #871094;
+  --syn-constant: #0033b3;
+  --syn-path: #3a6e8f;
+}
+
+/* GitHub clair. */
+[data-palette='github-light'] {
+  --bg: #f6f8fa;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f0f3f6;
+  --bg-hover: #e8ecf0;
+  --border: #d8dee4;
+  --border-strong: #afb8c1;
+  --text: #1f2328;
+  --text-muted: #59636e;
+  --text-faint: #818b98;
+  --highlight: #fff3a3;
+  --highlight-text: #1f2328;
+  --accent: #0969da;
+  --error: #cf222e;
+  --warn: #bc4c00;
+  --info: #0969da;
+  --ok: #1a7f37;
+  --syn-keyword: #cf222e;
+  --syn-string: #0a3069;
+  --syn-number: #0550ae;
+  --syn-comment: #6a737d;
+  --syn-type: #953800;
+  --syn-method: #8250df;
+  --syn-key: #116329;
+  --syn-constant: #0550ae;
+  --syn-path: #0a3069;
+}
+
+/* Solarized clair. */
+[data-palette='solarized-light'] {
+  --bg: #f5efdc;
+  --bg-elev: #fdf6e3;
+  --bg-elev-2: #eee8d5;
+  --bg-hover: #e8e1cc;
+  --border: #e2dbc4;
+  --border-strong: #cfc7ae;
+  --text: #3c4f55;
+  --text-muted: #5c7076;
+  --text-faint: #7b8d8f;
+  --highlight: #f0d77a;
+  --highlight-text: #073642;
+  --accent: #268bd2;
+  --error: #d22623;
+  --warn: #ac5400;
+  --info: #1f71ab;
+  --ok: #647400;
+  --syn-keyword: #647400;
+  --syn-string: #1c7972;
+  --syn-number: #c02a74;
+  --syn-comment: #607072;
+  --syn-type: #896600;
+  --syn-method: #1e71ac;
+  --syn-key: #5a5fba;
+  --syn-constant: #b8410f;
+  --syn-path: #4f6a70;
+}
+
+/*
+ * Couleurs dérivées de l'accent, recalculées sur chaque élément qui porte une palette
+ * (sinon un aperçu hériterait de celles du thème courant).
+ */
+[data-palette] {
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-strong: color-mix(in srgb, var(--accent) 80%, white);
+}
+[data-kind='light'] {
+  --accent-strong: color-mix(in srgb, var(--accent) 85%, black);
+}

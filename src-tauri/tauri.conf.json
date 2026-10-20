@@ -30,6 +30,9 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
+    "resources": {
+      "resources/dotnet/": "dotnet/"
+    },
     "shortDescription": "Lecteur de logs rapide",
     "longDescription": "Loggy est un lecteur de logs multiplateforme : suivi en temps réel, filtres par colonne, recherche, colonnes regex et mise en forme conditionnelle.",
     "icon": [

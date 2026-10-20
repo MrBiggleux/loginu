@@ -4,34 +4,61 @@ using System.Text.Json;
 using Loggy.Profiler;
 using Microsoft.Diagnostics.NETCore.Client;
 
-// loggy-dotnet : compagnon de Loggy pour profiler en direct une application .NET.
+// loggy-dotnet : compagnon .NET de Loggy (profileur en direct, requêtes SQL d'EF).
 //
 //   loggy-dotnet ps [--json]
 //   loggy-dotnet profile --pid 1234 [--loggy http://localhost:5341] [--token …]
 //                        [--source nom] [--window 2] [--duration 60] [--waits]
 //                        [--output profil.jsonl]
+//   loggy-dotnet run <projet|dll|exe> [--console] [--profile] [-- arguments]
+//   loggy-dotnet env [--shell powershell|cmd|bash|json|launchSettings]
+//   loggy-dotnet ef6 install|uninstall <dossier|exe|config> [--dry-run]
 
 return await Cli.RunAsync(args, Console.Out, Console.Error).ConfigureAwait(false);
 
 internal static class Cli
 {
     private const string Usage = """
-        loggy-dotnet : profileur CPU en direct pour Loggy (EventPipe, .NET Core 3 et plus).
+        loggy-dotnet : compagnon .NET de Loggy (profileur CPU en direct, requêtes SQL d'EF).
 
         Commandes :
           ps [--json]               Liste les processus .NET de l'utilisateur courant.
           profile --pid <pid>       Échantillonne les piles d'appels du processus et les
                                     envoie à Loggy, jusqu'à Ctrl+C.
+          run <cible> [-- args]     Lance une application .NET 6+ (projet, dossier de projet,
+                                    .dll ou exécutable) : ses requêtes SQL d'EF Core et d'EF6
+                                    arrivent dans Loggy, sans modifier son code (startup hook).
+          env                       Variables d'environnement qui font la même chose pour une
+                                    application lancée ailleurs (Visual Studio, IIS, service).
+          ef6 install <cible>       Application .NET Framework (EF6) : copie l'intercepteur de
+                                    Loggy et le déclare dans son web.config ou .exe.config.
+          ef6 uninstall <cible>     Retire l'intercepteur et les fichiers copiés.
 
-        Options de profile :
+        Options communes :
           --loggy <url>             Réception HTTP de Loggy (défaut : http://localhost:5341).
           --token <jeton>           Jeton d'un loggy-server protégé.
-          --source <nom>            Nom du flux (défaut : profile-<processus>-<pid>).
+          --source <nom>            Nom du flux (défaut : profile-<processus>-<pid>,
+                                    sql-<application>).
+
+        Options de profile :
           --window <secondes>       Fenêtre d'envoi (défaut : 2).
           --duration <secondes>     Durée totale (défaut : jusqu'à l'arrêt).
           --waits                   Garde les threads en attente (verrous, E/S, pool inoccupé).
           --output <fichier>        Écrit les piles dans un fichier JSON lignes au lieu de
                                     les envoyer.
+
+        Options de run :
+          --console                 Envoie aussi la sortie console (flux console-<application>).
+          --profile                 Profile aussi le CPU (flux profile-<application>-<pid>).
+          --attached                Arrête l'application quand l'entrée standard se ferme
+                                    (utilisé par l'application de bureau).
+
+        Options de env :
+          --shell <format>          powershell, cmd, bash, json ou launchSettings (extrait de
+                                    launchSettings.json pour Visual Studio).
+
+        Options de ef6 :
+          --dry-run                 Montre ce qui serait fait, sans rien modifier.
         """;
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error)
@@ -54,8 +81,21 @@ internal static class Cli
             {
                 "ps" => await ListAsync(options, output).ConfigureAwait(false),
                 "profile" => await ProfileAsync(options, output, error).ConfigureAwait(false),
+                "run" => await RunAsync(options, output, error).ConfigureAwait(false),
+                "env" => await EnvAsync(options, output).ConfigureAwait(false),
+                "ef6" => await Ef6Async(options, output).ConfigureAwait(false),
                 _ => throw new ArgumentException($"Commande inconnue : {args[0]}"),
             };
+        }
+        catch (FileNotFoundException e)
+        {
+            await error.WriteLineAsync(e.Message).ConfigureAwait(false);
+            return 1;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Xml.XmlException)
+        {
+            await error.WriteLineAsync(e.Message).ConfigureAwait(false);
+            return 1;
         }
         catch (ArgumentException e)
         {
@@ -140,14 +180,127 @@ internal static class Cli
         return 0;
     }
 
+    private static async Task<int> RunAsync(Options options, TextWriter output, TextWriter error)
+    {
+        var target = LaunchTarget.Resolve(
+            options.Positional(0) ?? throw new ArgumentException("run : indiquez le projet, la DLL ou l'exécutable à lancer."),
+            options.Rest);
+        var variables = LoggyEnvironment.Variables(options, target.Name);
+        var loggy = new Uri(EnsureSlash(variables["LOGGY_URL"]));
+        var token = variables.GetValueOrDefault("LOGGY_TOKEN");
+        await using var console = options.Flag("console")
+            ? new LoggySender(loggy, options.Value("console-source") ?? $"console-{target.Name}", token, error)
+            : null;
+        Func<int, CancellationToken, Task>? profile = null;
+        if (options.Flag("profile"))
+        {
+            if (target.IsProject)
+            {
+                await error.WriteLineAsync("[loggy] --profile : lancez la DLL ou l'exécutable compilé (dotnet run est un processus intermédiaire).").ConfigureAwait(false);
+            }
+            else
+            {
+                profile = (pid, stop) => ProfileLaunchedAsync(pid, target.Name, loggy, token, error, stop);
+            }
+        }
+        using var stop = new CancellationTokenSource();
+        void OnCancel(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            stop.Cancel();
+        }
+        void OnExit(object? sender, EventArgs e) => stop.Cancel();
+        Console.CancelKeyPress += OnCancel;
+        AppDomain.CurrentDomain.ProcessExit += OnExit;
+        var attached = options.Flag("attached");
+        if (attached)
+        {
+            // Lancé par Loggy : son entrée standard se ferme quand il arrête la session (ou se
+            // ferme lui-même), sous Windows comme ailleurs.
+            _ = Task.Run(async () =>
+            {
+                while (await Console.In.ReadLineAsync().ConfigureAwait(false) is not null)
+                {
+                }
+                await stop.CancelAsync().ConfigureAwait(false);
+            });
+        }
+        try
+        {
+            return await new Launcher(target, variables, output, error) { Attached = attached }.RunAsync(console, profile, stop.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= OnCancel;
+            AppDomain.CurrentDomain.ProcessExit -= OnExit;
+        }
+    }
+
+    /// <summary>Profil CPU de l'application lancée : son port de diagnostic s'ouvre au démarrage, on l'attend un peu.</summary>
+    private static async Task ProfileLaunchedAsync(int pid, string name, Uri loggy, string? token, TextWriter error, CancellationToken stop)
+    {
+        await using var sink = new LoggySender(loggy, $"profile-{name}-{pid}", token, error);
+        var session = new ProfilerSession(new ProfilerOptions { Pid = pid, Window = TimeSpan.FromSeconds(2) }, sink, error);
+        for (var attempt = 0; attempt < 20 && !stop.IsCancellationRequested; attempt++)
+        {
+            try
+            {
+                await session.RunAsync(stop).ConfigureAwait(false);
+                return;
+            }
+            catch (ServerNotAvailableException)
+            {
+                await Task.Delay(250, stop).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<int> EnvAsync(Options options, TextWriter output)
+    {
+        var variables = LoggyEnvironment.Variables(options, options.Value("name") ?? "app");
+        if (options.Value("source") is null)
+        {
+            // Sans nom imposé, le hook prend celui du programme (`sql-<programme>`).
+            variables.Remove("LOGGY_SOURCE");
+        }
+        await output.WriteLineAsync(LoggyEnvironment.Format(variables, options.Value("shell") ?? "text")).ConfigureAwait(false);
+        return 0;
+    }
+
+    private static async Task<int> Ef6Async(Options options, TextWriter output)
+    {
+        var action = options.Positional(0);
+        var target = Ef6Target.Resolve(options.Positional(1) ?? throw new ArgumentException("ef6 : indiquez le dossier, l'exécutable ou le .config de l'application."));
+        var report = action switch
+        {
+            "install" => Ef6Installer.Install(
+                target,
+                options.Value("loggy") ?? "http://localhost:5341",
+                options.Value("source"),
+                Companions.Ef6,
+                options.Flag("dry-run")),
+            "uninstall" => Ef6Installer.Uninstall(target),
+            _ => throw new ArgumentException("ef6 : install ou uninstall."),
+        };
+        foreach (var line in report)
+        {
+            await output.WriteLineAsync(line).ConfigureAwait(false);
+        }
+        return 0;
+    }
+
     private static string EnsureSlash(string url) => url.EndsWith('/') ? url : url + "/";
 }
 
-/// <summary>Options `--nom valeur` et drapeaux `--nom`.</summary>
+/// <summary>Options `--nom valeur`, drapeaux `--nom`, arguments positionnels, et tout ce qui suit `--`.</summary>
 internal sealed class Options
 {
-    private static readonly HashSet<string> Flags = ["json", "waits"];
+    private static readonly HashSet<string> Flags = ["json", "waits", "console", "profile", "dry-run", "attached"];
     private readonly Dictionary<string, string?> _values = new(StringComparer.Ordinal);
+    private readonly List<string> _positional = [];
+
+    /// <summary>Arguments après `--` (transmis à l'application lancée par `run`).</summary>
+    public List<string> Rest { get; } = [];
 
     public static Options Parse(IEnumerable<string> args)
     {
@@ -156,9 +309,18 @@ internal sealed class Options
         while (e.MoveNext())
         {
             var arg = e.Current;
+            if (arg == "--")
+            {
+                while (e.MoveNext())
+                {
+                    options.Rest.Add(e.Current);
+                }
+                break;
+            }
             if (!arg.StartsWith("--", StringComparison.Ordinal))
             {
-                throw new ArgumentException($"Argument inattendu : {arg}");
+                options._positional.Add(arg);
+                continue;
             }
             var name = arg[2..];
             if (Flags.Contains(name))
@@ -174,6 +336,8 @@ internal sealed class Options
         }
         return options;
     }
+
+    public string? Positional(int index) => index < _positional.Count ? _positional[index] : null;
 
     public bool Flag(string name) => _values.ContainsKey(name);
 
