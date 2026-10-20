@@ -1,6 +1,6 @@
 [package]
 name = "loggy-server"
-version = "0.1.0" # x-release-please-version
+version = "0.2.0" # x-release-please-version
 description = "Serveur Loggy : interface web, lecture des logs du serveur et réception réseau"
 edition.workspace = true
 license.workspace = true

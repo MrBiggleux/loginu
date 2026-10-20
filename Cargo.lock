@@ -2035,7 +2035,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
 name = "loggy"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "loggy-core",
  "loggy-ingest",
@@ -2049,7 +2049,7 @@ dependencies = [
 
 [[package]]
 name = "loggy-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "encoding_rs",
@@ -2063,7 +2063,7 @@ dependencies = [
 
 [[package]]
 name = "loggy-ingest"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "flate2",
@@ -2076,7 +2076,7 @@ dependencies = [
 
 [[package]]
 name = "loggy-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "axum-server",
