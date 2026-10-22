@@ -39,14 +39,14 @@ public sealed class CompanionCommandsTests : IDisposable
     {
         var variables = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
-            ["DOTNET_STARTUP_HOOKS"] = @"C:\Loggy\hook\Loggy.StartupHook.dll",
+            ["DOTNET_STARTUP_HOOKS"] = @"C:\Loginu\hook\Loggy.StartupHook.dll",
             ["LOGGY_URL"] = "http://localhost:5341",
         };
         Assert.Contains("$env:LOGGY_URL = \"http://localhost:5341\"", LoggyEnvironment.Format(variables, "powershell"), StringComparison.Ordinal);
         Assert.Contains("set LOGGY_URL=http://localhost:5341", LoggyEnvironment.Format(variables, "cmd"), StringComparison.Ordinal);
         Assert.Contains("export LOGGY_URL='http://localhost:5341'", LoggyEnvironment.Format(variables, "bash"), StringComparison.Ordinal);
         var json = JsonDocument.Parse(LoggyEnvironment.Format(variables, "json")).RootElement;
-        Assert.Equal(@"C:\Loggy\hook\Loggy.StartupHook.dll", json.GetProperty("DOTNET_STARTUP_HOOKS").GetString());
+        Assert.Equal(@"C:\Loginu\hook\Loggy.StartupHook.dll", json.GetProperty("DOTNET_STARTUP_HOOKS").GetString());
         var launch = LoggyEnvironment.Format(variables, "launchSettings");
         Assert.StartsWith("\"environmentVariables\": {", launch, StringComparison.Ordinal);
     }

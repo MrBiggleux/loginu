@@ -10,7 +10,27 @@ import type { FormatRule } from '../lib/rules';
 import { SPAN_COLUMNS } from '../lib/spans';
 import { systemLanguage, type Language } from '../i18n/languages';
 import { fr } from '../i18n/locales/fr';
+import { orderColumns } from '../lib/columnOrder';
 import { DEFAULT_THEMES } from '../lib/themes';
+import type { SqlProvider } from '../lib/types';
+
+/** Base de données où exécuter les requêtes trouvées dans les logs (Réglages → Bases). */
+export interface SqlConnection {
+  id: string;
+  name: string;
+  provider: SqlProvider;
+  /** Chaîne de connexion ADO.NET, sans le mot de passe. */
+  connectionString: string;
+  /** Mémoriser le mot de passe (en clair, dans les réglages de ce poste). */
+  remember: boolean;
+  /** Mot de passe mémorisé (`remember`), sinon vide : demandé une fois par session. */
+  password: string;
+  /**
+   * Connexion lue dans Datanuki (jamais enregistrée dans les réglages de Loginu) : son
+   * mot de passe reste dans le trousseau du système, lu au moment d'exécuter.
+   */
+  datanuki?: { id: string; color: string | null; folder: string | null };
+}
 
 /** Noms usuels des identifiants de corrélation (log4net, ASP.NET, OpenTelemetry…). */
 export const DEFAULT_CORRELATION_COLUMNS = [
@@ -99,7 +119,14 @@ export interface SettingsState {
   fontFamily: FontId;
   zebra: boolean;
   showLineNumbers: boolean;
+  /**
+   * Signets automatiques : les erreurs de la vue, listées dans le panneau Signets et
+   * parcourues par F2 / Maj+F2 comme les signets posés.
+   */
+  errorBookmarks: boolean;
   animateNewLines: boolean;
+  /** Ordre des nouveaux onglets : les évènements les plus récents en haut de la grille. */
+  newestFirst: boolean;
   /** Chronologie au-dessus de la grille. */
   showTimeline: boolean;
   /**
@@ -110,6 +137,12 @@ export interface SettingsState {
   ingest: IngestSettings;
   /** Compagnon `loggy-dotnet` du profileur .NET (vide : celui du PATH). */
   profilerPath: string;
+  /** Connexions aux bases où exécuter les requêtes SQL des logs. */
+  sqlConnections: SqlConnection[];
+  /** Dernière connexion utilisée pour exécuter une requête. */
+  sqlConnectionId: string;
+  /** Proposer aussi les connexions enregistrées dans Datanuki (lues, jamais modifiées). */
+  datanukiConnections: boolean;
   /** Rouvrir les onglets de la dernière session au démarrage. */
   restoreSession: boolean;
   /** Intervalle de vérification des fichiers, en millisecondes. */
@@ -121,6 +154,8 @@ export interface SettingsState {
   /** Colonnes masquées explicitement ; les propriétés le sont par défaut. */
   hiddenColumns: string[];
   shownColumns: string[];
+  /** Ordre choisi en glissant les en-têtes (vide : ordre naturel des colonnes). */
+  columnOrder: string[];
 
   set: (patch: Partial<SettingsState>) => void;
   updateProfile: (id: string, patch: Partial<ParserProfile>) => void;
@@ -132,6 +167,7 @@ export interface SettingsState {
   setColumnWidth: (column: string, width: number) => void;
   resetColumnWidth: (column: string) => void;
   setColumnVisible: (column: string, visible: boolean) => void;
+  setColumnOrder: (order: string[]) => void;
 }
 
 /**
@@ -206,18 +242,24 @@ export const useSettings = create<SettingsState>()(
       fontFamily: 'system',
       zebra: true,
       showLineNumbers: true,
+      errorBookmarks: false,
       animateNewLines: true,
+      newestFirst: false,
       showTimeline: true,
       pollInterval: 500,
       restoreSession: true,
       ingest: DEFAULT_INGEST,
       profilerPath: '',
+      sqlConnections: [],
+      sqlConnectionId: '',
+      datanukiConnections: true,
       correlationColumns: DEFAULT_CORRELATION_COLUMNS,
       profiles: BUILTIN_PROFILES,
       rules: DEFAULT_RULES,
       columnWidths: {},
       hiddenColumns: [],
       shownColumns: [],
+      columnOrder: [],
 
       set: (patch) => set(patch),
       updateProfile: (id, patch) =>
@@ -235,6 +277,7 @@ export const useSettings = create<SettingsState>()(
           const { [column]: _removed, ...columnWidths } = s.columnWidths;
           return { columnWidths };
         }),
+      setColumnOrder: (columnOrder) => set({ columnOrder }),
       setColumnVisible: (column, visible) =>
         set((s) => ({
           hiddenColumns: visible
@@ -272,4 +315,28 @@ export function isColumnVisible(
   if (kind === 'property' && SPAN_COLUMNS.includes(name)) return true;
   if (kind === 'property' || name === '@parser') return settings.shownColumns.includes(name);
   return true;
+}
+
+/**
+ * Colonnes affichées par la grille (et exportées en CSV), dans l'ordre affiché : visibles,
+ * colonnes d'un span (durée, statut…) juste avant le message, puis l'ordre choisi en
+ * glissant les en-têtes. `index` : rang de la colonne dans les cellules d'une ligne.
+ */
+export function displayedColumns<C extends { name: string; kind: string }>(
+  columns: C[],
+  settings: Pick<SettingsState, 'hiddenColumns' | 'shownColumns' | 'columnOrder'>,
+): (C & { index: number })[] {
+  const visible = columns
+    .map((c, index) => ({ ...c, index }))
+    .filter((c) => isColumnVisible(settings, c.name, c.kind));
+  const span = visible.filter((c) => SPAN_COLUMNS.includes(c.name));
+  const rest = visible.filter((c) => !SPAN_COLUMNS.includes(c.name));
+  const at = rest.findIndex((c) => c.name === 'message');
+  const natural =
+    span.length && at >= 0 ? [...rest.slice(0, at), ...span, ...rest.slice(at)] : visible;
+  const byName = new Map(natural.map((c) => [c.name, c]));
+  return orderColumns(
+    natural.map((c) => c.name),
+    settings.columnOrder ?? [],
+  ).map((name) => byName.get(name)!);
 }

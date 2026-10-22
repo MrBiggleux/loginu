@@ -11,7 +11,8 @@ const POLL_MS = 150;
  * Ouverture longue (fichiers, dossiers, espace de travail) : barre fine en haut de la
  * fenêtre et carte avec l'opération, le fichier en cours de lecture et l'avancement en
  * octets, et un bouton (ou Échap) pour l'annuler. Rien ne s'affiche pour une ouverture
- * rapide (apparition différée en CSS).
+ * rapide (apparition différée en CSS). La carte est rendue dans la pile des notifications
+ * (`Toasts`), sous elles : elle ne masque jamais une erreur.
  */
 export function BusyIndicator() {
   const busy = useViews((s) => s.busy);

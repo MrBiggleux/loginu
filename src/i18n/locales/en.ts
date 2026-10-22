@@ -80,7 +80,8 @@ export const en: Messages = {
 
   empty: {
     title: 'Open one or more log files',
-    integrate: 'How to send your applications’ logs to Loggy?',
+    integrate: 'How to send your applications’ logs to Loginu?',
+    tour: 'Quick start',
     emptyTab: 'Empty tab',
     text: 'Drag and drop your files or folders here, or use the buttons below. A folder is followed: its new log files are added automatically. Files opened together are merged into a single view, sorted by time: ideal to see how your applications behaved around the same event.',
     choose: 'Choose files',
@@ -106,7 +107,7 @@ export const en: Messages = {
     close: 'Close the workspace',
     hint: 'Tabs, groups, sources, formats, offsets, filters and grouping. Paths are relative to the file, so it can be shared with your team.',
     saved: 'Workspace saved: {name}',
-    invalid: '{name} is not a Loggy workspace',
+    invalid: '{name} is not a Loginu workspace',
     missing: { one: 'Not found: {paths}', other: '{count} paths not found: {paths}' },
     favorites: 'Favorites',
     pin: 'Add to favorites',
@@ -126,9 +127,9 @@ export const en: Messages = {
   ingest: {
     tab: 'Network',
     title: 'Receive logs over the network',
-    hint: 'Applications send their logs to Loggy, without files: each sender becomes a stream, opened in a view like a file (and merged with local files).',
+    hint: 'Applications send their logs to Loginu, without files: each sender becomes a stream, opened in a view like a file (and merged with local files).',
     enable: 'Enable reception',
-    enableHint: 'Listens while Loggy is open.',
+    enableHint: 'Listens while Loginu is open.',
     http: 'HTTP',
     httpHint:
       'POST /ingest (JSON, JSON lines, arrays) and /api/events/raw, compatible with the Serilog Seq sink.',
@@ -146,6 +147,11 @@ export const en: Messages = {
       'Listens on all network interfaces (0.0.0.0) instead of this machine only. No access control: keep it to a trusted network.',
     buffer: 'Memory per stream',
     bufferHint: 'Beyond that, the oldest events of the stream are dropped.',
+    noProtocol: 'No protocol enabled',
+    portInUse:
+      'This port is already used by another program (another Loginu instance, Seq…): close it or pick another port.',
+    portDenied:
+      'Ports below 1024 need administrator rights: pick a port above (5514 for syslog, for example).',
     listening: 'Listening: {addresses}',
     stopped: 'Reception disabled',
     examples: 'Examples',
@@ -159,7 +165,7 @@ export const en: Messages = {
     remove: 'Forget this stream',
     live: 'receiving events',
     server:
-      'Reception is handled by the Loggy server: HTTP on {http}, OpenTelemetry on {otlp}, UDP {udp}, syslog {syslog}.',
+      'Reception is handled by the Loginu server: HTTP on {http}, OpenTelemetry on {otlp}, UDP {udp}, syslog {syslog}.',
     serverNoUdp: 'disabled (--udp option)',
     serverNoSyslog: 'disabled (--syslog option)',
   },
@@ -178,7 +184,7 @@ export const en: Messages = {
       workspace: 'Open',
       save: 'Save',
     },
-    server: 'Loggy server {version}',
+    server: 'Loginu server {version}',
   },
 
   progress: {
@@ -202,7 +208,7 @@ export const en: Messages = {
   },
 
   crash: {
-    app: 'Loggy ran into an error',
+    app: 'Loginu ran into an error',
     help: 'The help could not be displayed',
     view: 'This view could not be displayed',
     hint: 'The rest of the application still works. Copy the details to report the problem.',
@@ -285,6 +291,27 @@ export const en: Messages = {
     show: 'Show “{column}”',
     resizeHint: 'Drag to resize, double-click to fit the content',
     menuHint: 'Right-click: column options',
+    sortHint: 'Click: sort (click again to reverse)',
+    moveHint: 'Drag: move the column',
+    moveLeft: 'Move left',
+    moveRight: 'Move right',
+    resetOrder: 'Default column order',
+    sortTimeHint: 'Click: chronological order, ascending or descending',
+    sortedAsc: 'Sorted ascending',
+    sortedDesc: 'Sorted descending',
+    sortAsc: 'Sort ascending',
+    sortDesc: 'Sort descending',
+    sortOldest: 'Oldest first',
+    sortNewest: 'Newest first',
+    sortReset: 'Default order',
+    sortGroupedHint: 'Grouped view: rows of each group stay in chronological order.',
+    pick: 'Choose columns…',
+    pickTitle: 'Visible columns ({shown} of {total})',
+    pickSearch: 'Search a column…',
+    pickNone: 'No column matches.',
+    pickShowAll: 'Show all',
+    pickShowMatches: 'Show matching columns',
+    pickSettings: 'Column settings',
   },
 
   table: {
@@ -320,6 +347,128 @@ export const en: Messages = {
     scopeSelection: 'Selected rows ({events})',
     action: 'Export…',
     done: { one: '{count} event exported', other: '{count} events exported' },
+  },
+
+  notifications: {
+    title: 'Notifications',
+    openUnread: { one: '{count} unread notification', other: '{count} unread notifications' },
+    all: 'All',
+    errors: 'Errors',
+    markRead: 'Mark all as read',
+    clear: 'Clear the history',
+    empty:
+      'No notification yet. Errors and Loginu events (network reception, new streams, .NET applications) will show up here.',
+    emptyErrors: 'No error. All is well.',
+    copy: 'Copy the message',
+    remove: 'Remove',
+    justNow: 'just now',
+    repeated: { one: '{count} time', other: '{count} times' },
+    sources: {
+      app: 'Loginu',
+      ingest: 'Network reception',
+      stream: 'Received streams',
+      dotnet: '.NET application',
+      sql: 'SQL query',
+    },
+    ingestStarted: 'Network reception started: {addresses}',
+    ingestRestarted: 'Network reception restarted: {addresses}',
+    ingestStopped: 'Network reception stopped',
+    newStream: 'New stream received: {name} ({protocol})',
+    newStreamFrom: 'New stream received: {name} ({protocol}, from {remote})',
+    launchStarted: '.NET application launched: {name}',
+    launchStopped: '.NET application stopped: {name}',
+    launchStoppedWith: '.NET application stopped: {name} — {message}',
+    profilerStarted: 'Profiling started: {name} ({pid})',
+    profilerStopped: 'Profiling stopped: {name}',
+    profilerStoppedWith: 'Profiling stopped: {name} — {message}',
+    sqlFailed: 'SQL query failed on “{connection}”: {message}',
+  },
+
+  sql: {
+    plan: {
+      button: 'Plan…',
+      explain: 'Estimated plan',
+      analyze: 'Actual plan',
+      estimatedHint:
+        'Execution plan predicted by the database, without running the query (EXPLAIN)',
+      analyzeHint:
+        'Runs the query to measure each operation (EXPLAIN ANALYZE, STATISTICS XML); rolled back if the box is checked',
+      estimated: 'Estimated plan',
+      actual: 'Actual plan',
+      planning: 'planning {ms} ms',
+      execution: 'execution {ms} ms',
+      operations: { one: '{count} operation', other: '{count} operations' },
+      raw: 'Raw plan',
+      copy: 'Copy the plan',
+      operation: 'Operation',
+      selfTime: 'Self time',
+      selfCost: 'Self cost',
+      rows: 'Rows',
+      time: 'Time',
+      cost: 'Cost',
+      expand: 'Expand',
+      collapse: 'Collapse',
+      hottest: 'Most expensive operation',
+      misestimate: 'Estimate far from reality (×{factor})',
+      estimatedRows: 'Estimated rows',
+      actualRows: 'Actual rows',
+      loops: 'Executions',
+    },
+    runButton: 'Run…',
+    runTitle: 'Run the query',
+    runHint:
+      'On a SQL Server, PostgreSQL or Oracle database, with the parameter values of the event',
+    copyWithValues: 'Copy with the parameter values',
+    connection: 'Connection',
+    ownConnections: 'Loginu connections',
+    datanuki: {
+      group: 'Datanuki connections',
+      title: 'Datanuki connections',
+      enable: 'Offer Datanuki connections',
+      hint: 'Connections saved in Datanuki are offered to run queries, without typing them again. They are read, never changed: manage them in Datanuki. Their passwords stay in the system keyring and are only read when a query runs.',
+      refresh: 'Read Datanuki connections again',
+      notFound: 'Datanuki is not installed on this computer, or has no saved connection yet.',
+      empty: 'No connection saved in Datanuki.',
+      keyring: 'keyring',
+      keyringHint: 'Password saved by Datanuki in the system keyring',
+      unsupported: '{kind} database: Loginu runs queries on SQL Server, PostgreSQL and Oracle.',
+    },
+    manage: 'Manage connections',
+    query: 'Query',
+    parameters: 'Parameters',
+    parameterHint: 'Value (NULL: null value)',
+    positional:
+      '“?” parameters (JDBC, Hibernate) cannot be bound: replace them with values or names.',
+    rollback: 'Roll back changes (ROLLBACK)',
+    maxRows: 'Rows at most',
+    run: 'Run',
+    runWrite: 'Run and commit',
+    writeWarning: 'This query changes data, and its changes will be committed to the database.',
+    rows: { one: '{count} row', other: '{count} rows' },
+    affected: { one: '{count} row changed', other: '{count} rows changed' },
+    truncated: 'more not read',
+    rolledBack: 'rolled back',
+    resultSet: 'Result {index}',
+    copyResults: 'Copy (spreadsheet)',
+    noConnectionRun: 'No database is set up. Add a connection to run the queries of the logs.',
+    passwordMissing: 'No password for this connection: type it if the database asks for one.',
+    settingsTitle: 'Database connections',
+    settingsHint:
+      'To run the SQL queries found in the logs (Detail panel → Run…). Queries run through the Loginu .NET companion (.NET 8 runtime or later).',
+    learnMore: 'Learn more',
+    noConnection: 'No connection yet.',
+    addConnection: 'Add a connection',
+    newConnection: 'Database {count}',
+    unnamed: 'Unnamed',
+    provider: 'Database',
+    connectionString: 'Connection string (ADO.NET)',
+    password: 'Password',
+    passwordHint: 'If the database needs one',
+    remember: 'Remember the password',
+    rememberHint:
+      'In plain text, in the settings of this machine. Otherwise it is forgotten when Loginu closes.',
+    test: 'Test the connection',
+    testOk: 'Connected: {version} ({database})',
   },
 
   detail: {
@@ -379,6 +528,37 @@ export const en: Messages = {
     stats: 'Statistics',
     trace: 'Trace',
     profile: 'Profile',
+    bookmarks: 'Bookmarks',
+  },
+
+  bookmarks: {
+    count: { one: '{count} bookmark', other: '{count} bookmarks' },
+    empty:
+      'No bookmark. Click in the line number margin, or {mod}+F2 on the selected row, to set one.',
+    add: 'Bookmark the selected row ({mod}+F2)',
+    toggle: 'Set or remove a bookmark ({mod}+F2)',
+    gutter: 'Click: set or remove a bookmark',
+    addHere: 'Bookmark this row',
+    removeHere: 'Remove the bookmark of this row',
+    next: 'Next bookmark (F2)',
+    previous: 'Previous bookmark (Shift+F2)',
+    clear: 'Remove all bookmarks',
+    remove: 'Remove the bookmark',
+    color: 'Bookmark color',
+    goHint: 'Click: go to the row. Double-click: rename.',
+    addNote: 'Add a note',
+    notePlaceholder: 'Note…',
+    filtered: 'hidden',
+    hidden: 'This row is hidden by the filters of the view.',
+    allHidden: 'All bookmarks are hidden by the filters of the view.',
+    missing: 'The row of this bookmark is no longer in the view (file closed or rewritten).',
+    errorsToggle: 'Errors as bookmarks: list them here and go through them with F2',
+    errors: 'Errors',
+    none: 'No bookmark set.',
+    noErrors: 'No error in the view.',
+    moreErrors: 'The first {shown} in grid order, out of {total}: F2 goes through all of them.',
+    goError: 'Click: go to this error, in its context',
+    pin: 'Bookmark it',
   },
 
   profiler: {
@@ -402,7 +582,7 @@ export const en: Messages = {
     hint: 'Entity Framework SQL queries, console and profile of a .NET application, without changing its code',
     title: 'Connect a .NET application',
     subtitle:
-      'Loggy runs the commands for you: nothing to install in the application, no code to write.',
+      'Loginu runs the commands for you: nothing to install in the application, no code to write.',
     tabs: {
       launch: 'Launch',
       env: 'Visual Studio, IIS, service',
@@ -410,7 +590,7 @@ export const en: Messages = {
     },
     launch: {
       intro:
-        'Pick the project, DLL or executable of a .NET 6+ application: Loggy launches it with its startup hook, and its EF Core and EF6 queries arrive in a stream.',
+        'Pick the project, DLL or executable of a .NET 6+ application: Loginu launches it with its startup hook, and its EF Core and EF6 queries arrive in a stream.',
       target: 'Application',
       placeholder: 'C:\\src\\MyApi\\MyApi.csproj',
       file: 'File…',
@@ -421,7 +601,7 @@ export const en: Messages = {
       consoleHint: 'Console messages, in their own stream',
       profile: 'CPU profile',
       profileHint: 'Live flame graph (compiled DLL or executable)',
-      start: 'Launch with Loggy',
+      start: 'Launch with Loginu',
       started: '{name} launched: its SQL queries open with the first one.',
       running: 'Launched applications',
       stop: 'Stop',
@@ -430,7 +610,7 @@ export const en: Messages = {
     },
     env: {
       intro:
-        'Application launched elsewhere (Visual Studio, IIS, Windows service, container): set these environment variables and restart it. The startup hook shipped with Loggy does the rest.',
+        'Application launched elsewhere (Visual Studio, IIS, Windows service, container): set these environment variables and restart it. The startup hook shipped with Loginu does the rest.',
       shell: 'Format',
       copy: 'Copy',
       copied: 'Copied to the clipboard',
@@ -438,7 +618,7 @@ export const en: Messages = {
     },
     ef6: {
       intro:
-        '.NET Framework application with EF6: Loggy copies two DLLs (no dependencies) into its bin folder and declares the interceptor in its web.config or .exe.config, after a backup.',
+        '.NET Framework application with EF6: Loginu copies two DLLs (no dependencies) into its bin folder and declares the interceptor in its web.config or .exe.config, after a backup.',
       target: 'Site or application',
       placeholder: 'C:\\inetpub\\MySite',
       dryRun: 'Simulate',
@@ -457,6 +637,8 @@ export const en: Messages = {
     flame: 'Flame graph',
     tree: 'Call tree',
     endpoints: 'Endpoints',
+    moreEndpoints:
+      'The {shown} costliest endpoints (total duration), out of {total}: variable span names create one per call.',
     modeSpans: 'Traces',
     modeSamples: 'CPU',
     search: 'Search…',
@@ -579,6 +761,9 @@ export const en: Messages = {
     share: '{percent} of events',
     period: 'Time span',
     noTime: 'No timestamps',
+    summary: 'Summary',
+    collapse: 'Collapse the section',
+    expand: 'Expand the section',
     timeline: 'Timeline',
     perStep: 'per {step}',
     timelineHint: 'Click a bar, or drag across several, to filter that period.',
@@ -601,6 +786,7 @@ export const en: Messages = {
       rules: 'Formatting',
       formats: 'Formats & regex columns',
       columns: 'Visible columns',
+      sql: 'Databases',
     },
     language: {
       title: 'Language',
@@ -623,10 +809,10 @@ export const en: Messages = {
       syntaxHint:
         'In the Detail panel: JSON, stack traces, exceptions, numbers, identifiers, paths and URLs.',
       palettes: {
-        'loggy-dark': 'Loggy dark',
+        'loggy-dark': 'Loginu dark',
         'solarized-dark': 'Solarized dark',
         'github-dark': 'GitHub dark',
-        'loggy-light': 'Loggy light',
+        'loggy-light': 'Loginu light',
         'intellij-light': 'IntelliJ light',
         'github-light': 'GitHub light',
         'solarized-light': 'Solarized light',
@@ -644,6 +830,12 @@ export const en: Messages = {
       lineNumbers: 'Line numbers',
       animations: 'Animations',
       animationsHint: 'New line highlight, panel transitions',
+      newestFirst: 'Newest first',
+      errorBookmarks: 'Errors as bookmarks',
+      errorBookmarksHint:
+        'Automatic bookmarks: the view’s errors are listed in the Bookmarks panel and visited with F2 / Shift+F2, without filtering the grid. Their context stays visible.',
+      newestFirstHint:
+        'Order of new tabs: the latest lines arrive at the top of the grid, follow mode included. Click a header to sort differently.',
     },
     fonts: {
       system: 'System (monospace)',
@@ -721,7 +913,7 @@ export const en: Messages = {
     },
     formats: {
       title: 'File formats',
-      hint: 'When a file is opened, Loggy detects its format among these profiles (on a tie, the first one wins). For the text format, the pattern’s named groups (?<name>…) become columns. Regex columns extract a value from the whole event or from another column: the value group, otherwise the first group, otherwise the whole match.',
+      hint: 'When a file is opened, Loginu detects its format among these profiles (on a tie, the first one wins). For the text format, the pattern’s named groups (?<name>…) become columns. Regex columns extract a value from the whole event or from another column: the value group, otherwise the first group, otherwise the whole match.',
       newFormat: 'New format',
       reset: 'Restore default formats',
       copySuffix: '{name} (copy)',
@@ -754,6 +946,7 @@ export const en: Messages = {
     cri: 'Kubernetes CRI',
     journalExport: 'journald (journalctl -o export)',
     cpuProfile: 'CPU profile (speedscope, Chrome trace)',
+    har: 'Browser network trace (HAR)',
   },
 
   profiles: {
@@ -779,6 +972,7 @@ export const en: Messages = {
     cri: 'Kubernetes CRI (containerd, CRI-O)',
     'journald-export': 'journald (journalctl -o export)',
     'cpu-profile': 'CPU profile (speedscope, Chrome trace)',
+    har: 'Browser network trace (HAR)',
     access: 'HTTP access (Nginx / Apache)',
     'journalctl-short': 'journalctl -o short-iso / rsyslog (ISO date)',
     syslog: 'BSD syslog (RFC 3164)',
@@ -797,6 +991,7 @@ export const en: Messages = {
   },
 
   errors: {
+    sqlUnavailable: 'SQL queries run from the desktop application (.NET companion of the machine).',
     invalidPattern: 'Invalid main pattern',
     patternWithoutGroup:
       'The pattern needs at least one named group, e.g. (?<message>.*), or must be used in multi-line mode as an event delimiter',
@@ -819,6 +1014,9 @@ export const en: Messages = {
     cancelled: 'Opening cancelled',
     profilerNotFound: 'Companion {subject} not found',
     profilerFailed: 'The .NET companion failed',
+    datanukiConnectionNotFound:
+      'This connection no longer exists in Datanuki, or its database is not supported',
+    keyringFailed: 'System keyring unavailable: type the password',
     dotnetNotFound:
       '.NET runtime not found: install the .NET 8 runtime or later (https://dot.net) for the .NET features',
     ingestDisabled:

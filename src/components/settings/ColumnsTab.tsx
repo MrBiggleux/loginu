@@ -65,6 +65,11 @@ function VisibleColumns() {
         <button className="btn small" onClick={() => settings.set({ columnWidths: {} })}>
           {t('settings.columns.resetWidths')}
         </button>
+        {settings.columnOrder.length > 0 && (
+          <button className="btn small" onClick={() => settings.setColumnOrder([])}>
+            {t('columns.resetOrder')}
+          </button>
+        )}
       </div>
     </section>
   );

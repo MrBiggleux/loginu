@@ -7,6 +7,8 @@ const MAX_DEPTH = 64;
 const MAX_CHILDREN = 60;
 const MIN_SHARE = 0.0005;
 const SLOWEST = 8;
+/** Endpoints détaillés au plus (comme `MAX_ENDPOINTS` du moteur). */
+export const MAX_ENDPOINTS = 500;
 /** Nœud qui réunit les petits nœuds d'un même parent. */
 export const OTHERS = '…';
 
@@ -162,7 +164,13 @@ export function flameFromSpans(spans: SpanInput[]) {
     };
   });
   stats.sort((a, b) => b.mean * b.count - a.mean * a.count);
-  return { root, endpoints: stats, traces: byTrace.size };
+  return {
+    root,
+    // Comme le moteur : les plus coûteux seulement (noms variables : un endpoint par span).
+    endpoints: stats.slice(0, MAX_ENDPOINTS),
+    endpointCount: stats.length,
+    traces: byTrace.size,
+  };
 }
 
 /** Piles échantillonnées (cadres de la racine à la feuille) cumulées. */

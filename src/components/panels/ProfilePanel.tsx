@@ -20,6 +20,7 @@ import type { ViewTab } from '../../store/views';
 import { FlameGraph, type FlameColor } from '../FlameGraph';
 import { Segmented } from '../ui';
 import { ProfilerMenu } from './ProfilerMenu';
+import { useLiveVersion } from '../../hooks/useLiveVersion';
 
 type Tab = 'flame' | 'tree' | 'endpoints';
 
@@ -160,7 +161,12 @@ export function ProfilePanel({ tab }: { tab: ViewTab; side: DockSide }) {
           }}
         />
       ) : (
-        <Endpoints tab={tab} endpoints={profile.endpoints} search={search} />
+        <Endpoints
+          tab={tab}
+          endpoints={profile.endpoints}
+          total={profile.endpointCount}
+          search={search}
+        />
       )}
     </div>
   );
@@ -169,6 +175,8 @@ export function ProfilePanel({ tab }: { tab: ViewTab; side: DockSide }) {
 /** Profil relu à chaque changement de la vue (filtres, période, nouvelles lignes). */
 function useProfile(tab: ViewTab, mode: FlameMode | undefined) {
   const [profile, setProfile] = useState<FlameProfile | null>(null);
+  // Calcul coûteux (toutes les piles) : au plus toutes les 3 s pendant un suivi en direct.
+  const version = useLiveVersion(tab.generation, tab.dataVersion, 3000);
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
@@ -181,7 +189,7 @@ function useProfile(tab: ViewTab, mode: FlameMode | undefined) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [tab.id, tab.generation, tab.dataVersion, mode]);
+  }, [tab.id, version, mode]);
   return profile;
 }
 
@@ -334,10 +342,13 @@ type EndpointKey = 'count' | 'mean' | 'p50' | 'p95' | 'max' | 'errors' | 'cost';
 function Endpoints({
   tab,
   endpoints,
+  total,
   search,
 }: {
   tab: ViewTab;
   endpoints: EndpointStats[];
+  /** Nombre d'endpoints : seuls les plus coûteux sont détaillés. */
+  total: number;
   search: string;
 }) {
   const t = useT();
@@ -409,6 +420,14 @@ function Endpoints({
           ))}
         </tbody>
       </table>
+      {total > endpoints.length && (
+        <p className="profile-note">
+          {t('profile.moreEndpoints', {
+            shown: endpoints.length.toLocaleString(locale),
+            total: total.toLocaleString(locale),
+          })}
+        </p>
+      )}
     </div>
   );
 }

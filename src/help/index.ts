@@ -2,9 +2,21 @@
 // texte. Fonctions pures, testées à part (`help.test.ts`).
 import { en } from './en';
 import { fr } from './fr';
+import changelog from '../../CHANGELOG.md?raw';
+import { parseChangelog } from '../lib/releaseNotes';
 import { HELP_TOPICS, type HelpBlock, type HelpContent, type HelpTopicId } from './types';
 
-export { HELP_TOPICS, TOPIC_GROUP, type HelpBlock, type HelpTopicId } from './types';
+export {
+  HELP_TOPICS,
+  TOPIC_GROUP,
+  type HelpBlock,
+  type HelpTopicId,
+  type TourAction,
+  type TourStep,
+} from './types';
+
+/** Notes de version de l'application (CHANGELOG.md, lu au build). */
+export const RELEASES = parseChangelog(changelog);
 
 const CONTENT: Record<string, HelpContent> = { fr, en };
 
@@ -42,7 +54,10 @@ function blockText(block: HelpBlock): string {
     case 'table':
       return [...block.head, ...block.rows.flat()].join(' ');
     case 'action':
+    case 'tour':
       return block.label;
+    case 'releases':
+      return RELEASES.flatMap((r) => [r.version, ...r.sections.flatMap((s) => s.items)]).join(' ');
     case 'shortcuts':
       return '';
   }

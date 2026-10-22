@@ -9,7 +9,7 @@ internal readonly record struct Sample(DateTime TimestampUtc, int ThreadId, IRea
 
 /// <summary>
 /// Cumule les échantillons par fenêtre de temps (100 ms), thread et pile, puis les écrit en
-/// lignes JSON pour Loggy : mêmes champs que les profils CPU importés (`frames` : pile
+/// lignes JSON pour Loginu : mêmes champs que les profils CPU importés (`frames` : pile
 /// repliée `racine;…;feuille`, `samples`, `weight` en ms, `thread`), avec l'horodatage, le
 /// processus et la fonction en haut de la pile en message.
 /// </summary>

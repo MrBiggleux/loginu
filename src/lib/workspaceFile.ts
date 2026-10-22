@@ -3,6 +3,7 @@
  * leurs groupes, enregistrés dans un fichier `.loggy.json` ou gardés pour le prochain
  * démarrage. Fonctions pures, testées seules.
  */
+import type { Bookmark } from './bookmarks';
 import { emptyQuery, type GroupSpec, type Query } from './types';
 import type { TabGroup } from '../store/tabGroups';
 
@@ -34,6 +35,8 @@ export interface WorkspaceTab {
   groupId?: string;
   /** Suivi des fichiers en pause. */
   paused?: boolean;
+  /** Signets posés sur des lignes. */
+  bookmarks?: Bookmark[];
 }
 
 export interface WorkspaceFile {
@@ -55,6 +58,7 @@ export interface TabLike {
   grouping: GroupSpec | null;
   groupId?: string;
   live: boolean;
+  bookmarks?: Bookmark[];
 }
 
 export function snapshot(
@@ -81,6 +85,7 @@ export function snapshot(
       grouping: tab.grouping,
       ...(tab.groupId ? { groupId: tab.groupId } : {}),
       ...(tab.live ? {} : { paused: true }),
+      ...(tab.bookmarks?.length ? { bookmarks: tab.bookmarks } : {}),
     })),
     tabGroups: tabGroups.filter((g) => tabs.some((t) => t.groupId === g.id)),
     active: Math.max(
@@ -94,7 +99,7 @@ export function snapshot(
 export function parseWorkspace(text: string): WorkspaceFile {
   const data = JSON.parse(text) as Partial<WorkspaceFile> | null;
   if (!data || data.app !== 'loggy' || !Array.isArray(data.tabs)) {
-    throw new Error('not a Loggy workspace');
+    throw new Error('not a Loginu workspace');
   }
   return {
     app: 'loggy',

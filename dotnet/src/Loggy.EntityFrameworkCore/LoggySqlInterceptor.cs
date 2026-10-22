@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Loggy.EntityFrameworkCore;
 
 /// <summary>
-/// Intercepteur EF Core : chaque commande exécutée devient un évènement envoyé à Loggy, en
+/// Intercepteur EF Core : chaque commande exécutée devient un évènement envoyé à Loginu, en
 /// arrière-plan. Une lecture est envoyée à la fermeture de son lecteur (enveloppé pour en
 /// compter les lignes), avec le nombre de lignes lues et la durée totale (exécution et
 /// lecture).

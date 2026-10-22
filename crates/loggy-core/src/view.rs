@@ -2,11 +2,13 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rayon::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 use serde::{Deserialize, Serialize};
 
 use crate::detect::detect_format;
@@ -18,6 +20,7 @@ use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
 use crate::progress;
 use crate::query::{utf16_ranges, CompiledQuery, FieldAccess, Query};
+use crate::sort::{self, SortKey};
 use crate::source::{Entry, Source};
 use crate::stats::{align, nice_step, severity, Bucket, Histogram, Severity};
 use crate::stream;
@@ -314,6 +317,10 @@ pub struct View {
     compiled: CompiledQuery,
     /// Positions (triées) dans `order` des évènements correspondant à la requête.
     filtered: Vec<u32>,
+    /// Tri par colonne (`query.sort`) : positions (dans `order`) de la vue filtrée, dans
+    /// l'ordre affiché. Vide sans tri par colonne : la grille suit `filtered`, ou son
+    /// inverse en ordre décroissant (les plus récents en haut).
+    sorted: Vec<u32>,
     folders: Vec<Folder>,
     last_scan: Option<Instant>,
     scan_interval: Duration,
@@ -369,6 +376,7 @@ impl View {
             query: Query::default(),
             compiled: CompiledQuery::default(),
             filtered: Vec::new(),
+            sorted: Vec::new(),
             groups: None,
             correlation: Vec::new(),
             folders: Vec::new(),
@@ -376,11 +384,22 @@ impl View {
             scan_interval: FOLDER_SCAN_INTERVAL,
         };
         let _progress = progress::begin_cancellable(specs.iter().map(|s| s.path.as_str()));
-        for spec in specs {
-            view.slots.push(Self::load(spec)?);
-        }
+        view.slots = Self::load_all(specs)?;
         view.rebuild()?;
         Ok(view)
+    }
+
+    /// Lit les sources en parallèle (chacune découpe aussi ses lignes en parallèle) : avec
+    /// beaucoup de petits fichiers, la lecture et les étapes séquentielles se chevauchent.
+    fn load_all(specs: &[SourceSpec]) -> Result<Vec<Slot>> {
+        let cancellable = progress::current();
+        specs
+            .par_iter()
+            .map(|spec| {
+                let _worker = progress::worker(cancellable);
+                Self::load(spec)
+            })
+            .collect()
     }
 
     fn load(spec: &SourceSpec) -> Result<Slot> {
@@ -544,7 +563,7 @@ impl View {
                     ts: entry.ts.map(|t| t + self.slots[src].offset_ms),
                     level: text(level).unwrap_or_default(),
                     message: truncate_to(&message, 300),
-                    position: self.filtered.binary_search(&(pos as u32)).ok(),
+                    position: self.rank_of(pos as u32),
                 }
             })
             .collect();
@@ -616,7 +635,7 @@ impl View {
             let text = |c: Option<usize>| {
                 c.map_or(String::new(), |c| self.cell(c, src, entry).into_owned())
             };
-            let position = self.filtered.binary_search(&(pos as u32)).ok();
+            let position = self.rank_of(pos as u32);
             let ts = entry.ts.map(|t| t + self.slots[src].offset_ms);
             let span = text(span_id);
             let ms = text(duration).trim().parse::<f64>().ok();
@@ -718,6 +737,7 @@ impl View {
             unit: "ms",
             root: flame::from_samples(&[]),
             endpoints: Vec::new(),
+            endpoint_count: 0,
             items: 0,
             traces: 0,
             has_spans,
@@ -767,10 +787,11 @@ impl View {
                         })
                     })
                     .collect();
-                let (root, endpoints, traces) = flame::from_spans(&spans);
+                let (root, endpoints, traces, endpoint_count) = flame::from_spans(&spans);
                 profile.items = spans.len();
                 profile.root = root;
                 profile.endpoints = endpoints;
+                profile.endpoint_count = endpoint_count;
                 profile.traces = traces;
             }
             FlameMode::Samples if has_samples => {
@@ -804,10 +825,24 @@ impl View {
     }
 
     pub fn set_query(&mut self, query: Query) -> Result<()> {
+        if query.same_selection(&self.query) {
+            // Seul l'ordre change : les évènements retenus et les groupes restent.
+            let before = (self.sort_column(), self.descending());
+            self.query = query;
+            match (before, (self.sort_column(), self.descending())) {
+                // Même tri : rien à refaire.
+                ((Some(a), was), (Some(b), now)) if a == b && was == now => {}
+                // Même colonne, l'autre sens : l'ordre se retourne, sans recalculer les clés.
+                ((Some(a), _), (Some(b), _)) if a == b => self.flip_sort(a),
+                _ => self.resort(),
+            }
+            return Ok(());
+        }
         self.compiled = self.compile(&query)?;
         self.query = query;
         self.refilter_from(0);
         self.regroup(0);
+        self.resort();
         Ok(())
     }
 
@@ -1007,23 +1042,15 @@ impl View {
             }
         }
 
+        let mut late = false;
         if self.time_ordered() {
             added.par_sort_by_key(|r| (self.key(*r), r.src, r.idx));
-            let late = match (added.first(), self.order.last()) {
+            // Une source a écrit des évènements plus anciens que la fin de la vue : le cas
+            // courant quand plusieurs services écrivent en même temps (tampons d'écriture).
+            late = match (added.first(), self.order.last()) {
                 (Some(first), Some(last)) => self.key(*first) < self.key(*last),
                 _ => false,
             };
-            if late {
-                // Une source a écrit des évènements plus anciens que la fin de la vue.
-                self.rebuild_order();
-                self.refilter_from(0);
-                self.regroup(0);
-                return Ok(ViewChange {
-                    changed: true,
-                    reset: true,
-                    first_changed: 0,
-                });
-            }
         }
 
         let mut first_changed = self.filtered.len();
@@ -1043,20 +1070,287 @@ impl View {
             }
         }
 
+        if late {
+            // Insérés à leur place, sans tout reconstruire : seuls les nouveaux évènements
+            // sont comparés à la requête, les positions suivantes sont décalées.
+            first_changed = first_changed.min(self.merge_late(&added));
+            self.regroup(first_changed);
+            let first_changed = match self.sort_column() {
+                // Positions renumérotées : le tri par colonne est recalculé.
+                Some(_) => {
+                    self.resort();
+                    0
+                }
+                None if self.descending() => 0,
+                None => first_changed,
+            };
+            return Ok(ViewChange {
+                changed: true,
+                reset: false,
+                first_changed,
+            });
+        }
+
         let start = self.order.len();
         for r in added {
-            self.pos_of[usize::from(r.src)].push(self.order.len() as u32);
+            self.set_pos(r, self.order.len() as u32);
             self.order.push(r);
         }
         first_changed = first_changed.min(self.filtered.len());
         self.refilter_from(start);
         self.regroup(first_changed);
 
+        // Rang affiché à partir duquel la grille doit recharger ses lignes.
+        let first_changed = match self.sort_column() {
+            Some(column) => self.resort_changed(column, &modified, start),
+            // Les plus récents en haut : les nouvelles lignes décalent toutes les autres.
+            None if self.descending() => 0,
+            None => first_changed,
+        };
         Ok(ViewChange {
             changed: true,
             reset: false,
             first_changed,
         })
+    }
+
+    /// Position de l'évènement `r` dans `order` (les index d'une source peuvent arriver dans
+    /// le désordre : un fichier dont les heures reculent).
+    fn set_pos(&mut self, r: Ref, pos: u32) {
+        let positions = &mut self.pos_of[usize::from(r.src)];
+        let idx = r.idx as usize;
+        if positions.len() <= idx {
+            positions.resize(idx + 1, 0);
+        }
+        positions[idx] = pos;
+    }
+
+    /// Fusionne dans `order` des évènements plus anciens que sa fin (`added`, triés) :
+    /// les positions à partir du premier inséré sont renumérotées (`pos_of`, `filtered`), et
+    /// seuls les nouveaux évènements sont comparés à la requête. Renvoie le premier index de
+    /// `filtered` modifié.
+    fn merge_late(&mut self, added: &[Ref]) -> usize {
+        let sort_key = |view: &Self, r: Ref| (view.key(r), r.src, r.idx);
+        let first = sort_key(self, added[0]);
+        let from = self.order.partition_point(|&r| sort_key(self, r) < first);
+        let tail: Vec<Ref> = self.order.drain(from..).collect();
+
+        // Fusion des deux suites triées ; `moved[i]` : nouvelle position de l'ancienne
+        // position `from + i`, `inserted` : positions des nouveaux évènements.
+        let mut moved = Vec::with_capacity(tail.len());
+        let mut inserted = Vec::with_capacity(added.len());
+        let (mut i, mut j) = (0, 0);
+        while i < tail.len() || j < added.len() {
+            let pos = self.order.len() as u32;
+            let take_old = j == added.len()
+                || (i < tail.len() && sort_key(self, tail[i]) <= sort_key(self, added[j]));
+            if take_old {
+                moved.push(pos);
+                self.order.push(tail[i]);
+                i += 1;
+            } else {
+                inserted.push(pos);
+                self.order.push(added[j]);
+                j += 1;
+            }
+        }
+        for pos in from..self.order.len() {
+            self.set_pos(self.order[pos], pos as u32);
+        }
+
+        let cut = self.filtered.partition_point(|&p| (p as usize) < from);
+        let kept: Vec<u32> = self.filtered[cut..]
+            .iter()
+            .map(|&p| moved[p as usize - from])
+            .collect();
+        let view = &*self;
+        let matched: Vec<u32> = if view.compiled.is_empty() {
+            inserted
+        } else {
+            inserted
+                .into_par_iter()
+                .filter(|&p| view.matches_at(p as usize))
+                .collect()
+        };
+        // Les deux listes sont croissantes : fusion.
+        self.filtered.truncate(cut);
+        let (mut a, mut b) = (0, 0);
+        while a < kept.len() && b < matched.len() {
+            if kept[a] < matched[b] {
+                self.filtered.push(kept[a]);
+                a += 1;
+            } else {
+                self.filtered.push(matched[b]);
+                b += 1;
+            }
+        }
+        self.filtered.extend_from_slice(&kept[a..]);
+        self.filtered.extend_from_slice(&matched[b..]);
+        cut
+    }
+
+    // --- Ordre d'affichage ------------------------------------------------------------
+
+    /// Colonne du tri par colonne (`None` : ordre de la vue, éventuellement inversé). Le tri
+    /// sur l'horodatage est l'ordre de la vue : chronologique, et sans calcul au fil des ajouts.
+    fn sort_column(&self) -> Option<usize> {
+        let sort = self.query.sort.as_ref()?;
+        if sort.column.is_empty() || sort.column == "timestamp" {
+            return None;
+        }
+        self.column_index(&sort.column)
+    }
+
+    fn descending(&self) -> bool {
+        self.query.sort.as_ref().is_some_and(|s| s.descending)
+    }
+
+    fn sort_key(&self, column: usize, pos: u32) -> SortKey {
+        let r = self.order[pos as usize];
+        let levels = self.columns[column].column.name == "level";
+        SortKey::of(
+            &self.cell(column, usize::from(r.src), self.entry(r)),
+            levels,
+        )
+    }
+
+    /// Recalcule tout l'ordre du tri par colonne (nouvelle requête, nouveau tri, reconstruction).
+    fn resort(&mut self) {
+        self.sorted.clear();
+        let Some(column) = self.sort_column() else {
+            return;
+        };
+        let descending = self.descending();
+        let view = &*self;
+        let mut keyed: Vec<(SortKey, u32)> = view
+            .filtered
+            .par_iter()
+            .map(|&pos| (view.sort_key(column, pos), pos))
+            .collect();
+        keyed.par_sort_unstable_by(|a, b| sort::compare(a, b, descending));
+        self.sorted = keyed.into_iter().map(|(_, pos)| pos).collect();
+    }
+
+    /// Change le sens du tri par colonne : l'ordre décroissant est l'ordre croissant
+    /// retourné (`sort::compare`), sauf les valeurs vides, toujours à la fin, dont l'ordre se
+    /// retourne aussi. Un parcours de la liste au lieu d'un tri complet.
+    fn flip_sort(&mut self, column: usize) {
+        let empty_from = self
+            .sorted
+            .partition_point(|&p| self.sort_key(column, p) != SortKey::Empty);
+        let (values, empties) = self.sorted.split_at_mut(empty_from);
+        values.reverse();
+        empties.reverse();
+    }
+
+    /// Tri par colonne après une lecture : retire les évènements modifiés (`modified`), puis
+    /// insère à leur rang ceux qui correspondent à la requête parmi eux et parmi les ajouts
+    /// (positions ≥ `start`). Renvoie le premier rang affiché modifié.
+    fn resort_changed(&mut self, column: usize, modified: &[u32], start: usize) -> usize {
+        let descending = self.descending();
+        let mut first = self.sorted.len();
+        if !modified.is_empty() {
+            let gone: HashSet<u32> = modified.iter().copied().collect();
+            if let Some(i) = self.sorted.iter().position(|p| gone.contains(p)) {
+                first = i;
+            }
+            self.sorted.retain(|p| !gone.contains(p));
+        }
+        let cut = self.filtered.partition_point(|&p| (p as usize) < start);
+        let mut incoming: Vec<u32> = modified
+            .iter()
+            .copied()
+            .filter(|p| self.filtered.binary_search(p).is_ok())
+            .chain(self.filtered[cut..].iter().copied())
+            .collect();
+        if incoming.is_empty() {
+            return first.min(self.sorted.len());
+        }
+        if incoming.len() > 50_000 || incoming.len() * 4 > self.sorted.len() {
+            // Gros ajout : un tri complet coûte moins que des insertions une à une.
+            self.resort();
+            return 0;
+        }
+        let mut keyed: Vec<(SortKey, u32)> = incoming
+            .drain(..)
+            .map(|pos| (self.sort_key(column, pos), pos))
+            .collect();
+        keyed.sort_unstable_by(|a, b| sort::compare(a, b, descending));
+        // Rang d'insertion de chaque nouvel évènement (croissants : les clés sont triées).
+        let ranks: Vec<usize> = keyed
+            .iter()
+            .map(|item| {
+                self.sorted.partition_point(|&p| {
+                    sort::compare(&(self.sort_key(column, p), p), item, descending)
+                        == std::cmp::Ordering::Less
+                })
+            })
+            .collect();
+        first = first.min(ranks[0]);
+        let mut merged = Vec::with_capacity(self.sorted.len() + keyed.len());
+        let mut from = 0;
+        for ((_, pos), rank) in keyed.iter().zip(&ranks) {
+            merged.extend_from_slice(&self.sorted[from..*rank]);
+            merged.push(*pos);
+            from = *rank;
+        }
+        merged.extend_from_slice(&self.sorted[from..]);
+        self.sorted = merged;
+        first
+    }
+
+    /// Position (dans `order`) de la ligne affichée au rang `rank`.
+    fn shown(&self, rank: usize) -> Option<u32> {
+        if self.sort_column().is_some() {
+            return self.sorted.get(rank).copied();
+        }
+        let len = self.filtered.len();
+        let index = if self.descending() {
+            len.checked_sub(rank + 1)?
+        } else {
+            rank
+        };
+        self.filtered.get(index).copied()
+    }
+
+    /// Rang affiché de l'évènement `pos` (position dans `order`), s'il est dans la vue filtrée.
+    fn rank_of(&self, pos: u32) -> Option<usize> {
+        let index = self.filtered.binary_search(&pos).ok()?;
+        match self.sort_column() {
+            Some(column) => {
+                let item = (self.sort_key(column, pos), pos);
+                let descending = self.descending();
+                self.sorted
+                    .binary_search_by(|&p| {
+                        sort::compare(&(self.sort_key(column, p), p), &item, descending)
+                    })
+                    .ok()
+            }
+            None if self.descending() => Some(self.filtered.len() - 1 - index),
+            None => Some(index),
+        }
+    }
+
+    /// Positions de toute la vue filtrée, dans l'ordre affiché.
+    fn shown_all(&self) -> Vec<u32> {
+        if self.sort_column().is_some() {
+            self.sorted.clone()
+        } else if self.descending() {
+            self.filtered.iter().rev().copied().collect()
+        } else {
+            self.filtered.clone()
+        }
+    }
+
+    /// Rang dans `members` (indices de `filtered`, chronologiques) de la ligne affichée au
+    /// rang `rank` d'un groupe : les groupes suivent l'ordre de la vue, inversé en ordre
+    /// décroissant (le tri par colonne ne s'applique qu'à la grille non groupée).
+    fn group_index(&self, len: usize, rank: usize) -> Option<usize> {
+        if self.descending() && self.sort_column().is_none() {
+            len.checked_sub(rank + 1)
+        } else {
+            (rank < len).then_some(rank)
+        }
     }
 
     // --- Reconstruction ---------------------------------------------------------------
@@ -1068,6 +1362,7 @@ impl View {
         self.rebuild_order();
         self.refilter_from(0);
         self.regroup(0);
+        self.resort();
         Ok(())
     }
 
@@ -1316,11 +1611,9 @@ impl View {
     /// Lignes `[start, start + count)` de la vue filtrée.
     pub fn rows(&self, start: usize, count: usize) -> Vec<Row> {
         let end = start.saturating_add(count).min(self.filtered.len());
-        self.filtered
-            .get(start..end)
-            .unwrap_or_default()
-            .iter()
-            .map(|&pos| self.row(pos))
+        (start..end)
+            .filter_map(|rank| self.shown(rank))
+            .map(|pos| self.row(pos))
             .collect()
     }
 
@@ -1352,28 +1645,24 @@ impl View {
     /// de lignes affichées (vue filtrée ou groupes).
     fn positions(&self, spans: Option<&[Span]>) -> Vec<u32> {
         let Some(spans) = spans else {
-            return self.filtered.clone();
+            return self.shown_all();
         };
         let mut positions = Vec::new();
         for span in spans {
-            let indices: &[u32] = match span.group {
-                None => self
-                    .filtered
-                    .get(span.start..span.end.min(self.filtered.len()))
-                    .unwrap_or_default(),
+            match span.group {
+                None => positions.extend((span.start..span.end).map_while(|r| self.shown(r))),
                 Some(g) => {
                     let Some(members) = self.groups.as_ref().and_then(|groups| groups.members(g))
                     else {
                         continue;
                     };
-                    let members = members
-                        .get(span.start..span.end.min(members.len()))
-                        .unwrap_or_default();
-                    positions.extend(members.iter().map(|&i| self.filtered[i as usize]));
-                    continue;
+                    positions.extend(
+                        (span.start..span.end)
+                            .map_while(|r| self.group_index(members.len(), r))
+                            .map(|i| self.filtered[members[i] as usize]),
+                    );
                 }
-            };
-            positions.extend_from_slice(indices);
+            }
         }
         positions
     }
@@ -1460,17 +1749,28 @@ impl View {
             return Vec::new();
         };
         let end = start.saturating_add(count).min(members.len());
-        members
-            .get(start..end)
-            .unwrap_or_default()
-            .iter()
-            .map(|&i| self.row(self.filtered[i as usize]))
+        (start..end)
+            .filter_map(|rank| self.group_index(members.len(), rank))
+            .map(|i| self.row(self.filtered[members[i] as usize]))
             .collect()
     }
 
-    /// Groupe et rang d'une position de la vue filtrée.
+    /// Groupe et rang affiché de la ligne au rang `position` de la grille non groupée.
     pub fn locate(&self, position: usize) -> Option<GroupPosition> {
-        self.groups.as_ref()?.locate(position as u32)
+        let groups = self.groups.as_ref()?;
+        let pos = self.shown(position)?;
+        let index = self.filtered.binary_search(&pos).ok()?;
+        let found = groups.locate(index as u32)?;
+        let len = groups.members(found.group)?.len();
+        let index = if self.descending() && self.sort_column().is_none() {
+            len - 1 - found.index
+        } else {
+            found.index
+        };
+        Some(GroupPosition {
+            group: found.group,
+            index,
+        })
     }
 
     /// Met les groupes à jour à partir de la position filtrée `from` (0 : tout recalculer).
@@ -1538,7 +1838,7 @@ impl View {
                 .search()
                 .map(|re| utf16_ranges(entry.raw(), re))
                 .unwrap_or_default(),
-            position: self.filtered.binary_search(&pos).ok(),
+            position: self.rank_of(pos),
         })
     }
 
@@ -1666,10 +1966,11 @@ impl View {
         }
     }
 
-    /// Nombre d'occurrences de chaque valeur. Peu de valeurs différentes (niveaux, sources) :
-    /// une table de hachage par fil. Presque toutes différentes (identifiants de corrélation
-    /// sur des centaines de milliers de lignes) : tri parallèle puis comptage des suites,
-    /// bien plus rapide que de fusionner d'énormes tables. Un échantillon décide.
+    /// Nombre d'occurrences de chaque valeur. Peu de valeurs différentes (niveaux,
+    /// sources) : une table par fil, fusionnées ensuite. Beaucoup (identifiants, messages) :
+    /// fusionner de grosses tables coûte cher ; on trie plutôt les valeurs par empreinte
+    /// (un entier, comparé bien plus vite qu'un texte), puis on compte les suites. Un
+    /// échantillon réparti sur toute la vue décide.
     fn count_values(
         &self,
         column: usize,
@@ -1678,19 +1979,19 @@ impl View {
     ) -> Vec<(Cow<'_, str>, usize)> {
         let value = |r: &Ref| self.cell(column, usize::from(r.src), self.entry(*r));
         let keep = |v: &Cow<str>| search.is_none_or(|re| re.is_match(v));
-        let sample = &refs[..refs.len().min(2048)];
-        let distinct: HashSet<Cow<str>> = sample.iter().map(value).collect();
-        if distinct.len() * 4 <= sample.len().max(1) {
+        let step = (refs.len() / 4096).max(1);
+        let sample: FxHashSet<Cow<str>> = refs.iter().step_by(step).map(value).collect();
+        if sample.len() * 8 <= refs.len().div_ceil(step) {
             return refs
                 .par_iter()
-                .fold(HashMap::<Cow<str>, usize>::new, |mut map, r| {
+                .fold(FxHashMap::<Cow<str>, usize>::default, |mut map, r| {
                     let v = value(r);
                     if keep(&v) {
                         *map.entry(v).or_default() += 1;
                     }
                     map
                 })
-                .reduce(HashMap::new, |mut a, b| {
+                .reduce(FxHashMap::default, |mut a, b| {
                     for (k, v) in b {
                         *a.entry(k).or_default() += v;
                     }
@@ -1699,13 +2000,29 @@ impl View {
                 .into_iter()
                 .collect();
         }
-        let mut values: Vec<Cow<str>> = refs.par_iter().map(value).filter(keep).collect();
-        values.par_sort_unstable();
+        let fingerprint = |v: &str| {
+            let mut hasher = FxHasher::default();
+            v.hash(&mut hasher);
+            hasher.finish()
+        };
+        let mut keyed: Vec<(u64, Cow<str>)> = refs
+            .par_iter()
+            .map(value)
+            .filter(keep)
+            .map(|v| (fingerprint(&v), v))
+            .collect();
+        keyed.par_sort_unstable_by_key(|(h, _)| *h);
         let mut counts: Vec<(Cow<str>, usize)> = Vec::new();
-        for v in values {
-            match counts.last_mut() {
-                Some((last, count)) if *last == v => *count += 1,
-                _ => counts.push((v, 1)),
+        for run in keyed.chunk_by(|a, b| a.0 == b.0) {
+            if run.iter().all(|(_, v)| *v == run[0].1) {
+                counts.push((run[0].1.clone(), run.len()));
+            } else {
+                // Collision d'empreintes (rarissime) : comptage exact de cette suite.
+                let mut values: Vec<&Cow<str>> = run.iter().map(|(_, v)| v).collect();
+                values.sort_unstable();
+                for same in values.chunk_by(|a, b| a == b) {
+                    counts.push((same[0].clone(), same.len()));
+                }
             }
         }
         counts
@@ -1715,11 +2032,87 @@ impl View {
         self.columns.iter().position(|c| c.column.name == name)
     }
 
-    /// Première position filtrée dont l'horodatage est ≥ `ts` (vue triée par heure).
+    /// Rang affiché du premier évènement filtré dont l'horodatage est ≥ `ts` (vue triée
+    /// par heure), ou du dernier s'il n'y en a pas.
     pub fn position_at(&self, ts: i64) -> usize {
-        self.filtered
-            .partition_point(|&pos| self.key(self.order[pos as usize]) < ts)
+        let index = self
+            .filtered
+            .partition_point(|&pos| self.key(self.order[pos as usize]) < ts);
+        match self.filtered.get(index).or(self.filtered.last()) {
+            Some(&pos) => self.rank_of(pos).unwrap_or(index),
+            None => 0,
+        }
     }
+
+    // --- Signets automatiques : les erreurs -------------------------------------------
+
+    /// L'évènement affiché au rang `rank` est-il une erreur (ou pire) ? Même classement
+    /// que la chronologie (`severity`).
+    fn is_error_at(&self, level: usize, rank: usize) -> bool {
+        self.shown(rank).is_some_and(|pos| {
+            let r = self.order[pos as usize];
+            severity(&self.cell(level, usize::from(r.src), self.entry(r))) == Severity::Error
+        })
+    }
+
+    /// Erreurs de la vue filtrée, dans l'ordre de la grille : leur nombre et les `limit`
+    /// premières, avec leur rang (signets automatiques du panneau Signets).
+    pub fn error_marks(&self, limit: usize) -> ErrorMarks {
+        let Some(level) = self.column_index("level") else {
+            return ErrorMarks::default();
+        };
+        let ranks: Vec<usize> = (0..self.filtered.len())
+            .into_par_iter()
+            .filter(|&rank| self.is_error_at(level, rank))
+            .collect();
+        ErrorMarks {
+            total: ranks.len(),
+            marks: ranks
+                .iter()
+                .take(limit)
+                .filter_map(|&rank| {
+                    let pos = self.shown(rank)?;
+                    Some(ErrorMark {
+                        position: rank,
+                        row: self.row(pos),
+                    })
+                })
+                .collect(),
+        }
+    }
+
+    /// Rang de l'erreur suivante (`forward`) ou précédente, strictement après (ou avant) le
+    /// rang `from` ; sans `from`, la première (ou la dernière). Ne reprend pas au début :
+    /// l'interface le fait, en tenant compte des signets posés.
+    pub fn next_error(&self, from: Option<usize>, forward: bool) -> Option<usize> {
+        let level = self.column_index("level")?;
+        let len = self.filtered.len();
+        let is_error = |&rank: &usize| self.is_error_at(level, rank);
+        if forward {
+            let start = from.map_or(0, |f| f.saturating_add(1)).min(len);
+            (start..len).into_par_iter().find_first(is_error)
+        } else {
+            let end = from.unwrap_or(len).min(len);
+            (0..end).into_par_iter().find_last(is_error)
+        }
+    }
+}
+
+/// Erreur repérée dans la vue : sa ligne et son rang affiché.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorMark {
+    pub position: usize,
+    #[serde(flatten)]
+    pub row: Row,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorMarks {
+    /// Nombre d'erreurs de la vue filtrée (toutes, au-delà de la limite).
+    pub total: usize,
+    pub marks: Vec<ErrorMark>,
 }
 
 /// Format d'un fichier découvert dans un dossier : celui imposé, sinon celui détecté parmi
@@ -1824,6 +2217,184 @@ mod tests {
         }
     }
 
+    fn sorted(column: &str, descending: bool) -> Query {
+        Query {
+            sort: Some(crate::query::Sort {
+                column: column.into(),
+                descending,
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn newest_first_puts_appended_lines_on_top() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:01Z INFO a\n2024-01-01T10:00:02Z ERROR b\n2024-01-01T10:00:03Z INFO c\n",
+        );
+        let mut view = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+        view.set_query(sorted("timestamp", true)).unwrap();
+        assert_eq!(column(&view, "message"), ["c", "b", "a"]);
+        // Rangs affichés : détail, heure, export.
+        assert_eq!(view.entry_detail(0, 0).unwrap().position, Some(2));
+        assert_eq!(view.position_at(1_704_103_202_000), 1);
+        assert_eq!(
+            view.selection_text(&[Span {
+                group: None,
+                start: 0,
+                end: 2
+            }])
+            .lines()
+            .count(),
+            2
+        );
+
+        append(&path, "2024-01-01T10:00:04Z WARN d\n");
+        let change = view.poll().unwrap();
+        assert!(change.changed && !change.reset);
+        assert_eq!(change.first_changed, 0);
+        assert_eq!(column(&view, "message"), ["d", "c", "b", "a"]);
+
+        // Groupes : même ordre, du plus récent au plus ancien.
+        view.set_grouping(Some(GroupSpec {
+            column: "level".into(),
+            order: crate::group::GroupOrder::Value,
+        }));
+        let info = view.group_rows(1, 0, 10);
+        assert_eq!(info.iter().map(|r| r.index).collect::<Vec<_>>(), [2, 0]);
+        assert_eq!(view.locate(0), Some(GroupPosition { group: 2, index: 0 }));
+        assert_eq!(view.locate(3), Some(GroupPosition { group: 1, index: 1 }));
+    }
+
+    #[test]
+    fn sorts_by_column_and_inserts_new_lines_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:01Z INFO m\n2024-01-01T10:00:02Z ERROR b\n2024-01-01T10:00:03Z INFO z\n2024-01-01T10:00:04Z WARN \n",
+        );
+        let mut view = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+        view.set_query(sorted("message", false)).unwrap();
+        // Valeur vide à la fin.
+        assert_eq!(column(&view, "message"), ["b", "m", "z", ""]);
+        view.set_query(sorted("message", true)).unwrap();
+        assert_eq!(column(&view, "message"), ["z", "m", "b", ""]);
+        view.set_query(sorted("level", true)).unwrap();
+        assert_eq!(column(&view, "level"), ["ERROR", "WARN", "INFO", "INFO"]);
+        assert_eq!(column(&view, "message")[2..], ["z", "m"]);
+
+        view.set_query(sorted("message", false)).unwrap();
+        append(&path, "2024-01-01T10:00:05Z INFO c\n");
+        let change = view.poll().unwrap();
+        assert!(change.changed && !change.reset);
+        assert_eq!(change.first_changed, 1);
+        assert_eq!(column(&view, "message"), ["b", "c", "m", "z", ""]);
+        assert_eq!(view.entry_detail(0, 4).unwrap().position, Some(1));
+
+        // Ligne de continuation : l'évènement modifié reste à sa place (même clé).
+        append(&path, "  suite\n2024-01-01T10:00:06Z INFO a\n");
+        view.poll().unwrap();
+        assert_eq!(column(&view, "message"), ["a", "b", "c", "m", "z", ""]);
+
+        // Filtre : seul l'ordre des évènements retenus.
+        let mut query = sorted("message", true);
+        query.filters = vec![filter("level", FilterOp::Equals, "info")];
+        view.set_query(query).unwrap();
+        assert_eq!(column(&view, "message"), ["z", "m", "c", "a"]);
+    }
+
+    #[test]
+    fn late_events_of_a_merged_view_are_inserted_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:01Z INFO a1\n2024-01-01T10:00:05Z ERROR a2\n",
+        );
+        let b = write(
+            dir.path(),
+            "b.log",
+            "2024-01-01T10:00:02Z INFO b1\n2024-01-01T10:00:08Z WARN b2\n",
+        );
+        let specs = [spec(&a, FormatKind::Regex), spec(&b, FormatKind::Regex)];
+        let messages = |view: &View| column(view, "message");
+        let mut view = View::open(&specs).unwrap();
+        view.set_query(Query {
+            filters: vec![filter("level", FilterOp::NotEquals, "warn")],
+            ..Default::default()
+        })
+        .unwrap();
+        view.set_grouping(Some(GroupSpec {
+            column: "level".into(),
+            order: Default::default(),
+        }));
+
+        // a écrit (en retard) des évènements plus anciens que la fin de la vue (b2, 10:00:08),
+        // dans le désordre, dont un exclu par le filtre.
+        append(
+            &a,
+            "2024-01-01T10:00:07Z INFO a3\n2024-01-01T10:00:03Z INFO a4\n2024-01-01T10:00:06Z WARN a5\n",
+        );
+        let change = view.poll().unwrap();
+        assert!(change.changed && !change.reset);
+        assert_eq!(change.first_changed, 2);
+        assert_eq!(messages(&view), ["a1", "b1", "a4", "a2", "a3"]);
+
+        // Même état qu'une vue ouverte sur les fichiers complets.
+        let mut fresh = View::open(&specs).unwrap();
+        fresh.set_query(view.query.clone()).unwrap();
+        fresh.set_grouping(view.grouping().cloned());
+        assert_eq!(messages(&fresh), messages(&view));
+        assert_eq!(fresh.groups(), view.groups());
+        for (src, idx) in [(0, 0), (0, 2), (0, 3), (0, 4), (1, 0), (1, 1)] {
+            assert_eq!(
+                view.entry_detail(src, idx).unwrap().position,
+                fresh.entry_detail(src, idx).unwrap().position
+            );
+        }
+
+        // Ajouts après la fin de la vue, mais dans le désordre dans le fichier : chaque
+        // évènement garde sa position (sélection, signets).
+        append(
+            &a,
+            "2024-01-01T10:00:10Z INFO a6\n2024-01-01T10:00:09Z INFO a7\n",
+        );
+        let change = view.poll().unwrap();
+        assert!(!change.reset);
+        assert_eq!(messages(&view), ["a1", "b1", "a4", "a2", "a3", "a7", "a6"]);
+        assert_eq!(view.entry_detail(0, 5).unwrap().position, Some(6));
+        assert_eq!(view.entry_detail(0, 6).unwrap().position, Some(5));
+    }
+
+    #[test]
+    fn flipping_the_sort_matches_a_fresh_sort() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:01Z INFO b\n2024-01-01T10:00:02Z ERROR \n2024-01-01T10:00:03Z INFO a\n\
+             2024-01-01T10:00:04Z WARN b\n2024-01-01T10:00:05Z INFO \n2024-01-01T10:00:06Z INFO a\n",
+        );
+        let lines = |view: &View| -> Vec<u32> { view.rows(0, 10).iter().map(|r| r.line).collect() };
+        let mut flipped = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+        flipped.set_query(sorted("message", false)).unwrap();
+        assert_eq!(lines(&flipped), [3, 6, 1, 4, 2, 5]);
+        flipped.set_query(sorted("message", true)).unwrap();
+        let mut fresh = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+        fresh.set_query(sorted("message", true)).unwrap();
+        assert_eq!(lines(&flipped), lines(&fresh));
+        assert_eq!(lines(&flipped), [4, 1, 6, 3, 5, 2]);
+        // Rangs retrouvés après le retournement (sélection, signets).
+        assert_eq!(flipped.entry_detail(0, 3).unwrap().position, Some(0));
+        assert_eq!(flipped.entry_detail(0, 4).unwrap().position, Some(4));
+        flipped.set_query(sorted("message", false)).unwrap();
+        assert_eq!(lines(&flipped), [3, 6, 1, 4, 2, 5]);
+    }
+
     #[test]
     fn single_source_keeps_file_order_and_tails() {
         let dir = tempfile::tempdir().unwrap();
@@ -1900,9 +2471,10 @@ mod tests {
             ["iis.log", "iis.log", "app.log", "app.log"]
         );
 
-        // Évènement plus ancien que la fin de vue : réordonnancement complet.
+        // Évènement plus ancien que la fin de vue : inséré à sa place, sans tout recharger.
         append(&iis, "2024-06-16 09:00:03 GET 404\n");
-        assert!(view.poll().unwrap().reset);
+        let change = view.poll().unwrap();
+        assert!(change.changed && !change.reset);
         assert_eq!(view.stats().total, 5);
         let detail = view.entry_detail(0, 1).unwrap();
         assert!(detail.raw.contains("at Foo"));
@@ -2147,6 +2719,35 @@ mod tests {
     }
 
     #[test]
+    fn opens_browser_har_files_one_request_per_event() {
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+        let path = samples.join("browser.har");
+        let candidates = [
+            ParserConfig {
+                format: FormatKind::Json,
+                ..ParserConfig::default()
+            },
+            ParserConfig {
+                format: FormatKind::Har,
+                ..ParserConfig::default()
+            },
+        ];
+        assert_eq!(detect_format(&path, &candidates).unwrap(), Some(1));
+        let mut view = View::open(&[spec(&path, FormatKind::Har)]).unwrap();
+        assert_eq!(view.stats().total, 8);
+        assert_eq!(column(&view, "level")[4], "ERROR");
+        assert_eq!(column(&view, "message")[4], "POST /api/orders 503");
+        assert_eq!(column(&view, "duration")[4], "1240.6");
+        // Les plus lentes d'abord : la durée se trie comme un nombre.
+        view.set_query(sorted("duration", true)).unwrap();
+        assert_eq!(column(&view, "message")[0], "POST /api/orders 503");
+        assert!(view
+            .column_index("request:headers:X-Correlation-Id")
+            .is_some());
+        assert!(view.column_index("traceId").is_some());
+    }
+
+    #[test]
     fn opens_cpu_profiles_and_profiles_their_stacks() {
         let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
         let path = samples.join("cpu-profile.speedscope.json");
@@ -2272,11 +2873,13 @@ mod tests {
             View::open(&[spec(Path::new("stream://test-vue-otel"), FormatKind::Json)]).unwrap();
         assert_eq!(column(&view, "message"), ["GET /api/orders", "SELECT"]);
 
-        // Envoi suivant : plus récent, ajouté à la fin ; plus ancien, la vue est réordonnée.
+        // Envoi suivant : plus récent, ajouté à la fin ; plus ancien, inséré à sa place.
         append(span(2_000, "GET /api/stock"));
         assert!(!view.poll().unwrap().reset);
         append(span(1_500, "POST /api/orders"));
-        assert!(view.poll().unwrap().reset);
+        let change = view.poll().unwrap();
+        assert!(!change.reset);
+        assert_eq!(change.first_changed, 2);
         assert_eq!(
             column(&view, "message"),
             [
@@ -2430,6 +3033,60 @@ mod tests {
         .unwrap();
         let empty = view.histogram(60);
         assert!(empty.buckets.is_empty() && empty.first.is_none());
+    }
+
+    #[test]
+    fn error_marks_follow_the_grid_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "a.log",
+            "2024-01-01T10:00:00Z ERROR a\n2024-01-01T10:00:01Z INFO b\n\
+             2024-01-01T10:00:02Z ERROR c\n2024-01-01T10:00:03Z WARN d\n\
+             2024-01-01T10:00:04Z ERROR e\n",
+        );
+        let mut view = View::open(&[spec(&path, FormatKind::Regex)]).unwrap();
+        let marks = view.error_marks(2);
+        assert_eq!(marks.total, 3);
+        let found: Vec<_> = marks
+            .marks
+            .iter()
+            .map(|m| (m.position, m.row.line))
+            .collect();
+        assert_eq!(found, [(0, 1), (2, 3)]);
+
+        assert_eq!(view.next_error(None, true), Some(0));
+        assert_eq!(view.next_error(Some(0), true), Some(2));
+        assert_eq!(view.next_error(Some(4), true), None);
+        assert_eq!(view.next_error(None, false), Some(4));
+        assert_eq!(view.next_error(Some(2), false), Some(0));
+        assert_eq!(view.next_error(Some(0), false), None);
+
+        // Plus récents en haut : les rangs suivent la grille.
+        view.set_query(Query {
+            sort: Some(crate::query::Sort {
+                column: String::new(),
+                descending: true,
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+        let lines: Vec<_> = view
+            .error_marks(10)
+            .marks
+            .iter()
+            .map(|m| m.row.line)
+            .collect();
+        assert_eq!(lines, [5, 3, 1]);
+        assert_eq!(view.next_error(Some(0), true), Some(2));
+
+        // Filtrée : seules les erreurs retenues comptent.
+        view.set_query(Query {
+            text: "c".into(),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(view.error_marks(10).total, 1);
     }
 
     #[test]

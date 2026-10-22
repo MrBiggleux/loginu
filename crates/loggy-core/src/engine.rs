@@ -1,5 +1,5 @@
 //! Les vues ouvertes et les commandes de l'interface, communes à l'application de bureau
-//! (commandes Tauri) et au serveur Loggy (API JSON, voir [`Engine::dispatch`]).
+//! (commandes Tauri) et au serveur Loginu (API JSON, voir [`Engine::dispatch`]).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -206,7 +206,7 @@ impl Engine {
     }
 
     /// Commande de l'interface, désignée par son nom (celui des commandes Tauri) et ses
-    /// arguments JSON (en camelCase) : l'API du serveur Loggy. Les commandes propres à
+    /// arguments JSON (en camelCase) : l'API du serveur Loginu. Les commandes propres à
     /// l'application de bureau (dialogues, réception réseau…) n'y figurent pas.
     pub fn dispatch(&self, command: &str, args: Value) -> Result<Value> {
         fn parse<T: DeserializeOwned>(args: Value) -> Result<T> {
@@ -521,6 +521,25 @@ impl Engine {
                 }
                 let a: A = parse(args)?;
                 json(self.with(a.id, |v| v.position_at(a.ts))?)
+            }
+            "error_marks" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: u32,
+                    limit: usize,
+                }
+                let a: A = parse(args)?;
+                json(self.with(a.id, |v| v.error_marks(a.limit))?)
+            }
+            "next_error" => {
+                #[derive(Deserialize)]
+                struct A {
+                    id: u32,
+                    from: Option<usize>,
+                    forward: bool,
+                }
+                let a: A = parse(args)?;
+                json(self.with(a.id, |v| v.next_error(a.from, a.forward))?)
             }
             "set_live" => {
                 #[derive(Deserialize)]

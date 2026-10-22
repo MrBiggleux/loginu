@@ -1,5 +1,5 @@
-import { ChartNoAxesColumn } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChartNoAxesColumn, ChevronDown } from 'lucide-react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocale, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { columnLabel } from '../../lib/labels';
@@ -16,9 +16,11 @@ import {
   type ValueCount,
 } from '../../lib/types';
 import { toggleLevel } from '../../store/actions';
+import { useStatsPanel, type StatsSectionId } from '../../store/statsPanel';
 import { useViews, type ViewTab } from '../../store/views';
 import { useWidth } from '../../hooks/useWidth';
 import { Timeline } from '../Timeline';
+import { useLiveVersion } from '../../hooks/useLiveVersion';
 
 interface Stats {
   histogram: Histogram;
@@ -73,7 +75,9 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
 
   return (
     <div className="stats-panel">
-      <Tiles tab={tab} histogram={stats?.histogram ?? null} hasLevel={hasLevel} />
+      <Section id="summary" title={t('stats.summary')}>
+        <Tiles tab={tab} histogram={stats?.histogram ?? null} hasLevel={hasLevel} />
+      </Section>
 
       <section className="stats-section">
         <header>
@@ -100,10 +104,7 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
       {matched === 0 && <p className="panel-empty">{t('stats.none')}</p>}
 
       {hasLevel && stats && stats.levels.length > 0 && (
-        <section className="stats-section">
-          <header>
-            <h4>{t('stats.levels')}</h4>
-          </header>
+        <Section id="levels" title={t('stats.levels')}>
           <BarList
             total={matched}
             items={stats.levels.map((l) => {
@@ -118,14 +119,11 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
               };
             })}
           />
-        </section>
+        </Section>
       )}
 
       {tab.sources.length > 1 && stats && stats.sources.length > 0 && (
-        <section className="stats-section">
-          <header>
-            <h4>{t('stats.sources')}</h4>
-          </header>
+        <Section id="sources" title={t('stats.sources')}>
           <BarList
             total={matched}
             items={stats.sources.map((s) => ({
@@ -140,13 +138,14 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
               ),
             }))}
           />
-        </section>
+        </Section>
       )}
 
       {column && stats && stats.values.length > 0 && (
-        <section className="stats-section">
-          <header>
-            <h4>{t('stats.topValues')}</h4>
+        <Section
+          id="values"
+          title={t('stats.topValues')}
+          extra={
             <select
               className="select small"
               value={column}
@@ -159,7 +158,8 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
                 </option>
               ))}
             </select>
-          </header>
+          }
+        >
           <BarList
             total={matched}
             items={stats.values.map((v) => ({
@@ -181,9 +181,52 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
                 ]),
             }))}
           />
-        </section>
+        </Section>
       )}
     </div>
+  );
+}
+
+/**
+ * Section repliable : clic sur son titre (ou Entrée), état gardé d'une session à l'autre.
+ * Astuce CSS : la hauteur s'anime grâce à `grid-template-rows` (de 0fr à 1fr), sans
+ * mesurer le contenu.
+ */
+function Section({
+  id,
+  title,
+  extra,
+  children,
+}: {
+  id: StatsSectionId;
+  title: string;
+  /** Commandes de l'en-tête (choix de colonne…), masquées quand la section est repliée. */
+  extra?: ReactNode;
+  children: ReactNode;
+}) {
+  const folded = useStatsPanel((s) => s.folded.includes(id));
+  const toggle = useStatsPanel((s) => s.toggle);
+  const body = useId();
+  const t = useT();
+  return (
+    <section className={`stats-section collapsible${folded ? ' folded' : ''}`}>
+      <header>
+        <button
+          className="stats-section-toggle"
+          aria-expanded={!folded}
+          aria-controls={body}
+          title={folded ? t('stats.expand') : t('stats.collapse')}
+          onClick={() => toggle(id)}
+        >
+          <ChevronDown size={13} className="chevron" />
+          <h4>{title}</h4>
+        </button>
+        {!folded && extra}
+      </header>
+      <div id={body} className="stats-section-body" inert={folded}>
+        <div>{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -307,13 +350,14 @@ function BarList({ items, total }: { items: BarItem[]; total: number }) {
 }
 
 /**
- * Charge les statistiques, puis les recalcule quand la vue change (filtre, nouvelles
- * lignes). Le délai regroupe les mises à jour rapprochées du suivi en temps réel.
+ * Charge les statistiques, puis les recalcule quand la vue change (filtre ; nouvelles
+ * lignes au plus toutes les 1,5 s pendant un suivi en temps réel).
  */
 function useStats(tab: ViewTab, buckets: number, column: string | null) {
   const [stats, setStats] = useState<Stats | null>(null);
   const hasLevel = tab.columns.some((c) => c.name === 'level');
   const merged = tab.sources.length > 1;
+  const version = useLiveVersion(tab.generation, tab.dataVersion, 1500);
 
   useEffect(() => {
     if (buckets === 0) return;
@@ -336,7 +380,7 @@ function useStats(tab: ViewTab, buckets: number, column: string | null) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [tab.id, tab.generation, tab.dataVersion, buckets, column, hasLevel, merged]);
+  }, [tab.id, version, buckets, column, hasLevel, merged]);
 
   return stats;
 }

@@ -13,6 +13,8 @@ export const HELP_TOPICS = [
   'formats',
   'shortcuts',
   'server',
+  'sql',
+  'releases',
   'overview',
   'serilog',
   'mel',
@@ -31,7 +33,7 @@ export const HELP_TOPICS = [
 
 export type HelpTopicId = (typeof HELP_TOPICS)[number];
 
-/** Partie du sommaire : utiliser Loggy, ou y envoyer les logs de ses applications. */
+/** Partie du sommaire : utiliser Loginu, ou y envoyer les logs de ses applications. */
 export const TOPIC_GROUP: Record<HelpTopicId, 'use' | 'integrate'> = {
   start: 'use',
   search: 'use',
@@ -39,6 +41,8 @@ export const TOPIC_GROUP: Record<HelpTopicId, 'use' | 'integrate'> = {
   formats: 'use',
   shortcuts: 'use',
   server: 'use',
+  sql: 'use',
+  releases: 'use',
   overview: 'integrate',
   serilog: 'integrate',
   mel: 'integrate',
@@ -70,7 +74,11 @@ export type HelpBlock =
   /** Tableau des raccourcis clavier, construit depuis `lib/shortcuts.ts`. */
   | { type: 'shortcuts' }
   /** Bouton qui ouvre l'assistant « Application .NET » (onglet donné). */
-  | { type: 'action'; label: string; tab: 'launch' | 'env' | 'ef6' };
+  | { type: 'action'; label: string; tab: 'launch' | 'env' | 'ef6' }
+  /** Bouton qui lance la prise en main rapide (`TourDialog`). */
+  | { type: 'tour'; label: string }
+  /** Notes de version, lues dans CHANGELOG.md (voir `lib/releaseNotes.ts`). */
+  | { type: 'releases' };
 
 export interface HelpTopicContent {
   title: string;
@@ -103,4 +111,38 @@ export interface HelpContent {
     extra: [string, string][];
   };
   topics: Record<HelpTopicId, HelpTopicContent>;
+  /** Notes de version (le texte des changements vient de CHANGELOG.md, en français). */
+  releases: {
+    installed: string;
+    isNew: string;
+    /** Note sous le titre (langue du changelog…), éventuellement vide. */
+    note: string;
+    empty: string;
+    /** Titres des sections du changelog, par emoji de section (`✨`, `🐛`…). */
+    sections: Record<string, string>;
+  };
+  /** Prise en main rapide : un assistant de quelques étapes. */
+  tour: TourContent;
+}
+
+/** Action proposée par une étape de la prise en main. */
+export type TourAction = 'open' | 'openFolder' | 'newestFirst' | 'help' | 'releases' | 'dotnet';
+
+export interface TourStep {
+  /** Icône (voir `TourDialog`). */
+  icon: 'welcome' | 'open' | 'live' | 'search' | 'sort' | 'panels' | 'sql' | 'integrate' | 'done';
+  title: string;
+  text: string;
+  points?: string[];
+  actions?: { action: TourAction; label: string }[];
+}
+
+export interface TourContent {
+  title: string;
+  step: string;
+  previous: string;
+  next: string;
+  skip: string;
+  finish: string;
+  steps: TourStep[];
 }

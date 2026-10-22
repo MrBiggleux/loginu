@@ -16,6 +16,7 @@ export const tauriBackend: Backend = {
       filters: [
         { name: 'Logs', extensions: ['log', 'txt', 'out', 'err', 'xml', 'json', 'csv'] },
         { name: 'Profils CPU', extensions: ['json', 'cpuprofile'] },
+        { name: 'Traces réseau (HAR)', extensions: ['har'] },
         { name: 'Tous les fichiers', extensions: ['*'] },
       ],
     });
@@ -32,7 +33,7 @@ export const tauriBackend: Backend = {
     const filters = {
       csv: [{ name: 'CSV', extensions: ['csv'] }],
       text: [{ name: 'Logs', extensions: ['log', 'txt'] }],
-      workspace: [{ name: 'Loggy', extensions: ['loggy.json', 'json'] }],
+      workspace: [{ name: 'Loginu', extensions: ['loggy.json', 'json'] }],
     }[kind];
     return save({ defaultPath: defaultName, filters });
   },
@@ -41,7 +42,7 @@ export const tauriBackend: Backend = {
     const selected = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: 'Loggy', extensions: ['loggy.json', 'json'] }],
+      filters: [{ name: 'Loginu', extensions: ['loggy.json', 'json'] }],
     });
     return typeof selected === 'string' ? selected : null;
   },
@@ -58,6 +59,8 @@ export const tauriBackend: Backend = {
   dotnetLaunchStop: (id) => invoke('dotnet_launch_stop', { id }),
   dotnetLaunches: () => invoke('dotnet_launches'),
   dotnetEnv: (path, shell) => invoke('dotnet_env', { path, shell }),
+  sqlExecute: (path, request) => invoke('sql_execute', { path, request }),
+  datanukiConnections: () => invoke('datanuki_connections'),
   dotnetEf6: (path, action, target, dryRun) =>
     invoke('dotnet_ef6', { path, action, target, dryRun }),
 

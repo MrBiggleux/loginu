@@ -18,7 +18,7 @@ import { useFileBrowser } from '../store/fileBrowser';
 const separator = (path: string) => (path.includes('\\') && !path.includes('/') ? '\\' : '/');
 
 /**
- * Navigateur de fichiers du serveur Loggy (mode serveur) : remplace les dialogues natifs
+ * Navigateur de fichiers du serveur Loginu (mode serveur) : remplace les dialogues natifs
  * pour ouvrir des fichiers, suivre un dossier, ouvrir ou enregistrer un espace de travail.
  */
 export function ServerFileBrowser() {

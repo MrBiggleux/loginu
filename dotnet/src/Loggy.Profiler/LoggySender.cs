@@ -3,17 +3,17 @@ using System.Text;
 
 namespace Loggy.Profiler;
 
-/// <summary>Destination des lignes JSON : Loggy (HTTP) ou un fichier.</summary>
+/// <summary>Destination des lignes JSON : Loginu (HTTP) ou un fichier.</summary>
 internal interface ISink : IAsyncDisposable
 {
     Task SendAsync(IReadOnlyList<string> lines, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Envoie les lignes à la réception HTTP de Loggy (`POST /ingest/{source}`, une ligne JSON
+/// Envoie les lignes à la réception HTTP de Loginu (`POST /ingest/{source}`, une ligne JSON
 /// par évènement) : application de bureau ou `loggy-server`, avec son jeton éventuel. Les
 /// lignes d'un envoi raté sont gardées pour le suivant (dans une limite), pour ne pas perdre
-/// une fenêtre si Loggy redémarre.
+/// une fenêtre si Loginu redémarre.
 /// </summary>
 internal sealed class LoggySender : ISink
 {
@@ -64,16 +64,16 @@ internal sealed class LoggySender : ISink
             }
             else
             {
-                await _log.WriteLineAsync($"Loggy a refusé l'envoi ({(int)response.StatusCode} {response.ReasonPhrase}) : nouvel essai à la prochaine fenêtre.").ConfigureAwait(false);
+                await _log.WriteLineAsync($"Loginu a refusé l'envoi ({(int)response.StatusCode} {response.ReasonPhrase}) : nouvel essai à la prochaine fenêtre.").ConfigureAwait(false);
             }
         }
         catch (HttpRequestException e)
         {
-            await _log.WriteLineAsync($"Loggy injoignable ({e.Message}) : nouvel essai à la prochaine fenêtre.").ConfigureAwait(false);
+            await _log.WriteLineAsync($"Loginu injoignable ({e.Message}) : nouvel essai à la prochaine fenêtre.").ConfigureAwait(false);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            await _log.WriteLineAsync("Loggy ne répond pas : nouvel essai à la prochaine fenêtre.").ConfigureAwait(false);
+            await _log.WriteLineAsync("Loginu ne répond pas : nouvel essai à la prochaine fenêtre.").ConfigureAwait(false);
         }
     }
 
@@ -84,7 +84,7 @@ internal sealed class LoggySender : ISink
     }
 }
 
-/// <summary>Écrit les lignes dans un fichier JSON lignes, à ouvrir ensuite dans Loggy.</summary>
+/// <summary>Écrit les lignes dans un fichier JSON lignes, à ouvrir ensuite dans Loginu.</summary>
 internal sealed class FileSink : ISink
 {
     private readonly StreamWriter _writer;

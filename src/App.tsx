@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { backend } from './lib/backend';
-import { matches } from './lib/shortcuts';
+import { isModKey, matches } from './lib/shortcuts';
 import { useTheme } from './hooks/useTheme';
 import { useSettings } from './store/settings';
-import { openFiles } from './store/actions';
+import { jumpToBookmark, openFiles, toggleSelectedBookmark } from './store/actions';
 import { useActiveTab, useViews } from './store/views';
 import { isWorkspacePath, openWorkspace, saveWorkspace, startSession } from './store/workspace';
 import { TitleBar } from './components/TitleBar';
@@ -11,23 +11,30 @@ import { EmptyState } from './components/EmptyState';
 import { Workspace } from './components/Workspace';
 import { SettingsDrawer } from './components/settings/SettingsDrawer';
 import { Toasts } from './components/Toasts';
-import { BusyIndicator } from './components/BusyIndicator';
 import { TooltipLayer } from './components/TooltipLayer';
 import { ServerFileBrowser } from './components/ServerFileBrowser';
 import { HelpDialog } from './components/help/HelpDialog';
+import { TourDialog } from './components/help/TourDialog';
+import { SqlRunDialog } from './components/sql/SqlRunDialog';
+import { useSql } from './store/sql';
 import { DotnetDialog } from './components/dotnet/DotnetDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useHelp } from './store/help';
 import { useDotnet } from './store/dotnet';
 import { useLayout } from './store/layout';
+import { watchCompanions } from './store/notifications';
+import { useOnboarding } from './store/onboarding';
+import { useSettingsDrawer } from './store/settingsDrawer';
 
 export function App() {
   const theme = useTheme();
   const tab = useActiveTab();
   const animate = useSettings((s) => s.animateNewLines);
   const pollInterval = useSettings((s) => s.pollInterval);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsOpen = useSettingsDrawer((s) => s.open);
   const helpOpen = useHelp((s) => s.open);
+  const tourOpen = useOnboarding((s) => s.tourOpen);
+  const sqlOpen = useSql((s) => s.draft !== null);
   const dotnetOpen = useDotnet((s) => s.open);
   // Mode focus : seulement pour un onglet qui affiche des évènements.
   const canFocus = !!tab && tab.sources.length > 0;
@@ -53,8 +60,12 @@ export function App() {
     return () => unsubscribe.forEach((p) => p.then((off) => off()));
   }, []);
 
-  // Onglets de la session précédente.
-  useEffect(() => void startSession(), []);
+  // Onglets de la session précédente, puis la prise en main (installation) ou les
+  // nouveautés (mise à jour), une fois par version.
+  useEffect(() => {
+    void startSession().finally(() => useOnboarding.getState().greet());
+    watchCompanions();
+  }, []);
 
   useEffect(() => {
     void backend.setPollInterval(pollInterval);
@@ -74,7 +85,7 @@ export function App() {
         void saveWorkspace(e.shiftKey);
       } else if (matches(e, 'settings')) {
         e.preventDefault();
-        setSettingsOpen((v) => !v);
+        useSettingsDrawer.getState().toggle();
       } else if (matches(e, 'focus')) {
         e.preventDefault();
         const layout = useLayout.getState();
@@ -82,6 +93,14 @@ export function App() {
       } else if (e.key === 'Escape' && leavesFocus(e)) {
         e.preventDefault();
         useLayout.getState().setFocus(false);
+      } else if (e.key === 'F2') {
+        // Signets : {mod}+F2 pose ou retire, F2 / Maj+F2 suivant ou précédent.
+        const { tabs, activeId } = useViews.getState();
+        const tab = tabs.find((x) => x.id === activeId);
+        if (!tab) return;
+        e.preventDefault();
+        if (isModKey(e)) void toggleSelectedBookmark(tab);
+        else void jumpToBookmark(tab, e.shiftKey ? -1 : 1);
       } else if (e.key === 'F1') {
         e.preventDefault();
         const help = useHelp.getState();
@@ -100,10 +119,12 @@ export function App() {
 
   return (
     <div className={`app${animate ? '' : ' reduce-motion'}${focus ? ' focus-mode' : ''}`}>
-      <BusyIndicator />
       <TooltipLayer />
       {!focus && (
-        <TitleBar isDark={theme === 'dark'} onOpenSettings={() => setSettingsOpen(true)} />
+        <TitleBar
+          isDark={theme === 'dark'}
+          onOpenSettings={() => useSettingsDrawer.getState().show()}
+        />
       )}
       {tab ? (
         <ErrorBoundary key={tab.id} what="view">
@@ -112,10 +133,20 @@ export function App() {
       ) : (
         <EmptyState />
       )}
-      {settingsOpen && <SettingsDrawer onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsDrawer onClose={() => useSettingsDrawer.getState().close()} />}
       {helpOpen && (
         <ErrorBoundary what="help" onDismiss={closeBrokenHelp}>
           <HelpDialog />
+        </ErrorBoundary>
+      )}
+      {sqlOpen && (
+        <ErrorBoundary what="help" onDismiss={() => useSql.getState().close()}>
+          <SqlRunDialog />
+        </ErrorBoundary>
+      )}
+      {tourOpen && (
+        <ErrorBoundary what="help" onDismiss={() => useOnboarding.getState().closeTour()}>
+          <TourDialog />
         </ErrorBoundary>
       )}
       {dotnetOpen && (

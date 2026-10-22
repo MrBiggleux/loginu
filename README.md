@@ -1,13 +1,18 @@
 <p align="center">
-  <img src="public/loggy.svg" width="88" alt="Loggy" />
+  <img src="public/loginu.svg" width="88" alt="Loginu" />
 </p>
 
-<h1 align="center">Loggy</h1>
+<h1 align="center">Loginu</h1>
 
 <p align="center">
   Lecteur de logs rapide et multiplateforme (Windows, macOS, Linux), avec suivi en temps réel,<br/>
   vues multi-sources, filtres par colonne, colonnes regex et mise en forme conditionnelle.
 </p>
+
+<p align="center"><sub>
+  <em>Log</em> + <em>inu</em> (犬, chien) : un shiba détective qui suit la piste dans vos logs.
+  Anciennement <strong>Loggy</strong>.
+</sub></p>
 
 <p align="center">
   <a href="https://github.com/MrBiggleux/loggy/actions/workflows/ci.yml"><img src="https://github.com/MrBiggleux/loggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -20,7 +25,7 @@
 
 - **Rapide** : moteur en Rust, lecture incrémentale et traitements parallélisés ; l'interface
   n'affiche que les lignes visibles. Ordre de grandeur : ~150 Mo/s au chargement, recherche
-  sur 3 millions de lignes en ~0,2 s.
+  sur 3 millions de lignes en ~0,2 s (mesures et banc d'essai : [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
 - **Rafraîchissement automatique** : seuls les octets ajoutés sont relus ; rotation et troncature
   des fichiers détectées. Défilement automatique optionnel, pause par vue.
 - **Suivi de dossiers** : suivez un dossier (motifs `*.log;*.txt`, sous-dossiers en option) ;
@@ -65,6 +70,11 @@
     Chrome trace (`traceEvents`) et profil V8 (`.cpuprofile`, `node --cpu-prof`). Les piles
     sont cumulées par fenêtre de 100 ms et par thread, et s'affichent dans le panneau Profil
     (flame graph, arbre d'appels) ; un profil daté se place sur la chronologie.
+  - **traces réseau des navigateurs (HAR)** : l'export de l'onglet Réseau des DevTools
+    (Chrome, Edge, Firefox, Safari), de Fiddler ou de Playwright ; une requête par ligne,
+    avec sa durée, son statut (4xx en avertissement, 5xx et requêtes bloquées en erreur), ses
+    en-têtes, ses étapes et ses corps texte. Un `traceparent` ou un `X-Correlation-Id` la
+    relie aux logs du serveur.
 - **Onglets et panneaux ancrables** : un bouton **+** ouvre un onglet vide à remplir
   (double-clic pour le renommer, clic droit pour son menu). Les onglets se réordonnent par
   glisser-déposer et se rangent dans des **groupes d'onglets** nommés et colorés, repliables,
@@ -72,7 +82,8 @@
   droite, sous la grille ou en bas de la fenêtre (toute la largeur, comme dans Visual Studio)
   par glisser-déposer : en onglet d'un autre panneau, ou superposés dans une même
   zone (par exemple Détail et Statistiques l'un au-dessus de l'autre à droite). Ils se
-  redimensionnent et se replient ; la disposition est mémorisée. Le **mode focus** (⇧⌘F /
+  redimensionnent sans limite fixe (la grille garde de quoi rester lisible) et se replient ; la
+  disposition est mémorisée. Le **mode focus** (⇧⌘F /
   Ctrl+Maj+F, ou le bouton de la barre d'outils) affiche la liste des évènements seule sur
   toute la fenêtre ; Échap ou le même bouton ramène la disposition.
 - **Panneau Sources** : fichiers de la vue groupés par format, ajout/retrait, format et
@@ -104,7 +115,7 @@
   comme un fichier et fusionnable avec des fichiers locaux ; mémoire bornée par flux.
 - **Traces et logs OpenTelemetry** (OTLP/HTTP, port 4318, protobuf ou JSON) : une
   application .NET avec `AddOtlpExporter` envoie ses requêtes, appels HTTP, requêtes SQL et
-  logs à Loggy, un flux par service. Chaque span devient un évènement avec sa durée (barre
+  logs à Loginu, un flux par service. Chaque span devient un évènement avec sa durée (barre
   et unité lisible, filtre « > 500 ms »), son statut et son `traceId`, relié aux logs par la
   corrélation ; règles « Spans lents » et « Erreurs HTTP » intégrées. Le panneau **Trace**
   montre la cascade d'une requête : spans imbriqués sur une ligne de temps, logs à leur
@@ -114,20 +125,26 @@
   erreurs, requêtes les plus lentes). Voir [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
 - **Profileur .NET en direct** : le compagnon `loggy-dotnet` ([dotnet/](dotnet/README.md))
   s'attache à une application .NET sans la redémarrer (EventPipe, sans droits
-  d'administrateur) et envoie ses piles d'appels à Loggy ; le panneau Profil en montre le flame
-  graph, à côté des logs et des traces de la même période. Lancé depuis Loggy (**Profiler
+  d'administrateur) et envoie ses piles d'appels à Loginu ; le panneau Profil en montre le flame
+  graph, à côté des logs et des traces de la même période. Lancé depuis Loginu (**Profiler
   .NET**) ou en ligne de commande vers un `loggy-server`.
 - **Requêtes SQL d'Entity Framework, sans modifier l'application** : l'assistant
   **Application .NET** lance une application .NET 6+ (projet, DLL ou exécutable) avec le
-  startup hook livré avec Loggy — ses requêtes EF Core et EF6, sa sortie console et, au besoin,
+  startup hook livré avec Loginu — ses requêtes EF Core et EF6, sa sortie console et, au besoin,
   son profil CPU arrivent dans des flux —, donne les variables d'environnement à poser pour
   Visual Studio, IIS ou un service, et installe l'intercepteur EF6 d'une application .NET
-  Framework (deux DLL sans dépendance, déclarées dans son `web.config`, avec sauvegarde). Loggy
+  Framework (deux DLL sans dépendance, déclarées dans son `web.config`, avec sauvegarde). Loginu
   exécute lui-même les commandes du compagnon `loggy-dotnet`, livré avec l'application. Dans le
   code, les bibliothèques `Loggy.EntityFrameworkCore` et `Loggy.EntityFramework6`
   ([dotnet/](dotnet/README.md)) font de même. Chaque requête porte son SQL, ses paramètres
   (masquables), sa durée, ses lignes, son erreur et son `traceId` ; requêtes lentes mises en
   évidence, SQL mis en forme et coloré dans le panneau Détail.
+- **Requêtes SQL des logs** : une requête est reconnue dans les évènements SQL et dans les
+  messages ordinaires (`Executing command: SELECT …`, paramètres d'EF Core puis requête,
+  Hibernate) ; le panneau Détail la met en forme, la copie avec ou sans les valeurs de ses
+  paramètres, et l'**exécute** sur SQL Server, PostgreSQL ou Oracle (connexions dans Réglages →
+  Bases de données, `loggy-dotnet sql`, pilotes managés) : paramètres préremplis, transaction
+  annulée par défaut, résultats copiables pour un tableur.
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
   `.loggy.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
@@ -148,7 +165,7 @@
   complet ou d'une autre colonne, puis filtrez dessus.
 - **Mise en forme conditionnelle** : couleur, fond, barre latérale, gras, italique, barré,
   atténué ; sur la ligne ou la cellule, selon une condition sur une colonne.
-- **Thèmes complets** : Loggy, Darcula et IntelliJ (JetBrains), One Dark, Nord, Solarized et
+- **Thèmes complets** : Loginu, Darcula et IntelliJ (JetBrains), One Dark, Nord, Solarized et
   GitHub, en clair et en sombre (surfaces, texte, niveaux, coloration syntaxique) ; mode
   système, clair ou sombre, avec un thème de chaque famille au choix ; couleur d'accent,
   densité, police, taille.
@@ -161,7 +178,7 @@
 - **Multilingue** : français et anglais (langue du système par défaut, choix dans les
   réglages) ; ajouter une langue se résume à un fichier de traductions.
 - **Aide intégrée** (F1, ou « ? » dans la barre de titre) : prise en main, raccourcis, et un
-  guide par technologie pour envoyer ses logs à Loggy (Serilog, ILogger, OpenTelemetry,
+  guide par technologie pour envoyer ses logs à Loginu (Serilog, ILogger, OpenTelemetry,
   NLog, log4net, Java, Node.js, Python, syslog, journald, Docker, Kubernetes, IIS, SQL
   Server), avec des extraits à copier qui reprennent les ports réglés.
 
@@ -173,9 +190,9 @@ Téléchargez l'installateur de votre système dans les
 > Les binaires ne sont pas encore signés : Windows SmartScreen et macOS Gatekeeper afficheront
 > un avertissement à la première ouverture.
 
-## Serveur Loggy (interface web)
+## Serveur Loginu (interface web)
 
-`loggy-server` publie Loggy sur un serveur (VM, conteneur) : l'équipe le consulte depuis un
+`loggy-server` publie Loginu sur un serveur (VM, conteneur) : l'équipe le consulte depuis un
 navigateur, sans installer l'application. Il lit les fichiers des dossiers autorisés, reçoit
 les logs envoyés par les applications (mêmes points d'entrée que l'application de bureau) et
 pousse les nouvelles lignes en direct.

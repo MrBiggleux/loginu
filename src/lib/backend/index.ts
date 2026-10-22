@@ -1,5 +1,6 @@
 import type {
   EntryDetail,
+  ErrorMarks,
   ExportFormat,
   SaveKind,
   Span,
@@ -26,6 +27,9 @@ import type {
   LaunchSession,
   ProfilerSession,
   SourceSpec,
+  SqlRequest,
+  DatanukiConnections,
+  SqlResult,
   UpdateEvent,
   ValueCount,
   ViewInfo,
@@ -35,7 +39,7 @@ import type {
 /**
  * Contrat entre l'interface et le moteur. Trois implémentations :
  * - `tauri`  : le vrai moteur Rust, dans l'application de bureau ;
- * - `server` : le moteur Rust du serveur Loggy (`loggy-server`), depuis un navigateur ;
+ * - `server` : le moteur Rust du serveur Loginu (`loggy-server`), depuis un navigateur ;
  * - `demo`   : une simulation en mémoire, pour développer l'interface dans un navigateur.
  */
 export interface Backend {
@@ -77,7 +81,7 @@ export interface Backend {
   profilerStop(pid: number): Promise<void>;
   profilerSessions(): Promise<ProfilerSession[]>;
   /**
-   * Application .NET lancée par Loggy avec son startup hook (`loggy-dotnet run`) : ses
+   * Application .NET lancée par Loginu avec son startup hook (`loggy-dotnet run`) : ses
    * requêtes SQL d'EF Core et d'EF6 (et sa sortie console, son profil CPU si demandés)
    * arrivent par la réception HTTP, sans modifier son code.
    */
@@ -96,6 +100,13 @@ export interface Backend {
     target: string,
     dryRun: boolean,
   ): Promise<string>;
+  /**
+   * Requête sur une base SQL Server, PostgreSQL ou Oracle, par le compagnon
+   * (`loggy-dotnet sql`) : lignes renvoyées, lignes modifiées, durée, ou erreur du serveur.
+   */
+  sqlExecute(path: string, request: SqlRequest): Promise<SqlResult>;
+  /** Connexions enregistrées dans Datanuki sur ce poste (application de bureau seulement). */
+  datanukiConnections(): Promise<DatanukiConnections>;
   /** Choix d'une application .NET : projet, DLL ou exécutable (`app`), .config ou .exe (`framework`). */
   pickDotnetTarget(kind: 'app' | 'framework'): Promise<string | null>;
   /** Avancement des lectures en cours (barre de progression des ouvertures). */
@@ -159,6 +170,13 @@ export interface Backend {
   locate(id: number, position: number): Promise<GroupPosition | null>;
   /** Première position filtrée à partir de l'instant `ts` (ms UTC). */
   positionAt(id: number, ts: number): Promise<number>;
+  /** Erreurs de la vue filtrée dans l'ordre de la grille : leur nombre et les `limit` premières. */
+  errorMarks(id: number, limit: number): Promise<ErrorMarks>;
+  /**
+   * Rang de l'erreur suivante (`forward`) ou précédente après le rang `from` ; sans `from`,
+   * la première ou la dernière. `null` : aucune (pas de reprise au début).
+   */
+  nextError(id: number, from: number | null, forward: boolean): Promise<number | null>;
   setLive(id: number, live: boolean): Promise<void>;
   setPollInterval(ms: number): Promise<void>;
   onUpdate(handler: (event: UpdateEvent) => void): Promise<() => void>;

@@ -4,6 +4,7 @@ import { openFiles } from '../store/actions';
 import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
 import { shortcutLabel } from '../lib/shortcuts';
+import { NotificationCenter } from './NotificationCenter';
 import { TabStrip } from './TabStrip';
 import { WorkspaceMenu } from './WorkspaceMenu';
 
@@ -20,8 +21,8 @@ export function TitleBar({
   return (
     <header className="titlebar">
       <div className="brand">
-        <img src="/loggy.svg" alt="" />
-        Loggy
+        <img src="/loginu.svg" alt="" />
+        Loginu
       </div>
       <TabStrip />
       <div className="actions">
@@ -47,6 +48,7 @@ export function TitleBar({
         >
           <CircleHelp size={16} />
         </button>
+        <NotificationCenter />
         <button
           className="icon-btn"
           title={t('titlebar.settings', { shortcut: shortcutLabel('settings', t) })}

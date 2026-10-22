@@ -35,5 +35,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version de Loggy
+      label: Version de Loginu
       placeholder: ex. 0.2.0

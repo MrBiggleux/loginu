@@ -27,6 +27,29 @@ pub struct Query {
     pub regex: bool,
     pub case_sensitive: bool,
     pub filters: Vec<ColumnFilter>,
+    /// Ordre d'affichage (`None` : ordre de la vue, du plus ancien au plus récent). Il ne
+    /// change pas les évènements retenus : seulement leur rang dans la grille.
+    pub sort: Option<Sort>,
+}
+
+impl Query {
+    /// Même sélection d'évènements (seul le tri peut différer) : rien à refiltrer.
+    pub fn same_selection(&self, other: &Query) -> bool {
+        self.text == other.text
+            && self.regex == other.regex
+            && self.case_sensitive == other.case_sensitive
+            && self.filters == other.filters
+    }
+}
+
+/// Tri de la grille selon une colonne.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Sort {
+    /// Colonne triée ; vide ou `timestamp` : ordre de la vue (chronologique), seulement
+    /// inversé en ordre décroissant.
+    pub column: String,
+    pub descending: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

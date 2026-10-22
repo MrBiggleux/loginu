@@ -9,7 +9,7 @@ namespace Loggy.EntityFramework6
 {
     /// <summary>
     /// Intercepteur Entity Framework 6 : chaque commande exécutée devient un évènement envoyé
-    /// à Loggy, en arrière-plan. EF6 ne signale pas la fermeture d'un lecteur : la durée d'une
+    /// à Loginu, en arrière-plan. EF6 ne signale pas la fermeture d'un lecteur : la durée d'une
     /// lecture s'arrête au début du résultat, sans le nombre de lignes lues.
     ///
     /// <code>
@@ -54,13 +54,13 @@ namespace Loggy.EntityFramework6
         {
         }
 
-        /// <summary>Déclaré dans le .config : adresse de Loggy (`off` : pas d'envoi HTTP), le reste des variables d'environnement.</summary>
+        /// <summary>Déclaré dans le .config : adresse de Loginu (`off` : pas d'envoi HTTP), le reste des variables d'environnement.</summary>
         public LoggyEf6Interceptor(string loggyUrl)
             : this(LoggySqlOptions.FromEnvironment(loggyUrl))
         {
         }
 
-        /// <summary>Déclaré dans le .config : adresse de Loggy et nom du flux.</summary>
+        /// <summary>Déclaré dans le .config : adresse de Loginu et nom du flux.</summary>
         public LoggyEf6Interceptor(string loggyUrl, string source)
             : this(LoggySqlOptions.FromEnvironment(loggyUrl, source))
         {
@@ -121,7 +121,7 @@ namespace Loggy.EntityFramework6
     public static class LoggyEntityFramework6
     {
         /// <summary>
-        /// Envoie à Loggy les requêtes de tous les DbContext de l'application (à appeler une
+        /// Envoie à Loginu les requêtes de tous les DbContext de l'application (à appeler une
         /// fois au démarrage). Renvoie l'intercepteur, à retirer avec `DbInterception.Remove`.
         /// </summary>
         public static LoggyEf6Interceptor Install(LoggySqlOptions options)

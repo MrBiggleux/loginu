@@ -5,8 +5,8 @@ using System.Text;
 namespace Loggy.Sql
 {
     /// <summary>
-    /// Une requête en ligne JSON pour Loggy. Les noms des champs sont ceux qu'affiche déjà
-    /// Loggy pour les spans OpenTelemetry : `duration` (barre et règle « lents »),
+    /// Une requête en ligne JSON pour Loginu. Les noms des champs sont ceux qu'affiche déjà
+    /// Loginu pour les spans OpenTelemetry : `duration` (barre et règle « lents »),
     /// `operation` = `db` (couleur SQL), `traceId` / `spanId` (corrélation avec la trace et
     /// les logs) ; le message est la requête SQL, colorée dans le panneau Détail.
     /// </summary>
@@ -45,7 +45,7 @@ namespace Loggy.Sql
             json.String("thread", e.ThreadId.ToString(CultureInfo.InvariantCulture));
             if (e.Parameters.Count > 0)
             {
-                // Objet imbriqué : Loggy en fait des colonnes `parameters:@id`.
+                // Objet imbriqué : Loginu en fait des colonnes `parameters:@id`.
                 json.BeginObject("parameters");
                 foreach (var p in e.Parameters)
                 {

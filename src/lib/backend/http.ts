@@ -49,7 +49,7 @@ let token: string | null = null;
 
 /** Demande le jeton à l'utilisateur (refusé ou absent). */
 function askToken() {
-  const given = window.prompt('Loggy : jeton d’accès au serveur / server access token');
+  const given = window.prompt('Loginu : jeton d’accès au serveur / server access token');
   if (given) {
     token = given.trim();
     sessionStorage.setItem(TOKEN_KEY, token);
@@ -92,7 +92,7 @@ function download(blob: Blob, name: string) {
 }
 
 /**
- * Le serveur Loggy (`loggy-server`) : les commandes du moteur en JSON, les mises à jour
+ * Le serveur Loginu (`loggy-server`) : les commandes du moteur en JSON, les mises à jour
  * par Server-Sent Events, et un navigateur de fichiers du serveur à la place des dialogues.
  */
 export function httpBackend(info: ServerInfo): Backend {
@@ -166,6 +166,12 @@ export function httpBackend(info: ServerInfo): Backend {
     dotnetEf6: async () => {
       throw { code: 'profilerUnavailable' };
     },
+    // Requêtes SQL : depuis l'application de bureau (compagnon .NET sur le poste).
+    sqlExecute: async () => {
+      throw { code: 'sqlUnavailable' };
+    },
+    // Les connexions de Datanuki sont celles du poste de l'utilisateur, pas du serveur.
+    datanukiConnections: async () => ({ found: false, path: '', connections: [] }),
     pickDotnetTarget: async () => null,
 
     async onUpdate(handler) {

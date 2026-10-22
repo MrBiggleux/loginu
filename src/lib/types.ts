@@ -21,7 +21,9 @@ export type FormatKind =
   | 'logfmt'
   | 'cri'
   | 'journalExport'
-  | 'cpuProfile';
+  | 'cpuProfile'
+  /** Trace réseau d'un navigateur (HAR) : une requête par évènement. */
+  | 'har';
 
 export interface CustomColumn {
   name: string;
@@ -69,6 +71,17 @@ export interface Query {
   regex: boolean;
   caseSensitive: boolean;
   filters: ColumnFilter[];
+  /** Ordre de la grille (`null` : ordre de la vue, du plus ancien au plus récent). */
+  sort?: SortSpec | null;
+}
+
+/**
+ * Tri de la grille : colonne (vide ou `timestamp` : ordre chronologique de la vue) et sens.
+ * Le moteur insère les lignes reçues à leur rang, y compris en mode suivi.
+ */
+export interface SortSpec {
+  column: string;
+  descending: boolean;
 }
 
 export interface Column {
@@ -160,6 +173,17 @@ export interface LogRow {
   highlights?: Range16[][];
 }
 
+/** Erreur repérée dans la vue (signets automatiques) : sa ligne et son rang affiché. */
+export interface ErrorMark extends LogRow {
+  position: number;
+}
+
+export interface ErrorMarks {
+  /** Nombre d'erreurs de la vue filtrée, au-delà de la liste renvoyée. */
+  total: number;
+  marks: ErrorMark[];
+}
+
 export interface EntryDetail {
   source: number;
   index: number;
@@ -202,7 +226,7 @@ export interface DotnetProcess {
   commandLine: string;
 }
 
-/** Session de profilage lancée par Loggy : ses piles arrivent dans le flux `source`. */
+/** Session de profilage lancée par Loginu : ses piles arrivent dans le flux `source`. */
 export interface ProfilerSession {
   pid: number;
   name: string;
@@ -212,7 +236,7 @@ export interface ProfilerSession {
   message: string;
 }
 
-/** Application .NET à lancer avec Loggy (startup hook : requêtes SQL sans modifier son code). */
+/** Application .NET à lancer avec Loginu (startup hook : requêtes SQL sans modifier son code). */
 export interface LaunchRequest {
   /** Projet (.csproj ou son dossier), DLL ou exécutable. */
   target: string;
@@ -223,7 +247,7 @@ export interface LaunchRequest {
   profile: boolean;
 }
 
-/** Application .NET lancée par Loggy (`loggy-dotnet run`). */
+/** Application .NET lancée par Loginu (`loggy-dotnet run`). */
 export interface LaunchSession {
   id: number;
   name: string;
@@ -388,7 +412,9 @@ export interface FlameProfile {
   unit: 'ms' | 'samples';
   /** Racine virtuelle : ses enfants sont les endpoints ou les piles. */
   root: FlameNode;
+  /** Les endpoints les plus coûteux (500 au plus), et leur nombre total. */
   endpoints: EndpointStats[];
+  endpointCount: number;
   items: number;
   traces: number;
   hasSpans: boolean;
@@ -457,3 +483,110 @@ export const emptyQuery = (): Query => ({
   caseSensitive: false,
   filters: [],
 });
+
+/** Bases où exécuter une requête trouvée dans les logs (compagnon `loggy-dotnet sql`). */
+export type SqlProvider = 'sqlserver' | 'postgres' | 'oracle';
+
+export interface SqlParameter {
+  /** Nom tel qu'écrit dans la requête : `@p0`, `:id`, `$1`. */
+  name: string;
+  /** Valeur (texte d'un log) ; `null` : NULL. */
+  value: string | null;
+}
+
+/** Demande d'exécution (ou d'essai de connexion, `test`). */
+/** Connexion enregistrée dans Datanuki (lue, jamais modifiée), sans mot de passe. */
+export interface DatanukiConnection {
+  id: string;
+  name: string;
+  /** Base selon Datanuki (`postgres`, `sql-server`, `mysql`…). */
+  kind: string;
+  /** Base exécutable par Loginu ; `null` : non prise en charge (MySQL, SQLite…). */
+  provider: SqlProvider | null;
+  /** Chaîne de connexion ADO.NET, sans le mot de passe. */
+  connectionString: string;
+  color: string | null;
+  folder: string | null;
+  /** Un mot de passe est enregistré dans le trousseau du système. */
+  hasPassword: boolean;
+}
+
+export interface DatanukiConnections {
+  /** Le fichier de connexions de Datanuki existe sur ce poste. */
+  found: boolean;
+  path: string;
+  connections: DatanukiConnection[];
+}
+
+export interface SqlRequest {
+  provider: SqlProvider;
+  connectionString: string;
+  /**
+   * Connexion de Datanuki (identifiant) : l'application complète la chaîne de connexion et
+   * le mot de passe (trousseau du système), qui ne passent pas par l'interface.
+   */
+  datanuki?: string;
+  /** Mot de passe, ajouté à la chaîne de connexion par le compagnon. */
+  password?: string;
+  sql: string;
+  parameters: SqlParameter[];
+  maxRows: number;
+  /** Délai d'exécution, en secondes. */
+  timeout: number;
+  /** Transaction annulée à la fin : la requête ne modifie rien. */
+  rollback: boolean;
+  test?: boolean;
+  /** Plan d'exécution plutôt que les lignes : estimé (`plan`) ou réel (`analyze`, exécute). */
+  explain?: 'plan' | 'analyze';
+}
+
+/** Nœud d'un plan d'exécution (coûts et temps cumulés avec les enfants). */
+export interface PlanNode {
+  id: number;
+  parent: number | null;
+  operation: string;
+  object: string;
+  /** Conditions (filtre, jointure, recherche, tri), une par ligne. */
+  detail: string;
+  estimatedRows?: number;
+  actualRows?: number;
+  cost?: number;
+  actualMs?: number;
+  loops?: number;
+  warnings: string[];
+  extra: Record<string, string>;
+}
+
+export interface ExecutionPlan {
+  nodes: PlanNode[];
+  planningMs?: number;
+  executionMs?: number;
+  /** Plan tel que donné par la base, à copier. */
+  raw: string;
+  rawFormat: 'json' | 'xml' | 'text';
+  warnings: string[];
+}
+
+export interface SqlResultSet {
+  columns: string[];
+  rows: (string | null)[][];
+  /** Plus de lignes que `maxRows` : les suivantes ne sont pas lues. */
+  truncated: boolean;
+}
+
+/** Résultat d'une exécution : jeux de résultats, ou erreur du serveur (`error`). */
+export interface SqlResult {
+  results?: SqlResultSet[];
+  /** Lignes modifiées (-1 : requête de lecture). */
+  recordsAffected?: number;
+  durationMs?: number;
+  rolledBack?: boolean;
+  /** Messages du serveur (PRINT, NOTICE). */
+  messages?: string[];
+  error?: string;
+  /** Plan d'exécution (demande `explain`). */
+  plan?: ExecutionPlan;
+  /** Essai de connexion : version du serveur et base. */
+  serverVersion?: string;
+  database?: string;
+}

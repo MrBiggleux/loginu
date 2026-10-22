@@ -42,7 +42,7 @@ describe('disposition des panneaux', () => {
     expect(isAreaOpen(state().areas.left)).toBe(false);
 
     state().move('detail', { side: 'right', place: 'tab', group: 0 });
-    expect(groups(state().areas, 'right')).toEqual([['stats', 'detail'], ['sources']]);
+    expect(groups(state().areas, 'right')).toEqual([['stats', 'bookmarks', 'detail'], ['sources']]);
     expect(state().areas.right.groups[0]).toMatchObject({ active: 'detail', open: true });
   });
 
@@ -50,7 +50,11 @@ describe('disposition des panneaux', () => {
     state().move('detail', { side: 'right', place: 'area' });
     state().reveal('stats');
     state().move('sources', { side: 'right', place: 'before', group: 0 });
-    expect(groups(state().areas, 'right')).toEqual([['sources'], ['stats'], ['detail']]);
+    expect(groups(state().areas, 'right')).toEqual([
+      ['sources'],
+      ['stats', 'bookmarks'],
+      ['detail'],
+    ]);
     // Le nouveau groupe partage la place du groupe à côté duquel il est déposé.
     expect(state().areas.right.groups.map((g) => g.weight)).toEqual([0.5, 0.5, 1]);
     for (const panel of ['sources', 'stats', 'detail'] as const) {
@@ -67,9 +71,9 @@ describe('disposition des panneaux', () => {
   it('sépare un onglet de son groupe, puis l’y remet', () => {
     state().move('detail', { side: 'right', place: 'tab', group: 0 });
     state().move('detail', { side: 'right', place: 'after', group: 0 });
-    expect(groups(state().areas, 'right')).toEqual([['stats'], ['detail']]);
+    expect(groups(state().areas, 'right')).toEqual([['stats', 'bookmarks'], ['detail']]);
     state().move('detail', { side: 'right', place: 'tab', group: 0 });
-    expect(groups(state().areas, 'right')).toEqual([['stats', 'detail']]);
+    expect(groups(state().areas, 'right')).toEqual([['stats', 'bookmarks', 'detail']]);
   });
 
   it('rend toute la place au groupe restant quand deux groupes côte à côte fusionnent', () => {
@@ -102,8 +106,13 @@ describe('disposition des panneaux', () => {
   it('borne la taille des zones et la répartition entre groupes', () => {
     state().resize('left', 10);
     expect(state().areas.left.size).toBe(200);
+    // Pas de plafond fixe : seulement la place que la grille peut céder.
     state().resize('bottom', 5000);
-    expect(state().areas.bottom.size).toBe(900);
+    expect(state().areas.bottom.size).toBe(5000);
+    state().resize('right', 1800, 1500);
+    expect(state().areas.right.size).toBe(1500);
+    state().resize('right', 1800, 50);
+    expect(state().areas.right.size).toBe(200);
 
     state().move('detail', { side: 'right', place: 'area' });
     state().resizeGroups('right', 0, 1, 0.99);
@@ -125,8 +134,8 @@ describe('disposition des panneaux', () => {
     expect(locate(state().areas, 'trace')).toEqual({ side: 'footer', group: 1 });
     expect(isPanelVisible(state().areas, 'trace')).toBe(true);
     expect(groups(state().areas, 'bottom')).toEqual([['detail']]);
-    state().resize('footer', 5000);
-    expect(state().areas.footer.size).toBe(900);
+    state().resize('footer', 1400);
+    expect(state().areas.footer.size).toBe(1400);
   });
 
   it('complète une disposition enregistrée avant la zone du bas de la fenêtre', () => {
@@ -150,6 +159,7 @@ describe('disposition des panneaux', () => {
     // Panneaux ajoutés depuis : dans leur zone par défaut, repliés.
     expect(sideOf(merged.areas, 'trace')).toBe('bottom');
     expect(sideOf(merged.areas, 'stats')).toBe('right');
+    expect(sideOf(merged.areas, 'bookmarks')).toBe('right');
   });
 
   it('reprend une disposition enregistrée par la version 1', () => {

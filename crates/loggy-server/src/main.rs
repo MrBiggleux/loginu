@@ -1,4 +1,4 @@
-//! `loggy-server` : Loggy sans fenêtre, consulté depuis un navigateur.
+//! `loggy-server` : Loginu sans fenêtre, consulté depuis un navigateur.
 //!
 //! ```text
 //! loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \
@@ -12,7 +12,7 @@ use clap::Parser;
 use loggy_ingest::IngestConfig;
 use loggy_server::{router, Options, Server};
 
-/// Serveur Loggy : interface web, lecture des logs du serveur et réception par le réseau.
+/// Serveur Loginu : interface web, lecture des logs du serveur et réception par le réseau.
 #[derive(Parser)]
 #[command(version, about)]
 struct Args {
@@ -138,13 +138,13 @@ async fn main() {
                         std::process::exit(1);
                     }
                 };
-            eprintln!("Loggy : https://{}", args.listen);
+            eprintln!("Loginu : https://{}", args.listen);
             axum_server::bind_rustls(args.listen, config)
                 .serve(app)
                 .await
         }
         _ => {
-            eprintln!("Loggy : http://{}", args.listen);
+            eprintln!("Loginu : http://{}", args.listen);
             axum_server::bind(args.listen).serve(app).await
         }
     };

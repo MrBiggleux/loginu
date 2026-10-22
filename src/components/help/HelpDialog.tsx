@@ -18,9 +18,11 @@ import {
   Plug,
   Regex,
   Rocket,
+  ScrollText,
   Search,
   Server,
   SquareTerminal,
+  Sparkles,
   Waypoints,
   Workflow,
   X,
@@ -28,8 +30,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { backend } from '../../lib/backend';
-import { modLabel, SHORTCUTS, shortcutKeys, type ShortcutId } from '../../lib/shortcuts';
+import { SHORTCUTS, shortcutKeys, type ShortcutId } from '../../lib/shortcuts';
 import {
   fill,
   helpContent,
@@ -44,7 +45,9 @@ import {
 import { useDotnet } from '../../store/dotnet';
 import { useHelp } from '../../store/help';
 import { useSettings } from '../../store/settings';
-import { useStreams } from '../../store/streams';
+import { useOnboarding } from '../../store/onboarding';
+import { useHelpValues } from './helpValues';
+import { ReleaseNotes } from './ReleaseNotes';
 
 const ICONS: Record<HelpTopicId, LucideIcon> = {
   start: Rocket,
@@ -53,6 +56,8 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   formats: Regex,
   shortcuts: Keyboard,
   server: Server,
+  sql: Database,
+  releases: ScrollText,
   overview: Network,
   serilog: FileCode2,
   mel: SquareTerminal,
@@ -69,39 +74,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   windows: MonitorCog,
 };
 
-/**
- * Valeurs reprises dans les extraits : adresses et ports réglés sur ce poste, ou ceux du
- * serveur Loggy dans l'interface web.
- */
-function useHelpValues(): HelpValues {
-  const ingest = useSettings((s) => s.ingest);
-  const language = useSettings((s) => s.language);
-  const status = useStreams((s) => s.status);
-  const t = useT();
-  const port = (address: string | null | undefined, fallback: number) =>
-    address?.split(':').pop() ?? String(fallback);
-  if (backend.kind === 'server') {
-    const origin = window.location.origin;
-    return {
-      http: origin,
-      otlp: origin,
-      udpPort: port(status?.udp, 7071),
-      syslogPort: port(status?.syslog, 514),
-      host: window.location.hostname,
-      mod: modLabel(t),
-    };
-  }
-  return {
-    http: `http://localhost:${ingest.httpPort}`,
-    otlp: `http://localhost:${ingest.otlpPort}`,
-    udpPort: String(ingest.udpPort),
-    syslogPort: String(ingest.syslogPort),
-    host: language === 'fr' ? 'adresse-de-ce-poste' : 'this-machine-address',
-    mod: modLabel(t),
-  };
-}
-
-/** Aide : prise en main de Loggy, et guides d'intégration par technologie. */
+/** Aide : prise en main de Loginu, et guides d'intégration par technologie. */
 export function HelpDialog() {
   const { topic, setTopic, close } = useHelp();
   const language = useSettings((s) => s.language);
@@ -285,6 +258,23 @@ function Block({
       );
     case 'shortcuts':
       return <ShortcutTable values={values} />;
+    case 'tour':
+      return (
+        <p className="help-action">
+          <button
+            className="btn primary"
+            onClick={() => {
+              useHelp.getState().close();
+              useOnboarding.getState().startTour();
+            }}
+          >
+            <Sparkles size={14} />
+            {block.label}
+          </button>
+        </p>
+      );
+    case 'releases':
+      return <ReleaseNotes />;
   }
 }
 
@@ -363,7 +353,7 @@ function ShortcutTable({ values }: { values: HelpValues }) {
 }
 
 /** Texte avec `code`, **gras** et [liens](#sujet) vers d'autres sujets de l'aide. */
-function Inline({ text, onLink }: { text: string; onLink: (topic: HelpTopicId) => void }) {
+export function Inline({ text, onLink }: { text: string; onLink: (topic: HelpTopicId) => void }) {
   return (
     <>
       {parseInline(text).map((part, i) => {

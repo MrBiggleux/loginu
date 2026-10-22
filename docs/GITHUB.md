@@ -4,7 +4,7 @@
 
 1. **Issue** : un besoin = une issue, créée depuis un modèle (bug, fonctionnalité, nouveau
    format). Labels `type:`, `zone:`, `priorité:` ; une issue neuve porte `à trier`.
-2. **Projet** : l'issue arrive dans le tableau Loggy (voir ci-dessous) et y suit les colonnes
+2. **Projet** : l'issue arrive dans le tableau Loginu (voir ci-dessous) et y suit les colonnes
    _Backlog → Prêt → En cours → En revue → Terminé_.
 3. **Branche + PR** : le titre de la PR suit [Conventional Commits](https://www.conventionalcommits.org/fr/)
    (vérifié par le workflow « Titre de PR »), et sa description contient `Closes #12`.
@@ -44,7 +44,7 @@ workflow « Labels » à chaque modification sur `main` (ou à la main : _Action
 
 ### 3. Projet (GitHub Projects)
 
-1. Sur votre profil : **Projects → New project → Board**, nommé « Loggy ».
+1. Sur votre profil : **Projects → New project → Board**, nommé « Loginu ».
 2. Colonnes (champ _Status_) : `Backlog`, `Prêt`, `En cours`, `En revue`, `Terminé`.
 3. Ajouter les champs :
    - **Version** (_Iteration_ ou _Single select_ : `0.2`, `0.3`…) pour planifier les versions ;

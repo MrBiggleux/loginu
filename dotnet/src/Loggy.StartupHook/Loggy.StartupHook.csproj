@@ -8,7 +8,7 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <Description>Envoie à Loggy les requêtes SQL d'EF Core (et d'EF6 sous .NET) d'une application lancée par loggy-dotnet run, sans modifier son code.</Description>
+    <Description>Envoie à Loginu les requêtes SQL d'EF Core (et d'EF6 sous .NET) d'une application lancée par loggy-dotnet run, sans modifier son code.</Description>
   </PropertyGroup>
 
   <ItemGroup>

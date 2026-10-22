@@ -1,8 +1,10 @@
 //! Détection automatique du format d'un fichier parmi des profils candidats.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
+use std::sync::Mutex;
 
 use regex::Regex;
 
@@ -21,9 +23,10 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
             f64::from(u8::from(w3c))
         }
         // Un profil CPU est aussi un objet JSON : il revient au format « Profil CPU ».
-        FormatKind::Json if crate::cpu_profile::detect(text) => 0.0,
+        FormatKind::Json if crate::cpu_profile::detect(text) || crate::har::detect(text) => 0.0,
         FormatKind::Json => crate::formats::json_ratio(lines),
         FormatKind::CpuProfile => f64::from(u8::from(crate::cpu_profile::detect(text))),
+        FormatKind::Har => f64::from(u8::from(crate::har::detect(text))),
         FormatKind::Syslog5424 => ratio(lines, crate::formats::is_syslog_line),
         FormatKind::Logfmt => ratio(lines, crate::formats::is_logfmt_line),
         FormatKind::Cri => ratio(lines, crate::formats::is_cri_line),
@@ -35,7 +38,7 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
             if config.pattern.trim().is_empty() || lines.is_empty() {
                 return 0.0;
             }
-            let Ok(regex) = Regex::new(&config.pattern) else {
+            let Some(regex) = compiled(&config.pattern) else {
                 return 0.0;
             };
             let matched = lines.iter().filter(|l| regex.is_match(l)).count();
@@ -49,6 +52,21 @@ fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
             }
         }
     }
+}
+
+/// Motif compilé, gardé d'un appel à l'autre : l'ouverture de dizaines de fichiers teste
+/// chaque fois les mêmes profils (une regex se clone sans être recompilée).
+fn compiled(pattern: &str) -> Option<Regex> {
+    static CACHE: Mutex<Option<HashMap<String, Option<Regex>>>> = Mutex::new(None);
+    let mut cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
+    let cache = cache.get_or_insert_with(HashMap::new);
+    if cache.len() > 256 {
+        cache.clear();
+    }
+    cache
+        .entry(pattern.to_owned())
+        .or_insert_with(|| Regex::new(pattern).ok())
+        .clone()
 }
 
 /// Part des lignes reconnues par un décodeur.
@@ -293,6 +311,7 @@ mod tests {
             ("cpu-profile.speedscope.json", "cpu-profile"),
             ("cpu-profile.trace.json", "cpu-profile"),
             ("cpu-profile.cpuprofile", "cpu-profile"),
+            ("browser.har", "har"),
         ];
         for (file, profile) in expected {
             let found = detect_format(&samples.join(file), &candidates)

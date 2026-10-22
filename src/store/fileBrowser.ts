@@ -16,7 +16,7 @@ interface FileBrowserState {
 }
 
 /**
- * Navigateur de fichiers du serveur Loggy, à la place des dialogues natifs : une demande à
+ * Navigateur de fichiers du serveur Loginu, à la place des dialogues natifs : une demande à
  * la fois, résolue par la fenêtre `ServerFileBrowser` (liste vide : annulé).
  */
 export const useFileBrowser = create<FileBrowserState>()(() => ({ request: null }));

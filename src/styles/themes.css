@@ -1,5 +1,5 @@
 /*
- * Thèmes de Loggy : une palette (`data-palette`, surfaces, texte, accent, coloration
+ * Thèmes de Loginu : une palette (`data-palette`, surfaces, texte, accent, coloration
  * syntaxique) et sa famille (`data-kind`, clair ou sombre : couleurs des sources, des
  * groupes d'onglets, contrôles natifs). Posés sur <html> par hooks/useTheme.ts, et sur les
  * aperçus des réglages, d'où des sélecteurs d'attribut plutôt que `:root`. La liste des

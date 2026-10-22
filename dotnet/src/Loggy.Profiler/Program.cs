@@ -4,7 +4,7 @@ using System.Text.Json;
 using Loggy.Profiler;
 using Microsoft.Diagnostics.NETCore.Client;
 
-// loggy-dotnet : compagnon .NET de Loggy (profileur en direct, requêtes SQL d'EF).
+// loggy-dotnet : compagnon .NET de Loginu (profileur en direct, requêtes SQL d'EF).
 //
 //   loggy-dotnet ps [--json]
 //   loggy-dotnet profile --pid 1234 [--loggy http://localhost:5341] [--token …]
@@ -13,29 +13,34 @@ using Microsoft.Diagnostics.NETCore.Client;
 //   loggy-dotnet run <projet|dll|exe> [--console] [--profile] [-- arguments]
 //   loggy-dotnet env [--shell powershell|cmd|bash|json|launchSettings]
 //   loggy-dotnet ef6 install|uninstall <dossier|exe|config> [--dry-run]
+//   loggy-dotnet sql < requête.json
 
 return await Cli.RunAsync(args, Console.Out, Console.Error).ConfigureAwait(false);
 
 internal static class Cli
 {
     private const string Usage = """
-        loggy-dotnet : compagnon .NET de Loggy (profileur CPU en direct, requêtes SQL d'EF).
+        loggy-dotnet : compagnon .NET de Loginu (profileur CPU en direct, requêtes SQL d'EF).
 
         Commandes :
           ps [--json]               Liste les processus .NET de l'utilisateur courant.
           profile --pid <pid>       Échantillonne les piles d'appels du processus et les
-                                    envoie à Loggy, jusqu'à Ctrl+C.
+                                    envoie à Loginu, jusqu'à Ctrl+C.
           run <cible> [-- args]     Lance une application .NET 6+ (projet, dossier de projet,
                                     .dll ou exécutable) : ses requêtes SQL d'EF Core et d'EF6
-                                    arrivent dans Loggy, sans modifier son code (startup hook).
+                                    arrivent dans Loginu, sans modifier son code (startup hook).
           env                       Variables d'environnement qui font la même chose pour une
                                     application lancée ailleurs (Visual Studio, IIS, service).
           ef6 install <cible>       Application .NET Framework (EF6) : copie l'intercepteur de
-                                    Loggy et le déclare dans son web.config ou .exe.config.
+                                    Loginu et le déclare dans son web.config ou .exe.config.
           ef6 uninstall <cible>     Retire l'intercepteur et les fichiers copiés.
+          sql                       Exécute une requête sur SQL Server, PostgreSQL ou Oracle :
+                                    demande JSON sur l'entrée standard (provider,
+                                    connectionString, password, sql, parameters, maxRows,
+                                    timeout, rollback, test), résultat JSON sur la sortie.
 
         Options communes :
-          --loggy <url>             Réception HTTP de Loggy (défaut : http://localhost:5341).
+          --loggy <url>             Réception HTTP de Loginu (défaut : http://localhost:5341).
           --token <jeton>           Jeton d'un loggy-server protégé.
           --source <nom>            Nom du flux (défaut : profile-<processus>-<pid>,
                                     sql-<application>).
@@ -84,6 +89,7 @@ internal static class Cli
                 "run" => await RunAsync(options, output, error).ConfigureAwait(false),
                 "env" => await EnvAsync(options, output).ConfigureAwait(false),
                 "ef6" => await Ef6Async(options, output).ConfigureAwait(false),
+                "sql" => await SqlAsync().ConfigureAwait(false),
                 _ => throw new ArgumentException($"Commande inconnue : {args[0]}"),
             };
         }
@@ -149,7 +155,7 @@ internal static class Cli
             error);
 
         using var stop = new CancellationTokenSource();
-        // Ctrl+C (ou arrêt demandé par Loggy) : la fenêtre en cours se termine et part, puis
+        // Ctrl+C (ou arrêt demandé par Loginu) : la fenêtre en cours se termine et part, puis
         // le profileur s'arrête.
         void OnCancel(object? sender, ConsoleCancelEventArgs e)
         {
@@ -215,7 +221,7 @@ internal static class Cli
         var attached = options.Flag("attached");
         if (attached)
         {
-            // Lancé par Loggy : son entrée standard se ferme quand il arrête la session (ou se
+            // Lancé par Loginu : son entrée standard se ferme quand il arrête la session (ou se
             // ferme lui-même), sous Windows comme ailleurs.
             _ = Task.Run(async () =>
             {
@@ -286,6 +292,23 @@ internal static class Cli
         {
             await output.WriteLineAsync(line).ConfigureAwait(false);
         }
+        return 0;
+    }
+
+    /// <summary>
+    /// Requête SQL lancée par Loginu : JSON en UTF-8 sur l'entrée et la sortie standard (lus en
+    /// octets : la page de code de la console Windows n'intervient pas).
+    /// </summary>
+    private static async Task<int> SqlAsync()
+    {
+        string json;
+        using (var input = new StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false)))
+        {
+            json = await input.ReadToEndAsync().ConfigureAwait(false);
+        }
+        var result = await SqlRunner.RunAsync(SqlRequest.Parse(json)).ConfigureAwait(false);
+        await using var stdout = Console.OpenStandardOutput();
+        await stdout.WriteAsync(System.Text.Encoding.UTF8.GetBytes(result + "\n")).ConfigureAwait(false);
         return 0;
     }
 

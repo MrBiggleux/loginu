@@ -4,11 +4,11 @@ using System.Text.RegularExpressions;
 
 namespace Loggy.Sql
 {
-    /// <summary>Où et comment envoyer les requêtes SQL à Loggy.</summary>
+    /// <summary>Où et comment envoyer les requêtes SQL à Loginu.</summary>
     public sealed class LoggySqlOptions
     {
         /// <summary>
-        /// Réception HTTP de Loggy (application de bureau ou loggy-server), par exemple
+        /// Réception HTTP de Loginu (application de bureau ou loggy-server), par exemple
         /// `http://localhost:5341`. Sans adresse ni fichier, rien n'est envoyé.
         /// </summary>
         public Uri? LoggyUrl { get; set; }
@@ -16,10 +16,10 @@ namespace Loggy.Sql
         /// <summary>Jeton d'un loggy-server protégé.</summary>
         public string? Token { get; set; }
 
-        /// <summary>Nom du flux dans Loggy (défaut : `sql-` suivi du nom du programme).</summary>
+        /// <summary>Nom du flux dans Loginu (défaut : `sql-` suivi du nom du programme).</summary>
         public string? Source { get; set; }
 
-        /// <summary>Fichier JSON lignes, à ouvrir dans Loggy (en plus ou à la place du HTTP).</summary>
+        /// <summary>Fichier JSON lignes, à ouvrir dans Loginu (en plus ou à la place du HTTP).</summary>
         public string? FilePath { get; set; }
 
         /// <summary>Au-delà, la requête est envoyée en avertissement (`WARN`). Défaut : 500 ms.</summary>

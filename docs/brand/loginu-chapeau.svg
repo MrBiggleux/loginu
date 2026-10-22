@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26315c"/>
+      <stop offset="1" stop-color="#11172e"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3a964"/>
+      <stop offset="1" stop-color="#d77f3b"/>
+    </linearGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8a56c"/>
+      <stop offset="1" stop-color="#b9824c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Chapeau de détective au-dessus des lignes de log (l'ancien logo) -->
+  <defs><clipPath id="d"><path d="M156 214 C156 140 200 100 256 100 C312 100 356 140 356 214 Z"/></clipPath></defs>
+  <path d="M156 214 C156 140 200 100 256 100 C312 100 356 140 356 214 Z" fill="url(#hat)"/>
+  <g clip-path="url(#d)" stroke="#8a5326" stroke-opacity="0.6" stroke-width="14">
+    <line x1="140" y1="150" x2="370" y2="150"/>
+    <line x1="210" y1="90" x2="210" y2="220"/>
+    <line x1="302" y1="90" x2="302" y2="220"/>
+  </g>
+  <path d="M132 214 Q256 186 380 214 Q400 236 380 248 Q256 228 132 248 Q112 236 132 214 Z" fill="#8a5326"/>
+  <path d="M256 104 L228 86 Q220 98 228 110 Z M256 104 L284 86 Q292 98 284 110 Z" fill="#8a5326"/>
+  <g stroke-linecap="round" stroke-width="36">
+    <line x1="140" y1="306" x2="372" y2="306" stroke="#fbf3e6" stroke-opacity="0.75"/>
+    <line x1="140" y1="384" x2="300" y2="384" stroke="#f5b700"/>
+  </g>
+  <circle cx="356" cy="384" r="24" fill="#f5b700"/>
+  <circle cx="256" cy="102" r="9" fill="#e8364f"/>
+</svg>

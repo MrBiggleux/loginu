@@ -17,7 +17,7 @@ namespace Loggy.Sql
     }
 
     /// <summary>
-    /// File d'attente des évènements, vidée en arrière-plan vers Loggy (HTTP) et/ou un fichier.
+    /// File d'attente des évènements, vidée en arrière-plan vers Loginu (HTTP) et/ou un fichier.
     /// Non bloquante : l'intercepteur ne fait qu'ajouter à la file ; pleine, elle abandonne
     /// les évènements les plus anciens plutôt que de ralentir l'application.
     /// </summary>
@@ -40,7 +40,7 @@ namespace Loggy.Sql
             _loop = Task.Run(RunAsync);
         }
 
-        /// <summary>Évènements abandonnés faute de place (Loggy injoignable longtemps).</summary>
+        /// <summary>Évènements abandonnés faute de place (Loginu injoignable longtemps).</summary>
         public long Dropped => Interlocked.Read(ref _dropped);
 
         public void Enqueue(SqlEvent e)
@@ -117,7 +117,7 @@ namespace Loggy.Sql
                 }
                 catch (Exception e) when (e is HttpRequestException || e is IOException || e is TaskCanceledException || e is UnauthorizedAccessException)
                 {
-                    // Loggy injoignable ou fichier verrouillé : ces évènements sont perdus,
+                    // Loginu injoignable ou fichier verrouillé : ces évènements sont perdus,
                     // l'application continue.
                     Interlocked.Add(ref _dropped, lines.Count);
                 }
@@ -157,7 +157,7 @@ namespace Loggy.Sql
         }
     }
 
-    /// <summary>`POST /ingest/{source}` de Loggy, une ligne JSON par requête.</summary>
+    /// <summary>`POST /ingest/{source}` de Loginu, une ligne JSON par requête.</summary>
     public sealed class HttpTarget : ISqlEventTarget, IDisposable
     {
         private readonly HttpClient _http;
@@ -193,7 +193,7 @@ namespace Loggy.Sql
         public void Dispose() => _http.Dispose();
     }
 
-    /// <summary>Fichier JSON lignes (ajout), à ouvrir dans Loggy.</summary>
+    /// <summary>Fichier JSON lignes (ajout), à ouvrir dans Loginu.</summary>
     public sealed class FileTarget : ISqlEventTarget, IDisposable
     {
         private readonly string _path;

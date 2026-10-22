@@ -1,4 +1,4 @@
-# Astuces React utilisées dans Loggy
+# Astuces React utilisées dans Loginu
 
 Ce projet sert aussi à progresser en React. Voici les notions utilisées, avec l'équivalent
 Angular quand il aide, et où les trouver dans le code (les commentaires « Astuce React » les

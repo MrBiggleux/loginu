@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: unknown, info: { componentStack?: string | null }) {
-    console.error('Loggy :', error, info.componentStack);
+    console.error('Loginu :', error, info.componentStack);
   }
 
   render() {

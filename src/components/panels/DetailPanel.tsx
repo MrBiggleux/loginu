@@ -1,6 +1,8 @@
 import {
+  Braces,
   Database,
   Copy,
+  Play,
   Crosshair,
   EyeOff,
   GanttChart,
@@ -15,7 +17,8 @@ import { useLocale, useT } from '../../i18n';
 import { columnLabel } from '../../lib/labels';
 import { sourceColor } from '../../lib/presets';
 import { levelTone } from '../../lib/rules';
-import { formatSql, sqlOf, tokenizeSql } from '../../lib/sql';
+import { formatSql, sqlOf, tokenizeSql, type SqlMatch } from '../../lib/sql';
+import { eventParameters, inlineParameters, prefillParameters } from '../../lib/sqlParams';
 import { durationLabel, timeWindow, TIME_GROUP } from '../../lib/timeWindow';
 import { formatCount, formatOffset } from '../../lib/text';
 import { CORRELATION_COLUMN, SOURCE_COLUMN, type EntryDetail, type Related } from '../../lib/types';
@@ -27,6 +30,8 @@ import {
   type DetailLayout,
   type DockSide,
 } from '../../store/layout';
+import { useSettings } from '../../store/settings';
+import { useSql, useSqlConnections } from '../../store/sql';
 import { useViews, type ViewTab } from '../../store/views';
 import { SyntaxText } from '../SyntaxText';
 
@@ -189,7 +194,7 @@ function Detail({
         <div className="detail-main">
           {sql ? (
             <>
-              <SqlBlock sql={sql} />
+              <SqlBlock match={sql} fields={fields} raw={detail.raw} />
               {/* Requête SQL : l'évènement brut (JSON) est replié, la requête suffit. */}
               <details className="detail-raw-toggle">
                 <summary>{t('detail.raw')}</summary>
@@ -365,16 +370,41 @@ function RelatedEvents({ tab, detail }: { tab: ViewTab; detail: EntryDetail }) {
   );
 }
 
-/** Requête SQL mise en forme (une clause par ligne) et colorée, avec copie. */
-function SqlBlock({ sql }: { sql: string }) {
+/**
+ * Requête SQL mise en forme (une clause par ligne) et colorée : copie, copie avec les valeurs
+ * des paramètres (lues dans l'évènement), exécution sur une base (application de bureau).
+ */
+function SqlBlock({
+  match,
+  fields,
+  raw,
+}: {
+  match: SqlMatch;
+  fields: { name: string; value: string }[];
+  raw: string;
+}) {
   const t = useT();
-  const formatted = useMemo(() => formatSql(sql), [sql]);
+  const formatted = useMemo(() => formatSql(match.sql), [match.sql]);
   const tokens = useMemo(() => tokenizeSql(formatted), [formatted]);
+  const parameters = useMemo(
+    () => prefillParameters(formatted, eventParameters(fields, [match.prefix, match.sql, raw])),
+    [formatted, fields, match, raw],
+  );
+  // Dialecte de la dernière connexion utilisée (de Loginu ou de Datanuki).
+  const connections = useSqlConnections();
+  const lastId = useSettings((s) => s.sqlConnectionId);
+  const provider = connections.find((c) => c.id === lastId)?.provider;
+  const canRun = backend.kind !== 'server';
   return (
     <figure className="sql-block">
       <figcaption>
         <Database size={12} />
         SQL
+        {match.prefix && (
+          <span className="sql-prefix" title={match.prefix}>
+            {match.prefix}
+          </span>
+        )}
         <div className="spacer" />
         <button
           className="icon-btn small"
@@ -383,6 +413,35 @@ function SqlBlock({ sql }: { sql: string }) {
         >
           <Copy size={13} />
         </button>
+        {parameters.some((p) => p.value !== '') && (
+          <button
+            className="icon-btn small"
+            title={t('sql.copyWithValues')}
+            onClick={() =>
+              navigator.clipboard.writeText(inlineParameters(formatted, parameters, provider))
+            }
+          >
+            <Braces size={13} />
+          </button>
+        )}
+        {canRun && (
+          <button
+            className="btn ghost small"
+            title={t('sql.plan.estimatedHint')}
+            onClick={() => useSql.getState().open({ sql: formatted, parameters, explain: true })}
+          >
+            <GanttChart size={12} /> {t('sql.plan.button')}
+          </button>
+        )}
+        {canRun && (
+          <button
+            className="btn ghost small"
+            title={t('sql.runHint')}
+            onClick={() => useSql.getState().open({ sql: formatted, parameters })}
+          >
+            <Play size={12} /> {t('sql.runButton')}
+          </button>
+        )}
       </figcaption>
       <pre>
         {tokens.map((token, i) =>

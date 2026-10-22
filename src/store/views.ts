@@ -9,6 +9,8 @@ import {
   toProfile,
   type ParserProfile,
 } from '../lib/presets';
+import { toggleBookmark, type Bookmark } from '../lib/bookmarks';
+import { defaultSort, isNewestFirst, isTimeSort, newRows, shiftRanges } from '../lib/sort';
 import { uid } from '../lib/text';
 import type {
   Column,
@@ -18,6 +20,7 @@ import type {
   GroupInfo,
   GroupSpec,
   Query,
+  SortSpec,
   SourceInfo,
   SourceSpec,
   UpdateEvent,
@@ -26,6 +29,7 @@ import type {
 } from '../lib/types';
 import { emptyQuery, isStreamPath } from '../lib/types';
 import { baseName, type WorkspaceFile, type WorkspaceTab } from '../lib/workspaceFile';
+import { notify } from './notifications';
 import { useRecent } from './recent';
 import { useSettings } from './settings';
 import {
@@ -69,9 +73,15 @@ export interface ViewTab {
   /** Incrémenté quand les lignes à partir de `invalidFrom` doivent être rechargées. */
   dataVersion: number;
   invalidFrom: number;
-  /** Positions ≥ `newFrom` arrivées à `newAt` : animées à l'affichage. */
+  /** Rangs `[newFrom, newTo)` arrivés à `newAt` : animés à l'affichage. */
   newFrom: number | null;
+  newTo: number;
   newAt: number;
+  /**
+   * Lignes arrivées en tête de grille (plus récents en haut) depuis le dernier rendu : la
+   * grille décale d'autant le défilement et la ligne courante, pour ne pas sauter.
+   */
+  shiftedBy: number;
   /** Demande de défilement vers une position (`nonce` pour la répéter). */
   scrollTo: { position: number; nonce: number } | null;
   /** Dernière mise à jour reçue (horodatage local). */
@@ -89,6 +99,8 @@ export interface ViewTab {
   marked: [number, number][];
   /** Point de départ des sélections par plage (Maj + clic). */
   markAnchor: number | null;
+  /** Signets posés sur des lignes (panneau Signets), enregistrés avec l'onglet. */
+  bookmarks: Bookmark[];
 }
 
 /** Clé d'un groupe d'entrées (le groupe « autres valeurs » a une clé à part). */
@@ -108,6 +120,8 @@ export interface FolderSettings {
 
 export interface Toast {
   id: string;
+  /** Notifications d'un même sujet (`ingest`…) : la nouvelle remplace l'ancienne. */
+  group?: string;
   /** Erreur ou texte, traduit à l'affichage (voir `describeError`). */
   error: unknown;
   kind: 'error' | 'info';
@@ -165,6 +179,13 @@ interface ViewsState {
   setAllGroupsOpen: (id: number, open: boolean) => void;
   setMarks: (id: number, marked: [number, number][], anchor: number | null) => void;
   setQuery: (id: number, patch: Partial<Query>) => Promise<void>;
+  /** Ordre de la grille (`null` : celui de la vue, du plus ancien au plus récent). */
+  setSort: (id: number, sort: SortSpec | null) => Promise<void>;
+  /** Pose le signet, ou retire celui de la même ligne. */
+  toggleBookmark: (id: number, bookmark: Bookmark) => void;
+  updateBookmark: (id: number, bookmarkId: string, patch: Partial<Bookmark>) => void;
+  removeBookmark: (id: number, bookmarkId: string) => void;
+  clearBookmarks: (id: number) => void;
   addFilters: (
     id: number,
     filters: Omit<ColumnFilter, 'id'>[],
@@ -185,8 +206,10 @@ interface ViewsState {
   jumpToTime: (id: number, ts: number) => Promise<void>;
   scrollToPosition: (id: number, position: number) => void;
   handleUpdate: (event: UpdateEvent) => void;
-  toast: (error: unknown, kind?: Toast['kind']) => void;
+  toast: (error: unknown, kind?: Toast['kind'], group?: string) => void;
   dismissToast: (id: string) => void;
+  /** Retire les notifications d'un sujet (le problème signalé est réglé). */
+  dismissGroup: (group: string) => void;
 }
 
 /** Titre automatique (vide pour un onglet sans source : « Nouvel onglet », traduit). */
@@ -207,7 +230,7 @@ const newTabState = (info: ViewInfo): ViewTab => ({
   sources: info.sources,
   folders: info.folders,
   stats: info,
-  query: emptyQuery(),
+  query: { ...emptyQuery(), sort: defaultSort(useSettings.getState().newestFirst) },
   queryError: null,
   live: true,
   follow: false,
@@ -216,7 +239,9 @@ const newTabState = (info: ViewInfo): ViewTab => ({
   dataVersion: 0,
   invalidFrom: 0,
   newFrom: null,
+  newTo: 0,
   newAt: 0,
+  shiftedBy: 0,
   scrollTo: null,
   updatedAt: Date.now(),
   grouping: null,
@@ -225,6 +250,7 @@ const newTabState = (info: ViewInfo): ViewTab => ({
   groupFold: { open: false, except: [] },
   marked: [],
   markAnchor: null,
+  bookmarks: [],
 });
 
 /** Choisit le profil de chaque fichier : détection automatique parmi les profils. */
@@ -415,9 +441,15 @@ export const useViews = create<ViewsState>()((set, get) => {
             ...newTabState(view.info),
             customTitle: saved.title || undefined,
             groupId: saved.groupId,
-            query: { ...emptyQuery(), ...saved.query },
+            // Espace de travail d'avant le tri : l'ordre par défaut des réglages.
+            query: {
+              ...emptyQuery(),
+              sort: defaultSort(useSettings.getState().newestFirst),
+              ...saved.query,
+            },
             grouping: view.grouping,
             live: !saved.paused,
+            bookmarks: saved.bookmarks ?? [],
           });
         }
         // Nouveaux identifiants de groupes d'onglets : pas de collision avec les groupes ouverts.
@@ -627,6 +659,24 @@ export const useViews = create<ViewsState>()((set, get) => {
       await sendQuery(id);
     },
 
+    toggleBookmark: (id, bookmark) =>
+      patchTab(id, (x) => ({ bookmarks: toggleBookmark(x.bookmarks, bookmark) })),
+
+    updateBookmark: (id, bookmarkId, patch) =>
+      patchTab(id, (x) => ({
+        bookmarks: x.bookmarks.map((b) => (b.id === bookmarkId ? { ...b, ...patch } : b)),
+      })),
+
+    removeBookmark: (id, bookmarkId) =>
+      patchTab(id, (x) => ({ bookmarks: x.bookmarks.filter((b) => b.id !== bookmarkId) })),
+
+    clearBookmarks: (id) => patchTab(id, { bookmarks: [] }),
+
+    async setSort(id, sort) {
+      // Le moteur garde la sélection d'évènements : seul leur ordre est recalculé.
+      await get().setQuery(id, { sort });
+    },
+
     async addFilters(id, filters, replaceGroup) {
       const t = tab(id);
       if (!t) return;
@@ -798,28 +848,64 @@ export const useViews = create<ViewsState>()((set, get) => {
         void refreshGroups(event.id);
         return;
       }
-      const grew = event.matched > t.stats.matched;
+      const fresh = newRows(t.query.sort, t.stats.matched, event.matched);
+      // Plus récents en haut : les lignes déjà affichées descendent d'autant de rangs.
+      const shift = fresh && isNewestFirst(t.query.sort) ? fresh[1] : 0;
+      const sortedByColumn = !isTimeSort(t.query.sort) && event.matched !== t.stats.matched;
       patchTab(event.id, (x) => ({
         stats,
         sources: event.sources,
         dataVersion: x.dataVersion + 1,
         invalidFrom: event.firstChanged,
-        newFrom: grew ? t.stats.matched : x.newFrom,
-        newAt: grew ? Date.now() : x.newAt,
+        newFrom: fresh ? fresh[0] : x.newFrom,
+        newTo: fresh ? fresh[1] : x.newTo,
+        newAt: fresh ? Date.now() : x.newAt,
+        shiftedBy: x.shiftedBy + shift,
+        // Rangs de la sélection multiple : décalés avec les lignes, ou oubliés quand un tri
+        // par colonne a inséré des lignes n'importe où.
+        ...(shift > 0 && {
+          marked: shiftRanges(x.marked, shift),
+          markAnchor: x.markAnchor === null ? null : x.markAnchor + shift,
+        }),
+        ...(sortedByColumn && { marked: [], markAnchor: null }),
         updatedAt: Date.now(),
       }));
       void refreshGroups(event.id);
     },
 
-    toast(error, kind = 'error') {
+    toast(error, kind = 'error', group) {
+      // Toujours noté dans le centre de notifications, à relire plus tard.
+      notify({ kind, source: group === 'ingest' ? 'ingest' : 'app', error });
       const id = uid();
-      set((s) => ({ toasts: [...s.toasts, { id, error, kind }] }));
-      setTimeout(() => get().dismissToast(id), 6000);
+      const key = toastKey(error);
+      // Même message déjà affiché (erreur répétée) : pas de doublon.
+      if (get().toasts.some((x) => x.kind === kind && toastKey(x.error) === key)) return;
+      set((s) => ({
+        toasts: [
+          ...s.toasts.filter((x) => !group || x.group !== group),
+          { id, error, kind, group },
+        ].slice(-MAX_TOASTS),
+      }));
+      // Une information s'efface seule ; une erreur reste jusqu'à ce qu'on la ferme, pour
+      // ne pas disparaître avant d'avoir été lue (pendant une ouverture longue, par exemple).
+      if (kind === 'info') setTimeout(() => get().dismissToast(id), 6000);
     },
 
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+    dismissGroup: (group) => set((s) => ({ toasts: s.toasts.filter((t) => t.group !== group) })),
   };
 });
+
+/** Notifications affichées au plus : au-delà, les plus anciennes sont retirées. */
+const MAX_TOASTS = 5;
+
+/** Identité d'une notification, pour ne pas répéter le même message. */
+function toastKey(error: unknown) {
+  if (isEngineError(error)) return `${error.code}|${error.subject ?? ''}|${error.detail ?? ''}`;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
 
 /**
  * Ouvre la vue d'un onglet enregistré : ses fichiers (un à un si l'un d'eux manque), ses

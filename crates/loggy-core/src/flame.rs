@@ -3,8 +3,9 @@
 //! Le résultat est un arbre pour le flame graph et l'arbre d'appels, et des statistiques
 //! par endpoint. Fonctions pures : `View::flame` leur passe les évènements filtrés.
 
+use rayon::prelude::*;
+use rustc_hash::FxHashMap;
 use serde::Serialize;
-use std::collections::HashMap;
 
 /// Profondeur maximale d'un chemin : protège d'un cycle de `parentSpanId`.
 const MAX_DEPTH: usize = 64;
@@ -14,6 +15,9 @@ const MAX_CHILDREN: usize = 60;
 const MIN_SHARE: f64 = 0.0005;
 /// Requêtes les plus lentes gardées par endpoint.
 const SLOWEST: usize = 8;
+/// Endpoints détaillés au plus : les plus coûteux (durée totale). Des noms de spans
+/// variables (messages rendus) en donnent des centaines de milliers.
+pub const MAX_ENDPOINTS: usize = 500;
 /// Nom du nœud qui réunit les petits nœuds d'un même parent.
 pub const OTHERS: &str = "…";
 
@@ -113,6 +117,8 @@ pub struct FlameProfile {
     /// Racine virtuelle : ses enfants sont les endpoints (spans) ou les threads (piles).
     pub root: FlameNode,
     pub endpoints: Vec<EndpointStats>,
+    /// Nombre d'endpoints, au-delà des `MAX_ENDPOINTS` détaillés.
+    pub endpoint_count: usize,
     /// Spans ou échantillons cumulés.
     pub items: usize,
     pub traces: usize,
@@ -132,7 +138,7 @@ struct Building {
     count: u64,
     errors: u64,
     durations: Vec<f32>,
-    children: HashMap<String, usize>,
+    children: FxHashMap<String, usize>,
 }
 
 struct Arena {
@@ -231,33 +237,45 @@ fn centiles(values: &mut [f32]) -> (f64, f64) {
 
 /// Profil des spans : chaque trace est parcourue de ses racines (span sans parent connu)
 /// vers ses feuilles, et chaque chemin de noms cumule durée, temps propre et appels.
-pub fn from_spans(spans: &[SpanInput]) -> (FlameNode, Vec<EndpointStats>, usize) {
-    let mut by_trace: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (i, span) in spans.iter().enumerate() {
-        by_trace.entry(span.trace_id.as_str()).or_default().push(i);
-    }
+pub fn from_spans(spans: &[SpanInput]) -> (FlameNode, Vec<EndpointStats>, usize, usize) {
+    // Spans regroupés par trace : un tri des index plutôt qu'une table de listes (des
+    // centaines de milliers de traces, souvent d'un seul span).
+    let mut order: Vec<usize> = (0..spans.len()).collect();
+    order.par_sort_unstable_by(|&a, &b| spans[a].trace_id.cmp(&spans[b].trace_id));
     let mut arena = Arena::new();
-    let mut endpoints: HashMap<&str, (Vec<f32>, Vec<usize>, u64)> = HashMap::new();
-    for members in by_trace.values() {
-        let ids: HashMap<&str, usize> = members
-            .iter()
-            .map(|&i| (spans[i].span_id.as_str(), i))
-            .collect();
-        let mut children: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut endpoints: FxHashMap<&str, (Vec<f32>, Vec<usize>, u64)> = FxHashMap::default();
+    let mut traces = 0;
+    let no_children = FxHashMap::default();
+    for members in order.chunk_by(|&a, &b| spans[a].trace_id == spans[b].trace_id) {
+        traces += 1;
+        let mut children: FxHashMap<usize, Vec<usize>> = FxHashMap::default();
         let mut roots = Vec::new();
-        for &i in members {
-            match ids.get(spans[i].parent_span_id.as_str()) {
-                Some(&parent) if parent != i => children.entry(parent).or_default().push(i),
-                _ => roots.push(i),
+        if let [single] = members {
+            roots.push(*single);
+        } else {
+            let ids: FxHashMap<&str, usize> = members
+                .iter()
+                .map(|&i| (spans[i].span_id.as_str(), i))
+                .collect();
+            for &i in members {
+                match ids.get(spans[i].parent_span_id.as_str()) {
+                    Some(&parent) if parent != i => children.entry(parent).or_default().push(i),
+                    _ => roots.push(i),
+                }
             }
         }
+        let children = if children.is_empty() {
+            &no_children
+        } else {
+            &children
+        };
         for root in roots {
             let span = &spans[root];
             let entry = endpoints.entry(span.name.as_str()).or_default();
             entry.0.push(span.duration as f32);
             entry.1.push(root);
             entry.2 += u64::from(span.error);
-            visit(&mut arena, 0, root, spans, &children, 0);
+            visit(&mut arena, 0, root, spans, children, 0);
             let top = &mut arena.nodes[0];
             top.total += span.duration;
             top.count += 1;
@@ -270,6 +288,15 @@ pub fn from_spans(spans: &[SpanInput]) -> (FlameNode, Vec<EndpointStats>, usize)
     root.p50 = 0.0;
     root.p95 = 0.0;
 
+    let endpoint_count = endpoints.len();
+    let cost = |durations: &[f32]| durations.iter().map(|&d| f64::from(d)).sum::<f64>();
+    let mut endpoints: Vec<_> = endpoints.into_iter().collect();
+    if endpoints.len() > MAX_ENDPOINTS {
+        endpoints.select_nth_unstable_by(MAX_ENDPOINTS - 1, |a, b| {
+            cost(&b.1 .0).total_cmp(&cost(&a.1 .0))
+        });
+        endpoints.truncate(MAX_ENDPOINTS);
+    }
     let mut stats: Vec<EndpointStats> = endpoints
         .into_iter()
         .map(|(name, (mut durations, mut roots, errors))| {
@@ -309,8 +336,7 @@ pub fn from_spans(spans: &[SpanInput]) -> (FlameNode, Vec<EndpointStats>, usize)
         .collect();
     // Les endpoints qui coûtent le plus au total d'abord.
     stats.sort_by(|a, b| (b.mean * b.count as f64).total_cmp(&(a.mean * a.count as f64)));
-    let traces = by_trace.len();
-    (root, stats, traces)
+    (root, stats, traces, endpoint_count)
 }
 
 fn visit(
@@ -318,7 +344,7 @@ fn visit(
     parent: usize,
     span: usize,
     spans: &[SpanInput],
-    children: &HashMap<usize, Vec<usize>>,
+    children: &FxHashMap<usize, Vec<usize>>,
     depth: usize,
 ) {
     let s = &spans[span];
@@ -419,7 +445,7 @@ mod tests {
             // Parent inconnu (hors de la vue filtrée) : le span devient une racine.
             span("t3", "h", "absent", "GET /FAIL", 10.0),
         ];
-        let (root, endpoints, traces) = from_spans(&spans);
+        let (root, endpoints, traces, _) = from_spans(&spans);
         assert_eq!(traces, 3);
         assert_eq!(root.total, 410.0);
         assert_eq!(root.count, 3);
@@ -447,6 +473,19 @@ mod tests {
     }
 
     #[test]
+    fn keeps_the_costliest_endpoints() {
+        // Des noms variables (messages rendus) : un endpoint par span.
+        let spans: Vec<SpanInput> = (0..MAX_ENDPOINTS + 20)
+            .map(|i| span(&format!("t{i}"), "a", "", &format!("GET /{i}"), i as f64))
+            .collect();
+        let (_, endpoints, traces, count) = from_spans(&spans);
+        assert_eq!((traces, count), (MAX_ENDPOINTS + 20, MAX_ENDPOINTS + 20));
+        assert_eq!(endpoints.len(), MAX_ENDPOINTS);
+        assert_eq!(endpoints[0].name, format!("GET /{}", MAX_ENDPOINTS + 19));
+        assert!(endpoints.iter().all(|e| e.mean >= 20.0));
+    }
+
+    #[test]
     fn groups_small_nodes_and_survives_cycles() {
         let mut spans = vec![span("t", "root", "", "job", 100_000.0)];
         for i in 0..200 {
@@ -461,7 +500,7 @@ mod tests {
         // Cycle : x → y → x.
         spans.push(span("u", "x", "y", "loop", 1.0));
         spans.push(span("u", "y", "x", "loop", 1.0));
-        let (root, _, _) = from_spans(&spans);
+        let (root, _, _, _) = from_spans(&spans);
         let job = find(&root, &["job"]);
         assert_eq!(job.children.len(), 1);
         assert_eq!(job.children[0].name, OTHERS);

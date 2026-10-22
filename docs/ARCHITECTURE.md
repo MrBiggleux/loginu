@@ -44,9 +44,11 @@ taille du fichier ne change donc rien au coût de l'affichage.
 | `folder.rs`             | Dossiers suivis : motifs de noms (`*.log;*.txt`, sans casse), parcours éventuellement récursif, 200 fichiers au plus (les plus récents). La vue les reparcourt toutes les 2 s et ajoute les nouveaux fichiers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `error.rs`              | Erreurs structurées (code, sujet, détail), traduites par l'interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `query.rs`              | Recherche plein texte et filtres compilés une fois (regex), dont la fenêtre de temps `@time`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `sort.rs`               | Tri de la grille selon une colonne (`Query::sort`) : nombres comme des nombres, niveaux par gravité, vides à la fin. Ordre d'affichage à part (`View::sorted`), les lignes reçues y sont insérées à leur rang ; « plus récents en haut » inverse simplement la vue filtrée. Les positions échangées avec l'interface sont des rangs affichés.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `detect.rs`             | Choix automatique du format d'un fichier parmi les profils fournis par l'interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `flame.rs`              | Profil de la vue : spans cumulés par chemin d'appel (temps total, temps propre, p50 / p95, erreurs) et par endpoint, ou piles échantillonnées (`frames`) ; petits nœuds réunis sous « … »                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `cpu_profile.rs`        | Profils CPU importés (speedscope, Chrome trace, `.cpuprofile`) convertis en évènements : une pile repliée par fenêtre de 100 ms et par thread                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `har.rs`                | Traces réseau des navigateurs (HAR) lues en entier : une requête par évènement (statut, durée, en-têtes `request:headers:…`, `traceId` du `traceparent`, corps texte tronqués), dans l'ordre chronologique.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Choix techniques :
 
@@ -62,7 +64,7 @@ Choix techniques :
 
 ## Réception réseau (`crates/loggy-ingest`)
 
-Serveur axum + tokio, sans dépendance à Tauri (réutilisable par un serveur Loggy) :
+Serveur axum + tokio, sans dépendance à Tauri (réutilisable par un serveur Loginu) :
 `POST /ingest[/{source}]` et `POST /api/events/raw` (API d'ingestion de Seq) normalisent les
 envois JSON en une ligne par évènement ; l'écoute UDP range chaque datagramme log4j XML
 dans le flux de son application (`log4japp`) ou de son adresse. L'application de bureau
@@ -80,7 +82,7 @@ devient une ligne JSON dans le flux `otel-<service.name>`, lu par le décodeur J
 `duration`, `kind`, `status`, `traceId`, `spanId`, `parentSpanId`, attributs. Voir
 [OPENTELEMETRY.md](OPENTELEMETRY.md).
 
-## Serveur Loggy (`crates/loggy-server`)
+## Serveur Loginu (`crates/loggy-server`)
 
 Binaire axum sans fenêtre : sert le build de l'interface (`dist/`), l'API `POST /api/{commande}`
 (les commandes de l'application de bureau, via `Engine::dispatch` de `loggy-core`), les mises à
@@ -95,8 +97,14 @@ HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente
 ## Couche Tauri (`src-tauri`)
 
 `lib.rs` expose les commandes (implémentées par `Engine`, `crates/loggy-core/src/engine.rs`) (`open_view`, `set_query`, `get_rows`, `get_entry`,
-`position_at`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`, `export_view`, `selection_text`, `read_workspace`, `set_correlation`, `related`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
+`position_at`, `error_marks`, `next_error`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`, `export_view`, `selection_text`, `read_workspace`, `set_correlation`, `related`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
 active et émet l'évènement `view-updated`.
+
+`datanuki.rs` lit les connexions de Datanuki (`datanuki_connections`) : le fichier
+`connections.json` de son dossier de configuration (`io.github.mrbiggleux.datanuki`), en lecture
+seule, et les mots de passe dans le trousseau du système (crate `keyring`, mêmes options que
+Datanuki). `sql_execute` complète une requête qui désigne une connexion de Datanuki (champ
+`datanuki`) : chaîne de connexion ADO.NET et mot de passe ne passent jamais par l'interface.
 
 `profiler.rs` lance le compagnon `loggy-dotnet`, livré dans les ressources (`dotnet/`, lancé par
 `dotnet loggy-dotnet.dll` ; un chemin réglé ou le PATH le remplace) :
@@ -108,7 +116,7 @@ active et émet l'évènement `view-updated`.
   standard l'arrête, avec l'application (sous Windows comme ailleurs) ;
 - commandes ponctuelles (`dotnet_env`, `dotnet_ef6`) : leur sortie est renvoyée à l'interface.
 
-Loggy arrête les compagnons (entrée fermée ou SIGTERM, puis arrêt forcé) à la demande ou à la
+Loginu arrête les compagnons (entrée fermée ou SIGTERM, puis arrêt forcé) à la demande ou à la
 fermeture. `npm run dotnet:bundle` publie le compagnon dans `src-tauri/resources/dotnet/`
 (fait par `app:build` et par la construction des installateurs).
 

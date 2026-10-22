@@ -119,6 +119,15 @@ export function AppearanceTab() {
             onChange={(showLineNumbers) => s.set({ showLineNumbers })}
           />
         </Setting>
+        <Setting
+          title={t('settings.lines.errorBookmarks')}
+          desc={t('settings.lines.errorBookmarksHint')}
+        >
+          <Switch on={s.errorBookmarks} onChange={(errorBookmarks) => s.set({ errorBookmarks })} />
+        </Setting>
+        <Setting title={t('settings.lines.newestFirst')} desc={t('settings.lines.newestFirstHint')}>
+          <Switch on={s.newestFirst} onChange={(newestFirst) => s.set({ newestFirst })} />
+        </Setting>
         <Setting title={t('settings.lines.animations')} desc={t('settings.lines.animationsHint')}>
           <Switch
             on={s.animateNewLines}

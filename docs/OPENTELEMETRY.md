@@ -1,13 +1,13 @@
 # Traces et logs OpenTelemetry
 
-Loggy reçoit les traces et les logs envoyés par les exportateurs **OTLP/HTTP** standard, en
+Loginu reçoit les traces et les logs envoyés par les exportateurs **OTLP/HTTP** standard, en
 protobuf (par défaut côté .NET) ou en JSON, compressés ou non (gzip). Aucun paquet propre à
-Loggy n'est nécessaire côté application : il suffit de pointer l'exportateur vers Loggy.
+Loginu n'est nécessaire côté application : il suffit de pointer l'exportateur vers Loginu.
 
 | Où                    | Adresse des exportateurs                                            |
 | --------------------- | ------------------------------------------------------------------- |
 | Application de bureau | `http://<poste>:4318` (réglages → Réception réseau → OpenTelemetry) |
-| Serveur Loggy         | `https://<serveur>` (port principal, avec le jeton)                 |
+| Serveur Loginu        | `https://<serveur>` (port principal, avec le jeton)                 |
 | Les deux, port HTTP   | `http://<poste>:5341` (mêmes routes que le port OTLP)               |
 
 Routes : `POST /v1/traces` et `POST /v1/logs`.
@@ -89,7 +89,7 @@ bascule « Traces / CPU » quand la vue contient les deux.
 ## Profils CPU : où part le temps processeur
 
 Les traces disent combien de temps prend une requête ; un profil CPU dit **dans quelles
-méthodes** le processeur passe ce temps, sans instrumenter le code. Loggy ouvre les profils
+méthodes** le processeur passe ce temps, sans instrumenter le code. Loginu ouvre les profils
 déjà capturés comme des fichiers de log (format « Profil CPU », détecté à l'ouverture) :
 
 | Format                          | Produit par                                               |
@@ -153,12 +153,12 @@ Sans `Endpoint` dans le code, l'exportateur lit les variables d'environnement st
 ```
 OTEL_EXPORTER_OTLP_ENDPOINT=http://srv-logs:4318
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-# Serveur Loggy protégé par un jeton :
+# Serveur Loginu protégé par un jeton :
 OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
 ```
 
 Pour un endpoint dans le code, donner l'adresse complète de chaque signal et le protocole
-HTTP (le protocole par défaut de .NET est gRPC, que Loggy ne reçoit pas encore) :
+HTTP (le protocole par défaut de .NET est gRPC, que Loginu ne reçoit pas encore) :
 
 ```csharp
 .AddOtlpExporter(o =>
@@ -217,4 +217,4 @@ relie aux spans.
 - **gRPC (port 4317) :** pas encore reçu ; utiliser `http/protobuf`.
 - **Sécurité :** sur le bureau, la réception n'a pas de contrôle d'accès (comme HTTP et
   UDP) : « Accepter les autres machines » est à réserver à un réseau de confiance. Le
-  serveur Loggy exige son jeton.
+  serveur Loginu exige son jeton.

@@ -90,6 +90,33 @@ pub fn begin_cancellable<'a>(paths: impl IntoIterator<Item = &'a str>) -> Task {
     task
 }
 
+/// Fil de travail d'une opération : il hérite de son annulation (les fichiers d'une vue sont
+/// lus en parallèle, chacun sur un fil du pool).
+pub(crate) struct Worker {
+    cancellable: bool,
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        if self.cancellable {
+            CANCELLABLE.with(|c| c.set(c.get().saturating_sub(1)));
+        }
+    }
+}
+
+/// À appeler sur le fil qui lance le travail : de quoi le transmettre aux autres fils.
+pub(crate) fn current() -> bool {
+    CANCELLABLE.with(Cell::get) > 0
+}
+
+/// À appeler sur un fil de travail, avec la valeur de [`current`] du fil d'origine.
+pub(crate) fn worker(cancellable: bool) -> Worker {
+    if cancellable {
+        CANCELLABLE.with(|c| c.set(c.get() + 1));
+    }
+    Worker { cancellable }
+}
+
 /// Demande l'annulation des ouvertures en cours (sans effet s'il n'y en a pas).
 pub fn cancel() {
     if ACTIVE.load(Ordering::Acquire) > 0 {

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Serveur Loggy : interface web, lecture des logs montés dans /logs et réception réseau.
+# Serveur Loginu : interface web, lecture des logs montés dans /logs et réception réseau.
 #
 #   docker run -p 8080:8080 -p 7071:7071/udp -p 514:5514/udp -p 514:5514/tcp \
 #     -v /var/log:/logs:ro -e LOGGY_TOKEN=mon-jeton -e LOGGY_UDP=0.0.0.0:7071 \

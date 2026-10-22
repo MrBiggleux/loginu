@@ -1,6 +1,7 @@
 //! Couche Tauri : expose le moteur `loggy-core` à l'interface via des commandes,
 //! et surveille les vues ouvertes pour le rafraîchissement automatique.
 
+mod datanuki;
 mod profiler;
 
 use std::path::Path;
@@ -10,9 +11,9 @@ use std::time::Duration;
 use loggy_core::engine;
 use loggy_core::stream::{self, StreamInfo};
 use loggy_core::{
-    Engine, EntryDetail, Error, ErrorCode, ExportFormat, FlameMode, FlameProfile, FolderSpec,
-    GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig, Profile, Query, Related, Row,
-    SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
+    Engine, EntryDetail, Error, ErrorCode, ErrorMarks, ExportFormat, FlameMode, FlameProfile,
+    FolderSpec, GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig, Profile, Query,
+    Related, Row, SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
 };
 use loggy_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -25,8 +26,12 @@ type CmdResult<T> = Result<T, Error>;
 
 struct AppState {
     engine: Engine,
-    /// Réception de logs par le réseau (HTTP, UDP), si elle est activée.
-    ingest: Mutex<Option<loggy_ingest::Listener>>,
+    /// Réception de logs par le réseau (HTTP, UDP…). Verrou asynchrone tenu pendant toute
+    /// une reconfiguration : deux changements rapprochés s'appliquent l'un après l'autre,
+    /// sans se disputer les ports.
+    ingest: tauri::async_runtime::Mutex<loggy_ingest::Listener>,
+    /// Dernier état de l'écoute (adresse HTTP pour le compagnon .NET), lu sans attendre.
+    ingest_status: Mutex<IngestStatus>,
     /// Profileurs .NET lancés (compagnon `loggy-dotnet`).
     profilers: profiler::Profilers,
 }
@@ -63,29 +68,26 @@ async fn start_ingest(
     max_mb: usize,
 ) -> CmdResult<IngestStatus> {
     stream::set_max_bytes(max_mb.saturating_mul(1024 * 1024));
-    // Les ports de l'écoute précédente sont libérés avant d'ouvrir les nouveaux.
-    drop(
-        state
-            .ingest
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take(),
-    );
-    let listener = loggy_ingest::listen(&config).await;
-    let status = listener.status().clone();
-    *state.ingest.lock().unwrap_or_else(|p| p.into_inner()) = Some(listener);
+    // Seuls les protocoles modifiés sont fermés (fermeture attendue) puis rouverts.
+    let mut listener = state.ingest.lock().await;
+    let status = listener.reconfigure(&config).await.clone();
+    *state
+        .ingest_status
+        .lock()
+        .unwrap_or_else(|p| p.into_inner()) = status.clone();
     Ok(status)
 }
 
+/// Arrête toute la réception : les ports sont fermés au retour de la commande.
 #[tauri::command]
-fn stop_ingest(state: State<'_, AppState>) {
-    drop(
-        state
-            .ingest
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take(),
-    );
+async fn stop_ingest(state: State<'_, AppState>) -> CmdResult<()> {
+    let mut listener = state.ingest.lock().await;
+    std::mem::take(&mut *listener).shutdown().await;
+    *state
+        .ingest_status
+        .lock()
+        .unwrap_or_else(|p| p.into_inner()) = IngestStatus::default();
+    Ok(())
 }
 
 /// Processus .NET auxquels le profileur peut s'attacher (`path` : compagnon, vide = celui
@@ -104,11 +106,10 @@ async fn profiler_processes(
 /// (même si la réception écoute sur toutes les interfaces).
 fn local_ingest_url(state: &AppState) -> CmdResult<String> {
     let http = state
-        .ingest
+        .ingest_status
         .lock()
         .unwrap_or_else(|p| p.into_inner())
-        .as_ref()
-        .and_then(|l| l.status().http);
+        .http;
     match http {
         Some(address) => Ok(format!("http://127.0.0.1:{}/", address.port())),
         None => Err(ErrorCode::IngestDisabled.into()),
@@ -139,7 +140,7 @@ fn profiler_sessions(state: State<'_, AppState>) -> Vec<profiler::ProfilerSessio
     state.profilers.list()
 }
 
-/// Lance une application .NET avec le startup hook de Loggy : ses requêtes SQL (et sa
+/// Lance une application .NET avec le startup hook de Loginu : ses requêtes SQL (et sa
 /// sortie console si demandée) arrivent par la réception HTTP, sans modifier son code.
 #[tauri::command]
 fn dotnet_launch(
@@ -202,6 +203,59 @@ async fn dotnet_ef6(
     })
     .await
     .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
+}
+
+/// Requête sur une base SQL Server, PostgreSQL ou Oracle, exécutée par le compagnon
+/// (`loggy-dotnet sql`) : la demande et le résultat sont en JSON (lignes, colonnes, lignes
+/// modifiées, durée, ou erreur du serveur), sans passer par la ligne de commande.
+#[tauri::command]
+async fn sql_execute(
+    app: tauri::AppHandle,
+    path: String,
+    mut request: serde_json::Value,
+) -> CmdResult<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // Connexion de Datanuki : chaîne de connexion et mot de passe (trousseau) complétés
+        // ici, sans passer par l'interface.
+        if let Some(id) = request
+            .get("datanuki")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+        {
+            let typed = request
+                .get("password")
+                .and_then(|v| v.as_str())
+                .map(str::to_owned);
+            let resolved = datanuki::resolve(&datanuki_file(&app), &id, typed.as_deref())?;
+            request["provider"] = resolved.provider.into();
+            request["connectionString"] = resolved.connection_string.into();
+            if let Some(password) = resolved.password {
+                request["password"] = password.into();
+            }
+            if let Some(object) = request.as_object_mut() {
+                object.remove("datanuki");
+            }
+        }
+        let output = app.state::<AppState>().profilers.output_with_input(
+            &path,
+            &["sql"],
+            Some(&request.to_string()),
+        )?;
+        serde_json::from_str(&output).map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
+}
+
+/// Fichier des connexions de Datanuki (dossier de configuration du système).
+fn datanuki_file(app: &AppHandle) -> std::path::PathBuf {
+    datanuki::connections_file(&app.path().config_dir().unwrap_or_default())
+}
+
+/// Connexions de Datanuki, proposées pour exécuter les requêtes (sans mot de passe).
+#[tauri::command]
+async fn datanuki_connections(app: AppHandle) -> datanuki::DatanukiConnections {
+    datanuki::list(&datanuki_file(&app))
 }
 
 /// Flux reçus par le réseau, à ouvrir dans une vue (`stream://nom`).
@@ -474,6 +528,21 @@ async fn position_at(state: State<'_, AppState>, id: u32, ts: i64) -> CmdResult<
 }
 
 #[tauri::command]
+async fn error_marks(state: State<'_, AppState>, id: u32, limit: usize) -> CmdResult<ErrorMarks> {
+    state.engine.with(id, |v| v.error_marks(limit))
+}
+
+#[tauri::command]
+async fn next_error(
+    state: State<'_, AppState>,
+    id: u32,
+    from: Option<usize>,
+    forward: bool,
+) -> CmdResult<Option<usize>> {
+    state.engine.with(id, |v| v.next_error(from, forward))
+}
+
+#[tauri::command]
 fn set_live(state: State<'_, AppState>, id: u32, live: bool) -> CmdResult<()> {
     state.engine.set_live(id, live)
 }
@@ -502,7 +571,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             engine: Engine::default(),
-            ingest: Mutex::default(),
+            ingest: tauri::async_runtime::Mutex::default(),
+            ingest_status: Mutex::default(),
             profilers: profiler::Profilers::default(),
         })
         .setup(|app| {
@@ -553,6 +623,8 @@ pub fn run() {
             dotnet_launches,
             dotnet_env,
             dotnet_ef6,
+            sql_execute,
+            datanuki_connections,
             distinct_values,
             histogram,
             set_grouping,
@@ -562,9 +634,11 @@ pub fn run() {
             get_group_rows,
             locate,
             position_at,
+            error_marks,
+            next_error,
             set_live,
             set_poll_interval,
         ])
         .run(tauri::generate_context!())
-        .expect("erreur au démarrage de Loggy");
+        .expect("erreur au démarrage de Loginu");
 }

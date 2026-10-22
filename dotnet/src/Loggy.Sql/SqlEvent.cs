@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Loggy.Sql
 {
-    /// <summary>Une requête exécutée sur la base, telle qu'envoyée à Loggy.</summary>
+    /// <summary>Une requête exécutée sur la base, telle qu'envoyée à Loginu.</summary>
     public sealed class SqlEvent
     {
         public DateTimeOffset Timestamp { get; set; }

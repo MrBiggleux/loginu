@@ -29,7 +29,7 @@ import { Segmented, Switch } from '../ui';
 const REFRESH_MS = 2000;
 
 /**
- * Assistant « Application .NET » : Loggy exécute lui-même les commandes du compagnon
+ * Assistant « Application .NET » : Loginu exécute lui-même les commandes du compagnon
  * `loggy-dotnet` (livré avec l'application), et active la réception HTTP si besoin.
  * - Lancer : l'application démarre avec le startup hook, ses requêtes SQL arrivent.
  * - Variables : pour une application lancée ailleurs (Visual Studio, IIS, service).
@@ -432,7 +432,7 @@ function Toggle(props: {
   );
 }
 
-/** Commande ou texte à copier (la commande que Loggy exécute, pour la refaire ailleurs). */
+/** Commande ou texte à copier (la commande que Loginu exécute, pour la refaire ailleurs). */
 function CommandLine({ label, text, block }: { label?: string; text: string; block?: boolean }) {
   const t = useT();
   const [copied, setCopied] = useState(false);

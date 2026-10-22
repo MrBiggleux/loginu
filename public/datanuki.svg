@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Datanuki : un tanuki (masque sombre autour des yeux, oreilles rondes) avec la feuille
+       que le tanuki des contes pose sur sa tête pour se métamorphoser. Même fond et mêmes
+       aplats que l'icône de Gitsune. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26315c"/>
+      <stop offset="1" stop-color="#11172e"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2a35f"/>
+      <stop offset="1" stop-color="#b8743a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Oreilles -->
+  <circle cx="150" cy="170" r="58" fill="#8a5326"/>
+  <circle cx="362" cy="170" r="58" fill="#8a5326"/>
+  <circle cx="152" cy="174" r="30" fill="#2a2238"/>
+  <circle cx="360" cy="174" r="30" fill="#2a2238"/>
+  <!-- Tête -->
+  <path fill="url(#fur)" d="M256 150 C352 150 418 210 418 296 C418 382 346 440 256 440 C166 440 94 382 94 296 C94 210 160 150 256 150 Z"/>
+  <!-- Masque -->
+  <path fill="#2a2238" d="M118 300 C126 252 170 236 212 252 C236 262 244 286 236 312 C226 344 186 356 154 346 C128 338 114 322 118 300 Z"/>
+  <path fill="#2a2238" d="M394 300 C386 252 342 236 300 252 C276 262 268 286 276 312 C286 344 326 356 358 346 C384 338 398 322 394 300 Z"/>
+  <!-- Yeux -->
+  <circle cx="190" cy="298" r="17" fill="#fff"/>
+  <circle cx="322" cy="298" r="17" fill="#fff"/>
+  <circle cx="194" cy="300" r="9" fill="#11172e"/>
+  <circle cx="318" cy="300" r="9" fill="#11172e"/>
+  <!-- Museau -->
+  <path fill="#fbf3e6" d="M256 300 C292 300 318 334 318 368 C318 404 290 424 256 424 C222 424 194 404 194 368 C194 334 220 300 256 300 Z"/>
+  <path fill="#2a2238" d="M236 352 C246 344 266 344 276 352 C272 368 240 368 236 352 Z"/>
+  <path fill="none" stroke="#2a2238" stroke-width="6" stroke-linecap="round" d="M256 366 L256 382 M238 392 C246 398 252 396 256 388 C260 396 266 398 274 392"/>
+  <!-- Feuille -->
+  <path fill="#3fbf8f" d="M256 64 C304 78 322 126 300 168 C268 174 236 156 228 124 C222 100 234 78 256 64 Z"/>
+  <path fill="none" stroke="#f5b700" stroke-width="7" stroke-linecap="round" d="M244 96 C258 116 272 140 296 164"/>
+</svg>

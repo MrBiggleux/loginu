@@ -1,4 +1,5 @@
 import {
+  Bookmark,
   ChartNoAxesColumn,
   Flame,
   GanttChart,
@@ -10,6 +11,7 @@ import type { ComponentType } from 'react';
 import type { MessageKey } from '../../i18n';
 import type { DockSide, PanelId } from '../../store/layout';
 import type { ViewTab } from '../../store/views';
+import { BookmarksPanel } from '../panels/BookmarksPanel';
 import { DetailPanel } from '../panels/DetailPanel';
 import { ProfilePanel } from '../panels/ProfilePanel';
 import { SourcesPanel } from '../panels/SourcesPanel';
@@ -30,4 +32,5 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   stats: { titleKey: 'panels.stats', icon: ChartNoAxesColumn, component: StatsPanel },
   trace: { titleKey: 'panels.trace', icon: GanttChart, component: TracePanel },
   profile: { titleKey: 'panels.profile', icon: Flame, component: ProfilePanel },
+  bookmarks: { titleKey: 'panels.bookmarks', icon: Bookmark, component: BookmarksPanel },
 };

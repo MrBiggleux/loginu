@@ -1,6 +1,6 @@
 //! Réception OpenTelemetry (OTLP/HTTP) : `POST /v1/traces` et `POST /v1/logs`, en protobuf
 //! (par défaut côté .NET) ou en JSON, éventuellement compressés en gzip. Ce sont les routes
-//! des exportateurs OTLP standard (`AddOtlpExporter`), sans réglage propre à Loggy.
+//! des exportateurs OTLP standard (`AddOtlpExporter`), sans réglage propre à Loginu.
 //!
 //! Chaque span et chaque log devient une ligne JSON, dans un flux par service
 //! (`otel-<service.name>`), lu avec le format JSON :

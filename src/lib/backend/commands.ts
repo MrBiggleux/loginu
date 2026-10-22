@@ -40,6 +40,8 @@ type EngineCommands = Pick<
   | 'getGroupRows'
   | 'locate'
   | 'positionAt'
+  | 'errorMarks'
+  | 'nextError'
   | 'setLive'
   | 'setPollInterval'
 >;
@@ -90,6 +92,8 @@ export const engineCommands = (call: Call): EngineCommands => ({
   getGroupRows: (id, group, start, count) => call('get_group_rows', { id, group, start, count }),
   locate: (id, position) => call('locate', { id, position }),
   positionAt: (id, ts) => call('position_at', { id, ts }),
+  errorMarks: (id, limit) => call('error_marks', { id, limit }),
+  nextError: (id, from, forward) => call('next_error', { id, from, forward }),
   setLive: (id, live) => call('set_live', { id, live }),
   setPollInterval: (ms) => call('set_poll_interval', { ms }),
 });

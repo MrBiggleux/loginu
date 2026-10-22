@@ -1,4 +1,4 @@
-//! Serveur Loggy : l'interface web (build Vite), l'API JSON du moteur (`POST /api/{commande}`,
+//! Serveur Loginu : l'interface web (build Vite), l'API JSON du moteur (`POST /api/{commande}`,
 //! les mêmes commandes que l'application de bureau), les mises à jour en direct
 //! (Server-Sent Events) et la réception de logs (`loggy-ingest`).
 //!

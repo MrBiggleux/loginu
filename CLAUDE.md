@@ -1,7 +1,16 @@
-# Loggy — notes pour les agents
+# Loginu — notes pour les agents
 
 Lecteur de logs de bureau : Tauri 2 + React 19 / TypeScript (Vite) + moteur Rust.
 Voir docs/ARCHITECTURE.md.
+
+- **Nom** : Loginu (appelé **Loggy** jusqu'à la 0.2). Seul le nom affiché a changé ; les
+  identifiants internes gardent l'ancien nom, pour ne casser ni les données ni les intégrations :
+  identifiant Tauri `io.github.mrbiggleux.loggy` (dossier des données de l'application), clés
+  `loggy-*` du stockage local, extension `.loggy.json` des espaces de travail, crates `loggy-*`,
+  binaires `loggy-server` et `loggy-dotnet`, bibliothèques et API .NET `Loggy.*` (`AddLoggy`,
+  `LoggySqlOptions`, variables `LOGGY_*`), dépôt `MrBiggleux/loggy`. Icône : `public/loginu.svg`
+  (variantes dans `docs/brand/`) ; `npx tauri icon public/loginu.svg` régénère `src-tauri/icons/`
+  (ne garder que les fichiers déjà suivis).
 
 - Moteur : `crates/loggy-core` (sans Tauri). Commandes Tauri : `src-tauri/src/lib.rs`.
   Interface : `src/` (zustand, @tanstack/react-virtual). Le contrat interface ↔ moteur est

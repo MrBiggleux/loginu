@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export function Switch({
@@ -73,21 +74,30 @@ export function MenuItem({
   label,
   shortcut,
   disabled,
+  active,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
   shortcut?: string;
   disabled?: boolean;
+  /** Choix en cours (coché). */
+  active?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button className="btn ghost small menu-item" disabled={disabled} onClick={onClick}>
+    <button
+      className={`btn ghost small menu-item${active ? ' active' : ''}`}
+      disabled={disabled}
+      aria-pressed={active}
+      onClick={onClick}
+    >
       {icon}
       <span className="label" title={label}>
         {label}
       </span>
       {shortcut && <span className="shortcut">{shortcut}</span>}
+      {active && <Check size={13} className="menu-check" />}
     </button>
   );
 }

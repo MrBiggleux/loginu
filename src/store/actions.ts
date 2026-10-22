@@ -2,8 +2,10 @@ import { backend } from '../lib/backend';
 import { t } from '../i18n';
 import { columnLabel } from '../lib/labels';
 import { spanCount, toSpans } from '../lib/groupLayout';
-import { TEXT_COLUMN, type ExportFormat } from '../lib/types';
-import { isColumnVisible, useSettings } from './settings';
+import { nearest, nextRank, rowSummary, type Bookmark, type BookmarkColor } from '../lib/bookmarks';
+import { uid } from '../lib/text';
+import { TEXT_COLUMN, type EntryDetail, type ExportFormat, type LogRow } from '../lib/types';
+import { displayedColumns, useSettings } from './settings';
 import { useLayout } from './layout';
 import { tabTitle, useViews, type Selection, type ViewTab } from './views';
 
@@ -112,7 +114,8 @@ export async function exportView(tab: ViewTab, format: ExportFormat, onlyMarked:
   const path = await backend.pickSavePath(`${name}.${format === 'csv' ? 'csv' : 'log'}`, format);
   if (!path) return;
   const settings = useSettings.getState();
-  const columns = tab.columns.filter((c) => isColumnVisible(settings, c.name, c.kind));
+  // Colonnes affichées, dans l'ordre de la grille.
+  const columns = displayedColumns(tab.columns, settings);
   try {
     const count = await backend.exportView(
       tab.id,
@@ -126,4 +129,113 @@ export async function exportView(tab: ViewTab, format: ExportFormat, onlyMarked:
   } catch (error) {
     toast(error);
   }
+}
+
+// --- Signets ---------------------------------------------------------------------------
+
+/** Nouveau signet d'un évènement : fichier et ligne, heure, niveau et début du message. */
+function newBookmark(
+  tab: ViewTab,
+  source: number,
+  index: number,
+  line: number,
+  ts: number | null,
+  cells: string[],
+  color: BookmarkColor = 'blue',
+): Bookmark | null {
+  const path = tab.sources[source]?.path;
+  if (!path) return null;
+  const { level, preview } = rowSummary(tab.columns, cells);
+  return {
+    id: uid(),
+    path,
+    line,
+    index,
+    label: '',
+    note: '',
+    color,
+    ts,
+    level,
+    preview,
+    createdAt: Date.now(),
+  };
+}
+
+/**
+ * Pose ou retire le signet d'une ligne de la grille (clic dans la marge), ou d'une erreur
+ * du panneau Signets (en rouge).
+ */
+export function toggleRowBookmark(tab: ViewTab, row: LogRow, color?: BookmarkColor) {
+  const bookmark = newBookmark(tab, row.source, row.index, row.line, row.ts, row.cells, color);
+  if (bookmark) useViews.getState().toggleBookmark(tab.id, bookmark);
+}
+
+/** Pose ou retire le signet de l'évènement sélectionné (raccourci, menu). */
+export async function toggleSelectedBookmark(tab: ViewTab) {
+  if (!tab.selected) return;
+  const { source, index } = tab.selected;
+  const entry = await backend.getEntry(tab.id, source, index).catch(() => null);
+  if (!entry) return;
+  const bookmark = newBookmark(tab, source, index, entry.line, entry.ts, entry.fields);
+  if (bookmark) useViews.getState().toggleBookmark(tab.id, bookmark);
+}
+
+/** Évènement d'un signet dans la vue (`null` : source fermée ou fichier raccourci). */
+async function bookmarkEntry(tab: ViewTab, bookmark: Bookmark): Promise<EntryDetail | null> {
+  const source = tab.sources.findIndex((s) => s.path === bookmark.path);
+  if (source < 0) return null;
+  const entry = await backend.getEntry(tab.id, source, bookmark.index).catch(() => null);
+  // Fichier relu autrement (tronqué, réécrit) : l'index ne désigne plus la même ligne.
+  return entry && entry.line === bookmark.line ? entry : null;
+}
+
+/** Rangs affichés des signets (`null` : masqué par les filtres ou introuvable). */
+export const bookmarkPositions = (tab: ViewTab) =>
+  Promise.all(tab.bookmarks.map((b) => bookmarkEntry(tab, b).then((e) => e?.position ?? null)));
+
+/** Sélectionne l'évènement du signet et l'affiche dans la grille. */
+export async function goToBookmark(tab: ViewTab, bookmark: Bookmark) {
+  const entry = await bookmarkEntry(tab, bookmark);
+  const views = useViews.getState();
+  if (!entry) return views.toast(t('bookmarks.missing'), 'info');
+  views.select(tab.id, { source: entry.source, index: entry.index });
+  if (entry.position === null) return views.toast(t('bookmarks.hidden'), 'info');
+  views.scrollToPosition(tab.id, entry.position);
+}
+
+/** Sélectionne la ligne affichée au rang `position` et la fait défiler dans la grille. */
+export async function goToPosition(tab: ViewTab, position: number) {
+  const [row] = await backend.getRows(tab.id, position, 1).catch(() => []);
+  if (!row) return;
+  const views = useViews.getState();
+  views.select(tab.id, { source: row.source, index: row.index });
+  views.scrollToPosition(tab.id, position);
+}
+
+/**
+ * Signet suivant (1) ou précédent (-1) dans l'ordre de la grille, en boucle (F2 / Maj+F2) :
+ * les signets posés et, si le réglage est actif, les erreurs de la vue (signets
+ * automatiques). On va au plus proche des deux ; après le dernier, on reprend au début.
+ */
+export async function jumpToBookmark(tab: ViewTab, direction: 1 | -1) {
+  const errors = useSettings.getState().errorBookmarks;
+  if (tab.bookmarks.length === 0 && !errors) return;
+  const ranks = await bookmarkPositions(tab);
+  const current = tab.selected
+    ? ((await backend.getEntry(tab.id, tab.selected.source, tab.selected.index).catch(() => null))
+        ?.position ?? null)
+    : null;
+  const nextError = (from: number | null) =>
+    errors ? backend.nextError(tab.id, from, direction === 1).catch(() => null) : null;
+  const target =
+    nearest(direction, nextRank(ranks, current, direction), await nextError(current)) ??
+    (current === null
+      ? null
+      : nearest(direction, nextRank(ranks, null, direction), await nextError(null)));
+  if (target === null) {
+    return useViews
+      .getState()
+      .toast(t(tab.bookmarks.length > 0 ? 'bookmarks.allHidden' : 'bookmarks.noErrors'), 'info');
+  }
+  await goToPosition(tab, target);
 }

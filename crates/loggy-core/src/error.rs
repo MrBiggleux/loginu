@@ -40,6 +40,10 @@ pub enum ErrorCode {
     DotnetNotFound,
     /// La réception HTTP est désactivée : le profileur ne peut rien envoyer.
     IngestDisabled,
+    /// Connexion de Datanuki introuvable ou non exécutable (sujet : son identifiant).
+    DatanukiConnectionNotFound,
+    /// Trousseau du système inaccessible (détail : son message).
+    KeyringFailed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -110,6 +114,8 @@ impl fmt::Display for Error {
             ErrorCode::ProfilerFailed => "loggy-dotnet profiler failed",
             ErrorCode::DotnetNotFound => ".NET runtime not found",
             ErrorCode::IngestDisabled => "HTTP reception is disabled",
+            ErrorCode::DatanukiConnectionNotFound => "Datanuki connection not found",
+            ErrorCode::KeyringFailed => "system keyring unavailable",
         };
         f.write_str(message)?;
         if let Some(subject) = &self.subject {

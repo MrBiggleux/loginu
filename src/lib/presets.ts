@@ -22,6 +22,7 @@ export const FORMAT_KINDS: FormatKind[] = [
   'cri',
   'journalExport',
   'cpuProfile',
+  'har',
 ];
 
 export const formatLabel = (kind: FormatKind, t: Translate) => t(`formats.${kind}`);
@@ -53,6 +54,7 @@ const BUILTIN_PROFILE_IDS = new Set<string>([
   'cri',
   'journald-export',
   'cpu-profile',
+  'har',
   'raw',
 ]);
 const BUILTIN_RULE_IDS = new Set<string>([
@@ -313,6 +315,13 @@ export const BUILTIN_PROFILES: ParserProfile[] = [
     id: 'cpu-profile',
     format: 'cpuProfile',
     sample: '{"$schema":"https://www.speedscope.app/file-format-schema.json", …}',
+  }),
+  // Traces réseau des navigateurs (HAR, onglet Réseau des DevTools) : converties par le
+  // moteur, une requête par évènement (durée, statut, en-têtes, corps).
+  profile({
+    id: 'har',
+    format: 'har',
+    sample: '{"log":{"version":"1.2","creator":{"name":"WebInspector"},"entries":[…]}}',
   }),
   // logfmt et Kubernetes CRI : décodés par le moteur. Le contenu d'une ligne CRI (comme le
   // champ `log` du Docker json-file) est lu en JSON ou en logfmt s'il l'est.

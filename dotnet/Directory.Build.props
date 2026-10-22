@@ -1,5 +1,5 @@
 <Project>
-  <!-- Réglages communs aux projets .NET de Loggy (compagnon de profilage, intégrations). -->
+  <!-- Réglages communs aux projets .NET de Loginu (compagnon de profilage, intégrations). -->
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

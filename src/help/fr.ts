@@ -5,7 +5,7 @@ export const fr: HelpContent = {
   title: 'Aide',
   search: 'Rechercher dans l’aide…',
   noResults: 'Aucun sujet ne correspond.',
-  groups: { use: 'Utiliser Loggy', integrate: 'Intégrer vos logs' },
+  groups: { use: 'Utiliser Loginu', integrate: 'Intégrer vos logs' },
   copy: 'Copier',
   copied: 'Copié',
   shortcuts: {
@@ -24,6 +24,8 @@ export const fr: HelpContent = {
       ['Fermer un menu, l’aide ou les réglages', 'Échap'],
       ['Annuler une ouverture longue (fichiers, espace de travail)', 'Échap'],
       ['Zoomer dans la cascade d’une trace', '{mod} + molette'],
+      ['Poser ou retirer un signet sur la ligne sélectionnée', '{mod} + F2'],
+      ['Signet suivant / précédent', 'F2 / Maj + F2'],
       ['Déposer des fichiers dans la vue courante', 'Maj enfoncée pendant le dépôt'],
     ],
   },
@@ -31,11 +33,13 @@ export const fr: HelpContent = {
     start: {
       title: 'Prise en main',
       summary: 'Ouvrir des fichiers et des dossiers, fusionner les sources, retrouver sa session.',
-      keywords: 'ouvrir fichier dossier onglet vue fusion espace de travail glisser déposer',
+      keywords:
+        'ouvrir fichier dossier onglet vue fusion espace de travail glisser déposer assistant prise en main rapide découverte',
       blocks: [
+        { type: 'tour', label: 'Prise en main rapide' },
         {
           type: 'p',
-          text: 'Loggy lit vos fichiers de logs sur place, sans les copier ni les importer : même un fichier de plusieurs Go s’ouvre en quelques secondes, et les lignes ajoutées s’affichent en direct.',
+          text: 'Loginu lit vos fichiers de logs sur place, sans les copier ni les importer : même un fichier de plusieurs Go s’ouvre en quelques secondes, et les lignes ajoutées s’affichent en direct.',
         },
         {
           type: 'steps',
@@ -81,6 +85,22 @@ export const fr: HelpContent = {
             '**Regrouper** par colonne (logger, route, utilisateur…) pour compter et parcourir par valeur.',
           ],
         },
+        { type: 'h', text: 'Signets' },
+        {
+          type: 'p',
+          text: 'Comme des points d’arrêt : **clic dans la marge des numéros de ligne** (ou {mod} + F2, ou clic droit → « Poser un signet ») marque une ligne. Le panneau **Signets** les liste par heure : clic pour y aller, double-clic pour les renommer, une note pour chacun ; un clic sur l’icône du signet (ou le clic droit sur la ligne) ouvre le choix de sa couleur. **F2** et **Maj + F2** passent au signet suivant ou précédent dans la grille. Les signets sont gardés avec l’onglet et dans les espaces de travail. Le réglage **Erreurs dans les signets** (bouton d’alerte du panneau, ou Paramètres › Apparence) y ajoute les erreurs de la vue, marquées en creux dans la marge : F2 passe d’une erreur à l’autre sans filtrer la grille, leur contexte reste visible.',
+        },
+        { type: 'h', text: 'Trier' },
+        {
+          type: 'list',
+          items: [
+            '**Clic sur un en-tête** : tri croissant, un second clic inverse l’ordre. Les nombres sont triés comme des nombres, les niveaux par gravité, les valeurs vides restent à la fin.',
+            '**Plus récents en haut** : clic sur l’en-tête de l’heure, ou par défaut pour tous les onglets (Réglages → Apparence). En mode **Suivre**, les nouvelles lignes arrivent alors en haut ; sans suivi, l’écran ne bouge pas quand elles arrivent.',
+            'Trié sur une autre colonne, les lignes reçues sont insérées à leur rang. Dans une vue groupée, les lignes de chaque groupe restent dans l’ordre chronologique (éventuellement inversé).',
+            'Clic droit sur un en-tête → **Choisir les colonnes…** : afficher ou masquer des colonnes d’un coup, avec recherche.',
+            '**Glisser un en-tête** pour déplacer sa colonne (ou clic droit → Déplacer vers la gauche / la droite) ; l’ordre vaut pour toutes les vues et pour l’export CSV.',
+          ],
+        },
         {
           type: 'p',
           text: '**Exporter** : la vue filtrée en texte brut ou en CSV (bouton d’export), ou les lignes sélectionnées dans le presse-papiers.',
@@ -99,7 +119,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Une même requête laisse des traces dans plusieurs fichiers et services. Loggy les relie par leur identifiant : `traceId`, `correlationId`, `X-Correlation-Id`, `requestId`… (liste réglable dans Réglages → Colonnes).',
+          text: 'Une même requête laisse des traces dans plusieurs fichiers et services. Loginu les relie par leur identifiant : `traceId`, `correlationId`, `X-Correlation-Id`, `requestId`… (liste réglable dans Réglages → Colonnes).',
         },
         {
           type: 'list',
@@ -117,7 +137,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Pour obtenir des spans, l’application doit exporter ses traces OpenTelemetry vers Loggy : voir [OpenTelemetry (.NET)](#opentelemetry). Sans spans, le panneau montre déjà les logs de même `traceId`.',
+          text: 'Pour obtenir des spans, l’application doit exporter ses traces OpenTelemetry vers Loginu : voir [OpenTelemetry (.NET)](#opentelemetry). Sans spans, le panneau montre déjà les logs de même `traceId`.',
         },
         { type: 'h', text: 'Le panneau Profil' },
         {
@@ -141,11 +161,15 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Loggy reconnaît automatiquement une quarantaine de formats : log4net, NLog, Serilog, console ASP.NET Core, IIS (W3C), SQL Server, JSON (CLEF, pino, GELF, Docker, journald), syslog, logfmt, Kubernetes, Nginx, Apache, PostgreSQL, MySQL, Spring Boot, Python… Des exemples de chaque format sont dans le dossier `samples/` du projet.',
+          text: 'Loginu reconnaît automatiquement une quarantaine de formats : log4net, NLog, Serilog, console ASP.NET Core, IIS (W3C), SQL Server, JSON (CLEF, pino, GELF, Docker, journald), syslog, logfmt, Kubernetes, Nginx, Apache, PostgreSQL, MySQL, Spring Boot, Python… Des exemples de chaque format sont dans le dossier `samples/` du projet.',
         },
         {
           type: 'tip',
           text: '**Profils CPU** : un fichier speedscope (`dotnet-trace convert --format speedscope`, py-spy), Chrome trace ou `.cpuprofile` (Node, DevTools) s’ouvre comme un log ; ses piles s’affichent dans le panneau **Profil** (flame graph, arbre d’appels), filtrables par thread.',
+        },
+        {
+          type: 'tip',
+          text: '**Traces réseau du navigateur (HAR)** : dans les DevTools (Chrome, Edge, Firefox, Safari), onglet Réseau → « Exporter le HAR ». Chaque requête devient une ligne : méthode, chemin et statut, durée (barre et règle « lents »), en erreur (5xx, requête bloquée) ou en avertissement (4xx). Le détail montre les en-têtes, les étapes (`timing:wait`…) et les corps texte ; un en-tête `traceparent` ou `X-Correlation-Id` relie la requête aux logs du serveur.',
         },
         { type: 'h', text: 'Créer un format' },
         {
@@ -170,18 +194,18 @@ export const fr: HelpContent = {
     },
     shortcuts: {
       title: 'Raccourcis clavier',
-      summary: 'Les raccourcis de Loggy, selon votre système.',
+      summary: 'Les raccourcis de Loginu, selon votre système.',
       keywords: 'clavier raccourci touche',
       blocks: [{ type: 'shortcuts' }],
     },
     server: {
-      title: 'Serveur Loggy (interface web)',
+      title: 'Serveur Loginu (interface web)',
       summary: 'Consulter les logs d’un serveur depuis un navigateur, sans y accéder directement.',
       keywords: 'serveur web navigateur docker jeton token https distant',
       blocks: [
         {
           type: 'p',
-          text: '`loggy-server` est Loggy sans fenêtre : il sert la même interface dans un navigateur, lit les dossiers autorisés du serveur et reçoit les logs envoyés par le réseau (HTTP, UDP, syslog, OpenTelemetry).',
+          text: '`loggy-server` est Loginu sans fenêtre : il sert la même interface dans un navigateur, lit les dossiers autorisés du serveur et reçoit les logs envoyés par le réseau (HTTP, UDP, syslog, OpenTelemetry).',
         },
         {
           type: 'code',
@@ -205,14 +229,76 @@ export const fr: HelpContent = {
         },
       ],
     },
+    sql: {
+      title: 'Requêtes SQL',
+      summary: 'Requêtes reconnues dans les logs : mise en forme, copie et exécution sur une base.',
+      keywords:
+        'sql requête query base de données oracle postgres postgresql sql server exécuter copier paramètres connexion datanuki trousseau',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Quand un évènement contient une requête SQL, le panneau **Détail** l’affiche mise en forme (une clause par ligne) et colorée. Elle est reconnue dans les évènements des intégrations SQL (EF Core, EF6, spans OpenTelemetry de base de données) et dans les messages ordinaires, au début ou après un préfixe : `Executing command: SELECT … FROM …`, `Hibernate: select …`, les paramètres d’EF Core puis la requête.',
+        },
+        {
+          type: 'tip',
+          text: 'Loginu reconnaît une **instruction complète** (`SELECT … FROM`, `UPDATE … SET`, `BEGIN TRAN`…), pas un mot-clé isolé : « Begin MyClass.MyMethod » reste un message.',
+        },
+        { type: 'h', text: 'Copier' },
+        {
+          type: 'list',
+          items: [
+            '**Copier** : la requête mise en forme.',
+            '**Copier avec les valeurs** : les paramètres (`@p0`, `:id`…) remplacés par leurs valeurs, lues dans l’évènement, pour la coller telle quelle dans un outil SQL.',
+          ],
+        },
+        { type: 'h', text: 'Exécuter sur une base' },
+        {
+          type: 'steps',
+          items: [
+            'Réglages → **Bases de données** : ajouter une connexion **SQL Server**, **PostgreSQL** ou **Oracle** (chaîne de connexion ADO.NET, mot de passe à part).',
+            'Dans le Détail, bouton **Exécuter…** : la requête est modifiable, et ses paramètres sont préremplis avec les valeurs de l’évènement (`NULL` pour une valeur nulle).',
+            '**Exécuter** ({mod} + Entrée) : les lignes renvoyées (500 au plus), le nombre de lignes modifiées et la durée s’affichent ; les résultats se copient pour un tableur.',
+          ],
+        },
+        { type: 'h', text: 'Analyser les performances (Explain)' },
+        {
+          type: 'list',
+          items: [
+            '**Plan estimé** (bouton « Plan… » du Détail, ou dans le dialogue) : le plan prévu par la base, sans exécuter la requête. PostgreSQL : `EXPLAIN` ; SQL Server : `SHOWPLAN_XML` ; Oracle : `EXPLAIN PLAN`.',
+            '**Plan réel** : la requête est exécutée (dans la transaction annulée si la case est cochée) pour mesurer chaque opération : temps, lignes réelles, blocs lus. PostgreSQL : `EXPLAIN ANALYZE` ; SQL Server : `STATISTICS XML` ; Oracle : `DBMS_XPLAN.DISPLAY_CURSOR` (texte, droits sur `V$SQL_PLAN` nécessaires).',
+            'L’arbre des opérations montre la **part propre** de chacune (temps réel, sinon coût) ; la plus coûteuse est marquée d’une flamme. Une icône signale les alertes de la base (tri sur disque, conversion implicite, index manquant) et les **estimations éloignées** de la réalité (×10 ou plus), signe de statistiques à mettre à jour.',
+            'Clic sur une opération : ses conditions (filtre, jointure, recherche) et ses compteurs. **Plan brut** : le JSON, le XML ou le texte de la base, à copier dans un autre outil.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Par défaut, une requête qui modifie des données est exécutée **dans une transaction annulée** (ROLLBACK) : on voit son effet sans rien changer. Les instructions de structure (`CREATE`, `DROP`…) sont validées par certaines bases malgré tout (Oracle).',
+        },
+        {
+          type: 'p',
+          text: 'L’exécution passe par le compagnon .NET de Loginu (`loggy-dotnet sql`, livré avec l’application ; il demande le runtime .NET 8 ou plus récent). Les pilotes sont ceux de Microsoft (SqlClient), Npgsql et Oracle (Managed Data Access) : aucun client à installer. Les mots de passe ne sont enregistrés que si vous le demandez, en clair dans les réglages de ce poste ; sinon ils sont oubliés à la fermeture.',
+        },
+        { type: 'h', text: 'Connexions de Datanuki' },
+        {
+          type: 'p',
+          text: 'Si **Datanuki** est installé sur le poste, ses connexions SQL Server, PostgreSQL et Oracle sont proposées dans le choix de la connexion (groupe « Connexions de Datanuki ») et listées dans **Réglages → Bases de données**, sans rien ressaisir. Elles sont lues, jamais modifiées : on les gère dans Datanuki. Leurs mots de passe restent dans le **trousseau du système**, lus seulement au moment d’exécuter (macOS peut demander l’autorisation). Les connexions de Loginu restent disponibles pour les bases que Datanuki ne connaît pas ; un interrupteur des réglages masque celles de Datanuki.',
+        },
+      ],
+    },
+    releases: {
+      title: 'Notes de version',
+      summary: 'Ce qui a changé dans chaque version de Loginu.',
+      keywords: 'nouveautés version changelog mise à jour corrections historique',
+      blocks: [{ type: 'releases' }],
+    },
     overview: {
       title: 'Choisir son intégration',
-      summary: 'Fichiers lus sur place ou logs envoyés à Loggy : quelle méthode pour quel besoin.',
+      summary: 'Fichiers lus sur place ou logs envoyés à Loginu : quelle méthode pour quel besoin.',
       keywords: 'intégration réseau fichier http udp syslog otlp port',
       blocks: [
         {
           type: 'p',
-          text: 'Deux façons de donner ses logs à Loggy, qui se combinent dans une même vue :',
+          text: 'Deux façons de donner ses logs à Loginu, qui se combinent dans une même vue :',
         },
         {
           type: 'table',
@@ -237,13 +323,13 @@ export const fr: HelpContent = {
     },
     serilog: {
       title: 'Serilog',
-      summary: 'Fichiers texte ou JSON (CLEF), et envoi direct à Loggy par le sink Seq.',
+      summary: 'Fichiers texte ou JSON (CLEF), et envoi direct à Loginu par le sink Seq.',
       keywords: 'serilog clef compactjsonformatter seq sink fichier .net',
       blocks: [
         { type: 'h', text: 'Fichier JSON (recommandé)' },
         {
           type: 'p',
-          text: 'Le format compact (CLEF) garde toutes les propriétés de l’évènement, chacune en colonne dans Loggy, et le `TraceId` de la requête (Serilog 3.1 et plus).',
+          text: 'Le format compact (CLEF) garde toutes les propriétés de l’évènement, chacune en colonne dans Loginu, et le `TraceId` de la requête (Serilog 3.1 et plus).',
         },
         {
           type: 'code',
@@ -264,16 +350,16 @@ export const fr: HelpContent = {
           code: `.WriteTo.File("logs/app-.log", rollingInterval: RollingInterval.Day,
     outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}")`,
         },
-        { type: 'h', text: 'Envoi direct à Loggy' },
+        { type: 'h', text: 'Envoi direct à Loginu' },
         {
           type: 'p',
-          text: 'Loggy imite l’API d’ingestion de Seq : le sink Seq fonctionne sans autre réglage (réception HTTP activée).',
+          text: 'Loginu imite l’API d’ingestion de Seq : le sink Seq fonctionne sans autre réglage (réception HTTP activée).',
         },
         {
           type: 'code',
           title: 'Paquet Serilog.Sinks.Seq',
           code: `.WriteTo.Seq("{http}")
-// Serveur Loggy protégé : .WriteTo.Seq("https://serveur-loggy", apiKey: "<jeton>")`,
+// Serveur Loginu protégé : .WriteTo.Seq("https://serveur-loggy", apiKey: "<jeton>")`,
         },
         {
           type: 'tip',
@@ -288,7 +374,7 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: 'Sans bibliothèque supplémentaire, les logs `ILogger` partent dans la console : Loggy lit cette sortie dès qu’elle est écrite dans un fichier (service Windows, conteneur, `journald`, redirection `> app.log`).',
+          text: 'Sans bibliothèque supplémentaire, les logs `ILogger` partent dans la console : Loginu lit cette sortie dès qu’elle est écrite dans un fichier (service Windows, conteneur, `journald`, redirection `> app.log`).',
         },
         { type: 'h', text: 'Console lisible' },
         {
@@ -321,12 +407,12 @@ export const fr: HelpContent = {
     },
     opentelemetry: {
       title: 'OpenTelemetry (.NET)',
-      summary: 'Traces (requêtes, HTTP, SQL) et logs ILogger envoyés à Loggy en OTLP.',
+      summary: 'Traces (requêtes, HTTP, SQL) et logs ILogger envoyés à Loginu en OTLP.',
       keywords: 'opentelemetry otlp trace span tracing aspnetcore sqlclient httpclient activity',
       blocks: [
         {
           type: 'p',
-          text: 'OpenTelemetry est le standard de .NET pour le tracing : chaque requête reçue, appel HTTP sortant et requête SQL devient un **span** avec sa durée. Loggy les reçoit en OTLP/HTTP sur {otlp} et les affiche dans la grille et dans le panneau Trace.',
+          text: 'OpenTelemetry est le standard de .NET pour le tracing : chaque requête reçue, appel HTTP sortant et requête SQL devient un **span** avec sa durée. Loginu les reçoit en OTLP/HTTP sur {otlp} et les affiche dans la grille et dans le panneau Trace.',
         },
         {
           type: 'code',
@@ -355,12 +441,12 @@ dotnet add package OpenTelemetry.Instrumentation.SqlClient`,
           title: 'Variables d’environnement (ou launchSettings.json)',
           code: `OTEL_EXPORTER_OTLP_ENDPOINT={otlp}
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-# Serveur Loggy protégé :
+# Serveur Loginu protégé :
 OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>`,
         },
         {
           type: 'tip',
-          text: 'Le protocole par défaut de .NET est gRPC, que Loggy ne reçoit pas encore : gardez `http/protobuf`. Avec un endpoint dans le code, donnez l’adresse complète (`{otlp}/v1/traces`) et `Protocol = OtlpExportProtocol.HttpProtobuf`.',
+          text: 'Le protocole par défaut de .NET est gRPC, que Loginu ne reçoit pas encore : gardez `http/protobuf`. Avec un endpoint dans le code, donnez l’adresse complète (`{otlp}/v1/traces`) et `Protocol = OtlpExportProtocol.HttpProtobuf`.',
         },
         { type: 'h', text: 'Mesurer une méthode' },
         {
@@ -385,13 +471,13 @@ activity?.SetTag("commande.id", id);`,
       blocks: [
         {
           type: 'p',
-          text: 'Le compagnon **loggy-dotnet** s’attache à un processus .NET (Core 3 et plus) par son port de diagnostic — même utilisateur, sans droits d’administrateur — et relève la pile de chaque thread environ toutes les millisecondes. Les piles arrivent dans Loggy par la réception HTTP, et le panneau **Profil** en montre le flame graph, à côté des logs et des traces de la même période.',
+          text: 'Le compagnon **loggy-dotnet** s’attache à un processus .NET (Core 3 et plus) par son port de diagnostic — même utilisateur, sans droits d’administrateur — et relève la pile de chaque thread environ toutes les millisecondes. Les piles arrivent dans Loginu par la réception HTTP, et le panneau **Profil** en montre le flame graph, à côté des logs et des traces de la même période.',
         },
         {
           type: 'tip',
-          text: 'Le compagnon est livré avec Loggy : il suffit du runtime .NET 8 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loggy.Profiler -c Release`, puis `dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg`.',
+          text: 'Le compagnon est livré avec Loginu : il suffit du runtime .NET 8 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loggy.Profiler -c Release`, puis `dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg`.',
         },
-        { type: 'h', text: 'Profiler depuis Loggy' },
+        { type: 'h', text: 'Profiler depuis Loginu' },
         {
           type: 'steps',
           items: [
@@ -422,27 +508,27 @@ activity?.SetTag("commande.id", id);`,
     'entity-framework': {
       title: 'Entity Framework (requêtes SQL)',
       summary:
-        'Chaque requête d’EF Core ou d’EF6 dans Loggy, sans modifier l’application : SQL, paramètres, durée, lignes, erreur.',
+        'Chaque requête d’EF Core ou d’EF6 dans Loginu, sans modifier l’application : SQL, paramètres, durée, lignes, erreur.',
       keywords:
         'entity framework ef core ef6 sql requête intercepteur dbcontext eflogger paramètres lente startup hook dotnet_startup_hooks web.config iis launchsettings déploiement dll',
       blocks: [
         {
           type: 'p',
-          text: 'Chaque requête d’EF Core ou d’EF6 arrive dans Loggy : texte SQL, paramètres (valeurs sensibles masquées), durée, lignes lues ou modifiées, erreur, DbContext, origine (LINQ, `SaveChanges`) et `traceId` de la requête en cours. Le plus simple ne demande aucune modification de l’application : Loggy exécute les commandes pour vous.',
+          text: 'Chaque requête d’EF Core ou d’EF6 arrive dans Loginu : texte SQL, paramètres (valeurs sensibles masquées), durée, lignes lues ou modifiées, erreur, DbContext, origine (LINQ, `SaveChanges`) et `traceId` de la requête en cours. Le plus simple ne demande aucune modification de l’application : Loginu exécute les commandes pour vous.',
         },
         { type: 'action', label: 'Brancher une application .NET', tab: 'launch' },
-        { type: 'h', text: 'Sans code : Loggy lance l’application (.NET 6 et plus)' },
+        { type: 'h', text: 'Sans code : Loginu lance l’application (.NET 6 et plus)' },
         {
           type: 'steps',
           items: [
             '**Application .NET** (accueil, panneau Sources ou flux reçus) → **Lancer**.',
-            'Choisissez le projet (`.csproj` ou son dossier), la DLL ou l’exécutable, puis **Lancer avec Loggy** : la réception HTTP s’active si besoin.',
+            'Choisissez le projet (`.csproj` ou son dossier), la DLL ou l’exécutable, puis **Lancer avec Loginu** : la réception HTTP s’active si besoin.',
             'Les flux `sql-<application>` (et `console-<application>`, la sortie console) s’ouvrent dès les premiers évènements ; **Arrêter** arrête l’application.',
           ],
         },
         {
           type: 'p',
-          text: 'Loggy démarre l’application avec un **startup hook** .NET (`DOTNET_STARTUP_HOOKS`), livré avec lui : il écoute les évènements d’EF Core (toutes versions) et installe l’intercepteur d’EF6, sans rien changer au code ni au projet. **Profil CPU** ajoute le flame graph de l’application ([Profileur .NET](#profiler)).',
+          text: 'Loginu démarre l’application avec un **startup hook** .NET (`DOTNET_STARTUP_HOOKS`), livré avec lui : il écoute les évènements d’EF Core (toutes versions) et installe l’intercepteur d’EF6, sans rien changer au code ni au projet. **Profil CPU** ajoute le flame graph de l’application ([Profileur .NET](#profiler)).',
         },
         {
           type: 'code',
@@ -457,17 +543,17 @@ activity?.SetTag("commande.id", id);`,
         {
           type: 'code',
           title: 'loggy-dotnet env --shell powershell',
-          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loggy\\dotnet\\hook\\Loggy.StartupHook.dll"\n$env:LOGGY_URL = "{http}"',
+          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loginu\\dotnet\\hook\\Loggy.StartupHook.dll"\n$env:LOGGY_URL = "{http}"',
         },
         { type: 'h', text: '.NET Framework (EF6, 4.6.2 et plus)' },
         { type: 'action', label: 'Installer dans un site ou une application', tab: 'ef6' },
         {
           type: 'p',
-          text: 'Choisissez le dossier du site (avec son `web.config`) ou de l’application (`.exe`). Loggy copie `Loggy.EntityFramework6.dll` et `Loggy.Sql.dll` — sans autre dépendance, ni redirection de liaison — dans son dossier `bin`, et déclare l’intercepteur dans le `.config`, après une sauvegarde (`.loggy.bak`). **Simuler** montre les changements sans rien modifier ; **Retirer** les annule.',
+          text: 'Choisissez le dossier du site (avec son `web.config`) ou de l’application (`.exe`). Loginu copie `Loggy.EntityFramework6.dll` et `Loggy.Sql.dll` — sans autre dépendance, ni redirection de liaison — dans son dossier `bin`, et déclare l’intercepteur dans le `.config`, après une sauvegarde (`.loggy.bak`). **Simuler** montre les changements sans rien modifier ; **Retirer** les annule.',
         },
         {
           type: 'code',
-          title: 'web.config, section entityFramework (écrite par Loggy)',
+          title: 'web.config, section entityFramework (écrite par Loginu)',
           code: '<interceptors>\n  <interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6">\n    <parameters><parameter value="{http}" /></parameters>\n  </interceptor>\n</interceptors>',
         },
         { type: 'h', text: 'Dans le code (bibliothèques)' },
@@ -488,7 +574,7 @@ activity?.SetTag("commande.id", id);`,
         {
           type: 'list',
           items: [
-            '`FilePath` : écrit aussi (ou seulement) dans un fichier JSON lignes, à ouvrir dans Loggy.',
+            '`FilePath` : écrit aussi (ou seulement) dans un fichier JSON lignes, à ouvrir dans Loginu.',
             '`SensitiveParameters` : noms des paramètres masqués (`password`, `token`, `key`… par défaut) ; `IncludeParameterValues = false` les masque tous.',
             '`SlowQueryThreshold` : au-delà (500 ms par défaut), la requête arrive en avertissement ; la règle « Spans et requêtes SQL lents » colore sa durée.',
             '`Filter` : ignore des requêtes (santé, migrations…).',
@@ -503,7 +589,7 @@ activity?.SetTag("commande.id", id);`,
     },
     nlog: {
       title: 'NLog',
-      summary: 'Fichier au layout par défaut ou JSON, et envoi UDP à Loggy.',
+      summary: 'Fichier au layout par défaut ou JSON, et envoi UDP à Loginu.',
       keywords: 'nlog jsonlayout network udp log4jxmlevent nlog.config',
       blocks: [
         {
@@ -525,7 +611,7 @@ activity?.SetTag("commande.id", id);`,
   </layout>
 </target>`,
         },
-        { type: 'h', text: 'Envoi direct à Loggy (UDP)' },
+        { type: 'h', text: 'Envoi direct à Loginu (UDP)' },
         {
           type: 'code',
           title: 'nlog.config — NLog 6 : paquet NLog.Targets.Network',
@@ -540,25 +626,25 @@ activity?.SetTag("commande.id", id);`,
     },
     log4net: {
       title: 'log4net',
-      summary: 'Fichier texte ou XML, et envoi UDP à Loggy (UdpAppender).',
+      summary: 'Fichier texte ou XML, et envoi UDP à Loginu (UdpAppender).',
       keywords: 'log4net udpappender xmllayoutschemalog4j patternlayout rollingfileappender',
       blocks: [
         {
           type: 'p',
           text: 'Le modèle courant de log4net est reconnu (« log4net / logback ») : `%date [%thread] %-5level %logger [%property{NDC}] - %message%newline`.',
         },
-        { type: 'h', text: 'Envoi direct à Loggy (UDP)' },
+        { type: 'h', text: 'Envoi direct à Loginu (UDP)' },
         {
           type: 'code',
           title: 'log4net.config',
-          code: `<appender name="Loggy" type="log4net.Appender.UdpAppender">
+          code: `<appender name="Loginu" type="log4net.Appender.UdpAppender">
   <remoteAddress value="127.0.0.1" />
   <remotePort value="{udpPort}" />
   <layout type="log4net.Layout.XmlLayoutSchemaLog4j" />
 </appender>
 <root>
   <level value="INFO" />
-  <appender-ref ref="Loggy" />
+  <appender-ref ref="Loginu" />
 </root>`,
         },
         {
@@ -619,7 +705,7 @@ logger.info({ orderId: 42 }, 'Commande créée');`,
         { type: 'h', text: 'Python' },
         {
           type: 'p',
-          text: 'Les formats `%(asctime)s - %(name)s - %(levelname)s - %(message)s` et celui de `basicConfig()` (`NIVEAU:logger:message`) sont reconnus. Pour un envoi direct, le `SysLogHandler` vise la réception syslog de Loggy :',
+          text: 'Les formats `%(asctime)s - %(name)s - %(levelname)s - %(message)s` et celui de `basicConfig()` (`NIVEAU:logger:message`) sont reconnus. Pour un envoi direct, le `SysLogHandler` vise la réception syslog de Loginu :',
         },
         {
           type: 'code',
@@ -631,13 +717,13 @@ logging.getLogger().addHandler(handler)`,
     },
     syslog: {
       title: 'Syslog (Linux, réseau)',
-      summary: 'rsyslog, syslog-ng et équipements réseau envoient leurs messages à Loggy.',
+      summary: 'rsyslog, syslog-ng et équipements réseau envoient leurs messages à Loginu.',
       keywords:
         'syslog rsyslog syslog-ng rfc5424 rfc3164 udp tcp 514 réception réseau équipement routeur pare-feu',
       blocks: [
         {
           type: 'p',
-          text: 'Loggy reçoit le syslog en UDP et en TCP sur le même port ({syslogPort}), en RFC 5424 et RFC 3164 : un flux par émetteur. Les fichiers `/var/log/syslog`, `/var/log/messages` sont aussi lus directement.',
+          text: 'Loginu reçoit le syslog en UDP et en TCP sur le même port ({syslogPort}), en RFC 5424 et RFC 3164 : un flux par émetteur. Les fichiers `/var/log/syslog`, `/var/log/messages` sont aussi lus directement.',
         },
         {
           type: 'code',
@@ -653,7 +739,7 @@ log { source(s_src); destination(d_loggy); };`,
         {
           type: 'code',
           title: 'Test depuis Linux',
-          code: `logger -n {host} -P {syslogPort} -T --rfc5424 "Bonjour Loggy"`,
+          code: `logger -n {host} -P {syslogPort} -T --rfc5424 "Bonjour Loginu"`,
         },
         {
           type: 'tip',
@@ -663,7 +749,7 @@ log { source(s_src); destination(d_loggy); };`,
     },
     journald: {
       title: 'journald (systemd)',
-      summary: 'Exporter le journal d’un service avec journalctl et l’ouvrir dans Loggy.',
+      summary: 'Exporter le journal d’un service avec journalctl et l’ouvrir dans Loginu.',
       keywords: 'journald journalctl systemd json export short-iso service unit',
       blocks: [
         {
@@ -743,5 +829,93 @@ log { source(s_src); destination(d_loggy); };`,
         },
       ],
     },
+  },
+  releases: {
+    installed: 'Version installée',
+    isNew: 'Nouveau',
+    note: '',
+    empty: 'Aucune note de version pour le moment.',
+    sections: {
+      '✨': 'Nouveautés',
+      '🐛': 'Corrections',
+      '⚡': 'Performances',
+      '♻️': 'Refonte du code',
+      '📚': 'Documentation',
+      '📦': 'Build et dépendances',
+    },
+  },
+  tour: {
+    title: 'Prise en main rapide',
+    step: 'Étape {current} sur {total}',
+    previous: 'Précédent',
+    next: 'Suivant',
+    skip: 'Passer',
+    finish: 'C’est parti',
+    steps: [
+      {
+        icon: 'welcome',
+        title: 'Bienvenue dans Loginu',
+        text: 'Un lecteur de logs rapide : il lit vos fichiers **sur place**, même de plusieurs Go, et affiche les nouvelles lignes en direct. Voici l’essentiel en une minute.',
+      },
+      {
+        icon: 'open',
+        title: 'Ouvrir des logs',
+        text: 'Ouvrez des fichiers ({mod} + O) ou glissez-les sur la fenêtre : leur format est détecté automatiquement.',
+        points: [
+          '**Plusieurs fichiers** forment une seule vue, fusionnée par heure.',
+          '**Un dossier suivi** ajoute aussi ses futurs fichiers (rotation, un fichier par jour).',
+        ],
+        actions: [
+          { action: 'open', label: 'Ouvrir des fichiers…' },
+          { action: 'openFolder', label: 'Suivre un dossier…' },
+        ],
+      },
+      {
+        icon: 'live',
+        title: 'Suivre en direct',
+        text: 'Le bouton **Suivre** garde la grille collée aux dernières lignes. Préférez-vous les plus récentes en haut ? Choisissez-le ici (modifiable dans Réglages → Apparence).',
+        actions: [{ action: 'newestFirst', label: 'Plus récents en haut' }],
+      },
+      {
+        icon: 'search',
+        title: 'Rechercher et filtrer',
+        text: 'Retrouvez l’évènement qui compte parmi des millions.',
+        points: [
+          '**Recherche** ({mod} + F), en texte ou en expression régulière.',
+          '**Niveaux** d’un clic, **filtres** par clic droit sur une cellule (« Filtrer sur… », « Exclure… »).',
+          '**Chronologie** : glissez pour ne garder qu’une période.',
+        ],
+      },
+      {
+        icon: 'sort',
+        title: 'Trier et choisir les colonnes',
+        text: 'Un clic sur un en-tête trie la grille (un second clic inverse l’ordre). Clic droit sur un en-tête : filtrer, grouper, masquer la colonne ou **choisir les colonnes** affichées.',
+      },
+      {
+        icon: 'panels',
+        title: 'Des panneaux à votre main',
+        text: 'Détail, Sources, Statistiques, Trace et Profil se rangent à gauche, à droite, sous la grille ou en bas de la fenêtre : glissez leur onglet. Leur taille n’a pas de limite, la grille garde juste de quoi rester lisible.',
+      },
+      {
+        icon: 'sql',
+        title: 'Requêtes SQL',
+        text: 'Une requête dans un log est mise en forme dans le Détail. Copiez-la, avec ou sans les valeurs de ses paramètres, ou **exécutez-la** sur SQL Server, PostgreSQL ou Oracle.',
+      },
+      {
+        icon: 'integrate',
+        title: 'Envoyer les logs de vos applications',
+        text: 'Loginu reçoit aussi les logs par le réseau (Serilog, NLog, log4net, syslog, OpenTelemetry) et branche une application .NET sans modifier son code : requêtes d’Entity Framework, console et profil CPU.',
+        actions: [{ action: 'dotnet', label: 'Application .NET…' }],
+      },
+      {
+        icon: 'done',
+        title: 'Vous êtes prêt',
+        text: 'L’aide (F1) détaille chaque fonction et chaque intégration. Cette prise en main y reste disponible.',
+        actions: [
+          { action: 'help', label: 'Ouvrir l’aide' },
+          { action: 'releases', label: 'Voir les nouveautés' },
+        ],
+      },
+    ],
   },
 };

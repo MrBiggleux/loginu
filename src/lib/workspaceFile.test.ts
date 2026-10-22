@@ -50,6 +50,26 @@ describe('espaces de travail', () => {
     expect(parseWorkspace(JSON.stringify(file))).toEqual(file);
   });
 
+  it('enregistre les signets de l’onglet, s’il en a', () => {
+    const bookmark = {
+      id: 'b1',
+      path: '/var/log/app/api.log',
+      line: 42,
+      index: 40,
+      label: 'Début de la panne',
+      note: 'à regarder',
+      color: 'red' as const,
+      ts: 1_792_395_661_000,
+      level: 'ERROR',
+      preview: 'Timeout',
+      createdAt: 0,
+    };
+    const file = snapshot([tab({ bookmarks: [bookmark] }), tab({ id: 2 })], [], 1);
+    expect(file.tabs[0].bookmarks).toEqual([bookmark]);
+    expect(file.tabs[1]).not.toHaveProperty('bookmarks');
+    expect(parseWorkspace(JSON.stringify(file)).tabs[0].bookmarks).toEqual([bookmark]);
+  });
+
   it('raccourcit un chemin par le début', () => {
     expect(shortenPath('/var/log')).toBe('/var/log');
     expect(shortenPath('/Users/jane.doe/Repositories/loggy/samples', 30)).toBe(

@@ -157,7 +157,7 @@ impl Source {
                 }
                 Decoder::W3c(W3cDecoder::default())
             }
-            FormatKind::Json | FormatKind::CpuProfile => {
+            FormatKind::Json | FormatKind::CpuProfile | FormatKind::Har => {
                 for name in JSON_COLUMNS {
                     columns.ensure(name, ColumnKind::Pattern);
                 }
@@ -255,7 +255,7 @@ impl Source {
             let name = name.to_owned();
             return self.poll_stream(&name);
         }
-        if self.config.format == FormatKind::CpuProfile {
+        if matches!(self.config.format, FormatKind::CpuProfile | FormatKind::Har) {
             return self.poll_profile();
         }
         let mut file = File::open(&self.path)?;
@@ -346,8 +346,12 @@ impl Source {
             data.extend_from_slice(&buffer);
             progress::advance(read as u64, &self.name);
         }
-        let lines = crate::cpu_profile::convert(&data)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let lines = if self.config.format == FormatKind::Har {
+            crate::har::convert(&data)
+        } else {
+            crate::cpu_profile::convert(&data)
+        }
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         self.size = len;
         self.offset = len.max(1);
         self.push_lines(lines);

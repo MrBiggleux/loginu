@@ -10,7 +10,7 @@ public static class LoggyDbContextOptionsExtensions
     private static readonly ConcurrentDictionary<string, LoggySqlInterceptor> Shared = new();
 
     /// <summary>
-    /// Envoie les requêtes SQL de ce DbContext à Loggy. Appelable à chaque configuration
+    /// Envoie les requêtes SQL de ce DbContext à Loginu. Appelable à chaque configuration
     /// (`AddDbContext`, `OnConfiguring`) : un même intercepteur, et sa file d'envoi, sert
     /// tous les contextes qui visent la même destination.
     /// </summary>
@@ -24,7 +24,7 @@ public static class LoggyDbContextOptionsExtensions
         return builder.AddInterceptors(Shared.GetOrAdd(key, _ => new LoggySqlInterceptor(options)));
     }
 
-    /// <summary>Envoie les requêtes SQL à la réception HTTP de Loggy (`http://localhost:5341` par exemple).</summary>
+    /// <summary>Envoie les requêtes SQL à la réception HTTP de Loginu (`http://localhost:5341` par exemple).</summary>
     public static DbContextOptionsBuilder AddLoggy(this DbContextOptionsBuilder builder, Uri loggyUrl) =>
         builder.AddLoggy(o => o.LoggyUrl = loggyUrl);
 }

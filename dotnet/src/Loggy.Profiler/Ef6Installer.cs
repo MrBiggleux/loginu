@@ -47,7 +47,7 @@ internal sealed record Ef6Target(string Config, string Bin, bool IsWeb)
 }
 
 /// <summary>
-/// `loggy-dotnet ef6 install` / `uninstall` : branche l'intercepteur EF6 de Loggy sur une
+/// `loggy-dotnet ef6 install` / `uninstall` : branche l'intercepteur EF6 de Loginu sur une
 /// application .NET Framework sans la recompiler. Copie Loggy.EntityFramework6.dll et
 /// Loggy.Sql.dll (sans autre dépendance) dans son dossier d'assemblies et déclare
 /// l'intercepteur dans son .config (section `entityFramework`), après une sauvegarde.
@@ -58,7 +58,7 @@ internal static class Ef6Installer
     /// <summary>Déclaration de la section, si EF6 est configuré par code : identique pour toutes les versions 6.x.</summary>
     private const string SectionType =
         "System.Data.Entity.Internal.ConfigFile.EntityFrameworkSection, EntityFramework, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089";
-    /// <summary>Fichiers copiés par Loggy, retirés à la désinstallation (et seulement eux).</summary>
+    /// <summary>Fichiers copiés par Loginu, retirés à la désinstallation (et seulement eux).</summary>
     private const string Marker = "loggy-ef6.txt";
     private static readonly string[] Files = ["Loggy.EntityFramework6.dll", "Loggy.Sql.dll"];
 
@@ -135,7 +135,7 @@ internal static class Ef6Installer
         Save(document, target.Config);
         report.Add(target.IsWeb
             ? "Le site redémarre de lui-même (web.config modifié)."
-            : "Relancez l'application pour que les requêtes arrivent dans Loggy.");
+            : "Relancez l'application pour que les requêtes arrivent dans Loginu.");
         return report;
     }
 
@@ -170,7 +170,7 @@ internal static class Ef6Installer
         }
         if (report.Count == 0)
         {
-            report.Add("Rien à retirer : Loggy n'était pas installé.");
+            report.Add("Rien à retirer : Loginu n'était pas installé.");
         }
         return report;
     }

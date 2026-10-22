@@ -7,7 +7,9 @@ import {
   Palette,
   BookOpen,
   Plug,
+  Sparkles,
 } from 'lucide-react';
+import { useOnboarding } from '../store/onboarding';
 import { useHelp } from '../store/help';
 import { useDotnet } from '../store/dotnet';
 import { Fragment, useState } from 'react';
@@ -38,7 +40,7 @@ export function EmptyState({ intoTab = false }: { intoTab?: boolean }) {
             setDragging(false);
           }}
         >
-          <img src="/loggy.svg" alt="" />
+          <img src="/loginu.svg" alt="" />
           <h1>{intoTab ? t('empty.emptyTab') : t('empty.title')}</h1>
           <p>{t('empty.text')}</p>
           <div className="empty-actions">
@@ -77,12 +79,20 @@ export function EmptyState({ intoTab = false }: { intoTab?: boolean }) {
             <Keys id="search" label={t('empty.shortcutSearch')} />
             <Keys id="settings" label={t('empty.shortcutSettings')} />
           </div>
-          <button
-            className="help-link empty-help"
-            onClick={() => useHelp.getState().show('overview')}
-          >
-            <BookOpen size={13} /> {t('empty.integrate')}
-          </button>
+          <div className="empty-links">
+            <button
+              className="help-link empty-help"
+              onClick={() => useOnboarding.getState().startTour()}
+            >
+              <Sparkles size={13} /> {t('empty.tour')}
+            </button>
+            <button
+              className="help-link empty-help"
+              onClick={() => useHelp.getState().show('overview')}
+            >
+              <BookOpen size={13} /> {t('empty.integrate')}
+            </button>
+          </div>
           {backend.kind === 'demo' && (
             <p style={{ fontSize: 12 }}>{t('empty.demo', { command: 'npm run app' })}</p>
           )}

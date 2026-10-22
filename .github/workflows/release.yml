@@ -3,7 +3,7 @@
 #    PR « chore(main): release x.y.z » (CHANGELOG + numéros de version) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
 # 3. les installateurs Windows, macOS et Linux sont alors construits et attachés, ainsi que
-#    le serveur Loggy (archives par système et image Docker sur GHCR).
+#    le serveur Loginu (archives par système et image Docker sur GHCR).
 name: Release
 
 on:
@@ -96,7 +96,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.release-please.outputs.tag_name }}
-          releaseName: 'Loggy ${{ needs.release-please.outputs.tag_name }}'
+          releaseName: 'Loginu ${{ needs.release-please.outputs.tag_name }}'
           releaseDraft: false
           args: ${{ matrix.args }}
 

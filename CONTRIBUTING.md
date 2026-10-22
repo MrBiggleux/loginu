@@ -1,4 +1,4 @@
-# Contribuer à Loggy
+# Contribuer à Loginu
 
 ## Mise en route
 

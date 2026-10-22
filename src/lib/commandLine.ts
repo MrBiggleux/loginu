@@ -1,4 +1,4 @@
-// Ligne de commande d'une application lancée par Loggy (assistant « Application .NET »).
+// Ligne de commande d'une application lancée par Loginu (assistant « Application .NET »).
 
 /** Arguments : séparés par des espaces, groupés par des guillemets (`--name "Mon API"`). */
 export const splitArgs = (text: string) =>

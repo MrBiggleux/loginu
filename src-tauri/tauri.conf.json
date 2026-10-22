@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Loggy",
+  "productName": "Loginu",
   "version": "../package.json",
   "identifier": "io.github.mrbiggleux.loggy",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Loggy",
+        "title": "Loginu",
         "width": 1320,
         "height": 820,
         "minWidth": 820,
@@ -34,7 +34,7 @@
       "resources/dotnet/": "dotnet/"
     },
     "shortDescription": "Lecteur de logs rapide",
-    "longDescription": "Loggy est un lecteur de logs multiplateforme : suivi en temps réel, filtres par colonne, recherche, colonnes regex et mise en forme conditionnelle.",
+    "longDescription": "Loginu est un lecteur de logs multiplateforme : suivi en temps réel, filtres par colonne, recherche, colonnes regex et mise en forme conditionnelle.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

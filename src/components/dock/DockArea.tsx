@@ -208,6 +208,33 @@ function PanelMenu({
   );
 }
 
+/** Place gardée par la grille quand on agrandit une zone : largeur, hauteur des lignes. */
+const KEEP_WIDTH = 240;
+const KEEP_HEIGHT = 90;
+
+/**
+ * Taille maximale de la zone : la sienne plus ce que la grille peut céder (elle garde de
+ * quoi afficher quelques colonnes ou lignes). Mesurée au début du glisser : pas de plafond
+ * fixe, un grand écran laisse un panneau Détail très large.
+ */
+function maxSize(side: DockSide, dock: HTMLElement) {
+  const size = (el: Element | null, vertical: boolean) =>
+    el ? (vertical ? el.getBoundingClientRect().height : el.getBoundingClientRect().width) : 0;
+  const own = size(dock, isHorizontal(side));
+  switch (side) {
+    case 'left':
+    case 'right':
+      return own + size(document.querySelector('.workspace .center'), false) - KEEP_WIDTH;
+    case 'bottom': {
+      const center = document.querySelector('.workspace .center');
+      const table = center?.querySelector('.table-wrap');
+      return own + (table ? size(table, true) : size(center, true) - own - 120) - KEEP_HEIGHT;
+    }
+    case 'footer':
+      return own + size(document.querySelector('.workspace-row'), true) - KEEP_HEIGHT * 2;
+  }
+}
+
 /** Poignée de redimensionnement de la zone, sur son bord intérieur. */
 function Resizer({ side }: { side: DockSide }) {
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -215,11 +242,14 @@ function Resizer({ side }: { side: DockSide }) {
     const horizontal = isHorizontal(side);
     const start = horizontal ? e.clientY : e.clientX;
     const startSize = useLayout.getState().areas[side].size;
+    const max = maxSize(side, e.currentTarget.parentElement!);
     const stop = beginDrag(e.currentTarget, horizontal ? 'row' : 'col');
 
     const move = (ev: PointerEvent) => {
       const delta = (horizontal ? ev.clientY : ev.clientX) - start;
-      useLayout.getState().resize(side, side === 'left' ? startSize + delta : startSize - delta);
+      useLayout
+        .getState()
+        .resize(side, side === 'left' ? startSize + delta : startSize - delta, max);
     };
     const up = () => {
       stop();

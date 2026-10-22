@@ -34,6 +34,7 @@ import { useSettings } from '../store/settings';
 import { useViews, type ViewTab } from '../store/views';
 import { Popover } from './Popover';
 import { Segmented } from './ui';
+import { useLiveVersion } from '../hooks/useLiveVersion';
 
 export function Toolbar({ tab }: { tab: ViewTab }) {
   const { toggleLive, setFollow, reload } = useViews.getState();
@@ -159,7 +160,8 @@ function LevelChips({ tab }: { tab: ViewTab }) {
   const hasLevel = tab.columns.some((c) => c.name === 'level');
   const filter = tab.query.filters.find((f) => f.group === LEVELS_GROUP);
   const selected = new Set(filter?.values ?? []);
-  const total = tab.stats.total;
+  // Nombres de toute la vue : relus quand elle grandit, au plus chaque seconde en direct.
+  const version = useLiveVersion(0, tab.stats.total, 1000);
 
   useEffect(() => {
     if (!hasLevel) return;
@@ -173,7 +175,7 @@ function LevelChips({ tab }: { tab: ViewTab }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [tab.id, hasLevel, total]);
+  }, [tab.id, hasLevel, version]);
 
   if (!hasLevel || levels.length === 0) return null;
 

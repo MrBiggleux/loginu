@@ -51,7 +51,7 @@ internal sealed record LaunchTarget(string FileName, IReadOnlyList<string> Argum
     public string Display => string.Join(' ', new[] { FileName }.Concat(Arguments).Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a));
 }
 
-/// <summary>Variables d'environnement qui branchent une application .NET sur Loggy, sans modifier son code.</summary>
+/// <summary>Variables d'environnement qui branchent une application .NET sur Loginu, sans modifier son code.</summary>
 internal static class LoggyEnvironment
 {
     public static SortedDictionary<string, string> Variables(Options options, string name)
@@ -73,7 +73,7 @@ internal static class LoggyEnvironment
         return variables;
     }
 
-    /// <summary>Les variables dans la syntaxe d'un shell, ou en JSON (`launchSettings.json`, Loggy).</summary>
+    /// <summary>Les variables dans la syntaxe d'un shell, ou en JSON (`launchSettings.json`, Loginu).</summary>
     public static string Format(SortedDictionary<string, string> variables, string shell) => shell switch
     {
         "powershell" or "pwsh" => string.Join(Environment.NewLine, variables.Select(v => $"$env:{v.Key} = \"{v.Value.Replace("\"", "`\"", StringComparison.Ordinal)}\"")),
@@ -87,12 +87,12 @@ internal static class LoggyEnvironment
 
 /// <summary>
 /// `loggy-dotnet run` : lance l'application avec le startup hook (requêtes SQL d'EF Core et
-/// d'EF6 vers Loggy), et au besoin envoie sa sortie console et son profil CPU. L'arrêt de
-/// loggy-dotnet (Ctrl+C, Loggy) arrête l'application.
+/// d'EF6 vers Loginu), et au besoin envoie sa sortie console et son profil CPU. L'arrêt de
+/// loggy-dotnet (Ctrl+C, Loginu) arrête l'application.
 /// </summary>
 internal sealed class Launcher(LaunchTarget target, SortedDictionary<string, string> variables, TextWriter output, TextWriter error)
 {
-    /// <summary>Lancé par Loggy : l'application n'hérite pas de l'entrée standard, qui sert de signal d'arrêt.</summary>
+    /// <summary>Lancé par Loginu : l'application n'hérite pas de l'entrée standard, qui sert de signal d'arrêt.</summary>
     public bool Attached { get; init; }
 
     public async Task<int> RunAsync(ISink? console, Func<int, CancellationToken, Task>? profile, CancellationToken stop)
@@ -153,7 +153,7 @@ internal sealed class Launcher(LaunchTarget target, SortedDictionary<string, str
 }
 
 /// <summary>
-/// Sortie console de l'application envoyée à Loggy, un évènement JSON par message : les
+/// Sortie console de l'application envoyée à Loginu, un évènement JSON par message : les
 /// lignes indentées (suite d'un message de la console ASP.NET Core, pile d'appels) sont
 /// rattachées au message précédent ; `info:`, `warn:`, `fail:`… donnent le niveau.
 /// </summary>

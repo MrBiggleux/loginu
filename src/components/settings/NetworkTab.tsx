@@ -7,6 +7,14 @@ import { Setting, Switch } from '../ui';
 
 const BUFFERS = [8, 32, 128, 512];
 
+/** Conseil selon l'erreur d'ouverture d'un port : déjà pris, ou réservé à l'administrateur. */
+function portHint(error: string) {
+  if (/in use|os error (48|98|10048)/i.test(error)) return 'ingest.portInUse' as const;
+  if (/permission denied|access|os error (13|10013)/i.test(error))
+    return 'ingest.portDenied' as const;
+  return null;
+}
+
 /** Réception de logs par le réseau : ports, accès distant, mémoire, exemples d'envoi. */
 export function NetworkTab() {
   const ingest = useSettings((s) => s.ingest);
@@ -68,10 +76,24 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
         <Setting title={t('ingest.enable')} desc={t('ingest.enableHint')}>
           <Switch on={ingest.enabled} onChange={(enabled) => update({ enabled })} />
         </Setting>
-        <p className={`ingest-status${status ? ' on' : ''}`}>
+        <p className={`ingest-status${status && addresses ? ' on' : ''}`}>
           <span className="live-dot live" />
-          {status ? t('ingest.listening', { addresses: addresses || '—' }) : t('ingest.stopped')}
+          {!status
+            ? t('ingest.stopped')
+            : addresses
+              ? t('ingest.listening', { addresses })
+              : t('ingest.noProtocol')}
         </p>
+        {status?.error && (
+          <div className="ingest-error" role="alert">
+            {status.error.split(' ; ').map((line) => (
+              <p key={line}>
+                {line}
+                {portHint(line) && <span className="hint">{t(portHint(line)!)}</span>}
+              </p>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="section">
@@ -147,7 +169,7 @@ builder.Services.AddOpenTelemetry()
         .AddOtlpExporter(o => o.Endpoint = new Uri("${otlp}/v1/logs")));
 
 <!-- log4net -->
-<appender name="Loggy" type="log4net.Appender.UdpAppender">
+<appender name="Loginu" type="log4net.Appender.UdpAppender">
   <remoteAddress value="127.0.0.1" />
   <remotePort value="${udpPort}" />
   <layout type="log4net.Layout.XmlLayoutSchemaLog4j" />
@@ -157,7 +179,7 @@ builder.Services.AddOpenTelemetry()
 *.* @@<adresse de ce poste>:${syslogPort}
 
 # Test depuis Linux
-logger -n <adresse de ce poste> -P ${syslogPort} -T --rfc5424 "Bonjour Loggy"`}</pre>
+logger -n <adresse de ce poste> -P ${syslogPort} -T --rfc5424 "Bonjour Loginu"`}</pre>
       </section>
     </>
   );

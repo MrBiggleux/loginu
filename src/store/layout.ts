@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 /** Panneaux disponibles (voir components/dock/panels.tsx). */
-export type PanelId = 'sources' | 'detail' | 'stats' | 'trace' | 'profile';
+export type PanelId = 'sources' | 'detail' | 'stats' | 'trace' | 'profile' | 'bookmarks';
 /**
  * Zones d'ancrage : à gauche, à droite, sous la grille (`bottom`, largeur partagée avec la
  * grille, entre les zones latérales) et en bas de la fenêtre (`footer`, toute la largeur,
@@ -10,7 +10,7 @@ export type PanelId = 'sources' | 'detail' | 'stats' | 'trace' | 'profile';
  */
 export type DockSide = 'left' | 'right' | 'bottom' | 'footer';
 
-export const PANEL_IDS: PanelId[] = ['sources', 'detail', 'stats', 'trace', 'profile'];
+export const PANEL_IDS: PanelId[] = ['sources', 'detail', 'stats', 'trace', 'profile', 'bookmarks'];
 export const DOCK_SIDES: DockSide[] = ['left', 'right', 'bottom', 'footer'];
 
 /** Zones du bas : groupes côte à côte, taille = hauteur. */
@@ -80,7 +80,11 @@ interface LayoutState {
   /** Masque un groupe (les autres groupes de la zone restent affichés). */
   hideGroup: (side: DockSide, group: number) => void;
   move: (panel: PanelId, target: DropTarget) => void;
-  resize: (side: DockSide, size: number) => void;
+  /**
+   * Taille d'une zone : au moins sa taille minimale, au plus `max` (la place que la grille
+   * peut céder, mesurée par la poignée ; pas de plafond fixe pour les grands écrans).
+   */
+  resize: (side: DockSide, size: number, max?: number) => void;
   /** Répartit la place entre deux groupes voisins : `ratio` revient au premier. */
   resizeGroups: (side: DockSide, first: number, second: number, ratio: number) => void;
   setDetailSplit: (layout: DetailLayout, ratio: number) => void;
@@ -88,11 +92,12 @@ interface LayoutState {
   reset: () => void;
 }
 
-export const SIZE_LIMITS: Record<DockSide, [number, number]> = {
-  left: [200, 720],
-  right: [200, 720],
-  bottom: [110, 900],
-  footer: [110, 900],
+/** Taille minimale d'une zone ; la maximale dépend de la fenêtre (voir `resize`). */
+export const MIN_SIZES: Record<DockSide, number> = {
+  left: 200,
+  right: 200,
+  bottom: 110,
+  footer: 110,
 };
 
 /** Part minimale d'un groupe quand on répartit la place entre deux groupes voisins. */
@@ -107,7 +112,8 @@ const group = (panels: PanelId[], open = true): DockGroup => ({
 
 const defaultAreas = (): Areas => ({
   left: { groups: [group(['sources'])], size: 300 },
-  right: { groups: [group(['stats'], false)], size: 340 },
+  // Signets : en onglet à côté des statistiques.
+  right: { groups: [group(['stats', 'bookmarks'], false)], size: 340 },
   bottom: { groups: [group(['detail', 'trace'], false)], size: 250 },
   // Profil : le flame graph a besoin de largeur.
   footer: { groups: [group(['profile'], false)], size: 280 },
@@ -254,13 +260,11 @@ export const useLayout = create<LayoutState>()(
 
         move: (panel, target) => set((s) => ({ areas: movePanel(s.areas, panel, target) })),
 
-        resize(side, size) {
-          const [min, max] = SIZE_LIMITS[side];
+        resize(side, size, max = Infinity) {
+          const min = MIN_SIZES[side];
+          const clamped = Math.max(min, Math.min(Math.max(min, max), size));
           set((s) => ({
-            areas: {
-              ...s.areas,
-              [side]: { ...s.areas[side], size: Math.round(Math.min(max, Math.max(min, size))) },
-            },
+            areas: { ...s.areas, [side]: { ...s.areas[side], size: Math.round(clamped) } },
           }));
         },
 

@@ -1,17 +1,17 @@
-# Compagnons .NET de Loggy
+# Compagnons .NET de Loginu
 
-Outils et bibliothèques .NET qui envoient à Loggy ce que les fichiers de log ne disent pas.
+Outils et bibliothèques .NET qui envoient à Loginu ce que les fichiers de log ne disent pas.
 
-| Projet                                                           | Rôle                                                                    |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [`src/Loggy.Profiler`](src/Loggy.Profiler)                       | `loggy-dotnet` : profileur en direct (EventPipe), `run`, `env`, `ef6`   |
-| [`src/Loggy.StartupHook`](src/Loggy.StartupHook)                 | Startup hook : requêtes EF Core et EF6 d'une application, sans son code |
-| [`src/Loggy.EntityFrameworkCore`](src/Loggy.EntityFrameworkCore) | Requêtes SQL d'EF Core envoyées à Loggy (intercepteur)                  |
-| [`src/Loggy.EntityFramework6`](src/Loggy.EntityFramework6)       | Requêtes SQL d'EF6 (.NET Framework 4.6.2 et plus, et .NET)              |
-| [`src/Loggy.Sql`](src/Loggy.Sql)                                 | Cœur commun (sans dépendance) : évènement SQL, masquage, envoi          |
+| Projet                                                           | Rôle                                                                         |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`src/Loggy.Profiler`](src/Loggy.Profiler)                       | `loggy-dotnet` : profileur en direct (EventPipe), `run`, `env`, `ef6`, `sql` |
+| [`src/Loggy.StartupHook`](src/Loggy.StartupHook)                 | Startup hook : requêtes EF Core et EF6 d'une application, sans son code      |
+| [`src/Loggy.EntityFrameworkCore`](src/Loggy.EntityFrameworkCore) | Requêtes SQL d'EF Core envoyées à Loginu (intercepteur)                      |
+| [`src/Loggy.EntityFramework6`](src/Loggy.EntityFramework6)       | Requêtes SQL d'EF6 (.NET Framework 4.6.2 et plus, et .NET)                   |
+| [`src/Loggy.Sql`](src/Loggy.Sql)                                 | Cœur commun (sans dépendance) : évènement SQL, masquage, envoi               |
 
 Le compagnon est livré avec l'application de bureau (ressources `dotnet/`) : la machine n'a
-besoin que du runtime .NET 8 ou plus, et Loggy exécute lui-même ses commandes (assistant
+besoin que du runtime .NET 8 ou plus, et Loginu exécute lui-même ses commandes (assistant
 **Application .NET**, profileur). Pour le développement : SDK .NET 8. Vérifications :
 
 ```bash
@@ -23,14 +23,14 @@ dotnet test dotnet/Loggy.sln
 S'attache à un processus .NET Core 3 et plus par son port de diagnostic (même utilisateur, sans
 droits d'administrateur), active l'échantillonnage (`Microsoft-DotNETCore-SampleProfiler` :
 la pile de chaque thread environ toutes les millisecondes) et envoie les piles à la réception
-HTTP de Loggy (`POST /ingest/{source}`), où le panneau **Profil** en montre le flame graph.
+HTTP de Loginu (`POST /ingest/{source}`), où le panneau **Profil** en montre le flame graph.
 
 ```bash
 dotnet pack dotnet/src/Loggy.Profiler -c Release
 dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg
 
 loggy-dotnet ps                                   # processus .NET de l'utilisateur
-loggy-dotnet profile --pid 1234                   # vers Loggy (http://localhost:5341)
+loggy-dotnet profile --pid 1234                   # vers Loginu (http://localhost:5341)
 loggy-dotnet profile --pid 1234 --loggy http://srv-logs:5341 --token …
 loggy-dotnet profile --pid 1234 --output profil.jsonl --duration 30
 ```
@@ -53,14 +53,14 @@ est lue, cumulée par 100 ms, thread et pile, puis envoyée : une ligne JSON par
 - Les threads en attente (verrous, E/S, pool inoccupé) sont ignorés par défaut : `--waits` les
   garde, pour le temps d'une requête plutôt que celui du processeur.
 - .NET Framework n'a pas d'EventPipe : il faudrait ETW (comme PerfView), avec des droits
-  élevés. En attendant, un profil PerfView converti en speedscope s'ouvre dans Loggy.
+  élevés. En attendant, un profil PerfView converti en speedscope s'ouvre dans Loginu.
 
-## Entity Framework : les requêtes SQL dans Loggy
+## Entity Framework : les requêtes SQL dans Loginu
 
 Successeur moderne d'[EFlogger](https://github.com/Diaver/EFlogger) : chaque commande devient un
 évènement — texte SQL, paramètres, durée, lignes lues ou modifiées, erreur, DbContext,
 origine (requête LINQ, `SaveChanges`…) et activité en cours (`traceId`, `spanId`) — envoyé à
-Loggy en arrière-plan. Trois façons de le brancher, de la plus simple à la plus explicite.
+Loginu en arrière-plan. Trois façons de le brancher, de la plus simple à la plus explicite.
 
 ### 1. Sans code : `loggy-dotnet run` (.NET 6 et plus)
 
@@ -69,7 +69,7 @@ loggy-dotnet run src/Acme.Api                      # projet (dotnet run) : requ�
 loggy-dotnet run bin/Release/net8.0/Acme.Api.dll --console --profile -- --urls http://localhost:5000
 ```
 
-L'application démarre avec le startup hook de Loggy (`DOTNET_STARTUP_HOOKS`) : il écoute le
+L'application démarre avec le startup hook de Loginu (`DOTNET_STARTUP_HOOKS`) : il écoute le
 DiagnosticListener d'EF Core (toutes versions, sans référence à EF Core) et installe
 l'intercepteur d'EF6 au chargement d'EF6. `--console` envoie aussi la sortie console
 (`console-<application>`, messages multi-lignes de la console ASP.NET Core regroupés, niveau
@@ -126,16 +126,16 @@ Options (`LoggySqlOptions`, ou variables d'environnement pour les branchements s
 `LOGGY_URL`, `LOGGY_TOKEN`, `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`,
 `LOGGY_SQL_VALUES=false`) :
 
-| Option                                          | Rôle                                                                                                  |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `LoggyUrl`, `Token`, `Source`                   | Réception HTTP de Loggy (bureau ou `loggy-server`), jeton, nom du flux (`sql-<programme>`)            |
-| `FilePath`                                      | Fichier JSON lignes, en plus ou à la place du HTTP                                                    |
-| `SlowQueryThreshold`                            | Au-delà (500 ms), la requête est en avertissement                                                     |
-| `IncludeParameterValues`, `SensitiveParameters` | Valeurs des paramètres ; noms masqués (`password`, `token`, `key`…)                                   |
-| `QueueCapacity`, `FlushInterval`                | File d'envoi bornée (les plus anciens sont abandonnés si Loggy est injoignable), envoi chaque seconde |
-| `Filter`                                        | Ignore des requêtes                                                                                   |
+| Option                                          | Rôle                                                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `LoggyUrl`, `Token`, `Source`                   | Réception HTTP de Loginu (bureau ou `loggy-server`), jeton, nom du flux (`sql-<programme>`)            |
+| `FilePath`                                      | Fichier JSON lignes, en plus ou à la place du HTTP                                                     |
+| `SlowQueryThreshold`                            | Au-delà (500 ms), la requête est en avertissement                                                      |
+| `IncludeParameterValues`, `SensitiveParameters` | Valeurs des paramètres ; noms masqués (`password`, `token`, `key`…)                                    |
+| `QueueCapacity`, `FlushInterval`                | File d'envoi bornée (les plus anciens sont abandonnés si Loginu est injoignable), envoi chaque seconde |
+| `Filter`                                        | Ignore des requêtes                                                                                    |
 
-Chaque requête est une ligne JSON aux champs déjà connus de Loggy : `duration` (barre et règle
+Chaque requête est une ligne JSON aux champs déjà connus de Loginu : `duration` (barre et règle
 « lents »), `operation` = `db`, `type` = `sql`, `rows`, `context`, `commandSource`,
 `parameters` (colonnes `parameters:@nom`), `traceId` / `spanId` (corrélation avec la trace et
 les logs). Dans le panneau Détail, la requête est mise en forme et colorée. Exemple :
@@ -144,3 +144,34 @@ les logs). Dans le panneau Détail, la requête est mise en forme et colorée. E
 **EF Core** : une lecture est envoyée à la fermeture de son lecteur, avec le nombre de lignes
 lues et la durée totale (exécution et lecture). **EF6** ne signale pas cette fermeture : la
 durée s'arrête au début du résultat, sans le nombre de lignes lues.
+
+## `loggy-dotnet sql` : exécuter une requête des logs
+
+Utilisé par le panneau Détail de Loginu (**Exécuter…**) : la demande arrive en JSON sur l'entrée
+standard (jamais sur la ligne de commande, mot de passe compris), le résultat sort en JSON.
+Pilotes 100 % managés : `Microsoft.Data.SqlClient` (SQL Server), `Npgsql` (PostgreSQL),
+`Oracle.ManagedDataAccess.Core` (Oracle), sans client à installer.
+
+```json
+{
+  "provider": "postgres",
+  "connectionString": "Host=localhost;Database=shop;Username=app",
+  "password": "…",
+  "sql": "SELECT * FROM orders WHERE id = @id",
+  "parameters": [{ "name": "@id", "value": "5" }],
+  "maxRows": 500,
+  "timeout": 30,
+  "rollback": true
+}
+```
+
+Réponse : `results` (colonnes, lignes, `truncated`), `recordsAffected`, `durationMs`,
+`rolledBack`, `messages` (PRINT, NOTICE), ou `error`. `"test": true` ouvre seulement la
+connexion (`serverVersion`, `database`). `"explain": "plan"` renvoie le plan estimé, et
+`"explain": "analyze"` le plan réel (la requête est exécutée), en arbre commun aux trois bases
+(`plan.nodes` : opération, objet, conditions, lignes estimées et réelles, coût et temps
+cumulés, alertes) avec le plan d'origine (`plan.raw` : JSON de PostgreSQL, XML de SQL Server,
+texte de `DBMS_XPLAN` pour Oracle). Les valeurs viennent d'un log, donc du texte :
+PostgreSQL déduit leur type de la requête, SQL Server convertit selon la colonne comparée,
+Oracle reçoit les dates ISO en dates ; `NULL` donne une valeur nulle. `rollback` (par défaut)
+exécute dans une transaction annulée.

@@ -82,7 +82,8 @@ export const fr = {
 
   empty: {
     title: 'Ouvrez un ou plusieurs fichiers de log',
-    integrate: 'Comment envoyer les logs de vos applications à Loggy ?',
+    integrate: 'Comment envoyer les logs de vos applications à Loginu ?',
+    tour: 'Prise en main rapide',
     emptyTab: 'Onglet vide',
     text: 'Glissez-déposez vos fichiers ou dossiers ici, ou utilisez les boutons ci-dessous. Un dossier est suivi : ses nouveaux fichiers de log sont ajoutés automatiquement. Plusieurs fichiers ouverts ensemble sont fusionnés dans une même vue, triés par heure : idéal pour voir comment vos applications ont réagi autour d’un même évènement.',
     choose: 'Choisir des fichiers',
@@ -109,7 +110,7 @@ export const fr = {
     close: 'Fermer l’espace de travail',
     hint: 'Onglets, groupes, sources, formats, décalages, filtres et regroupements. Les chemins sont relatifs au fichier : il se partage avec l’équipe.',
     saved: 'Espace de travail enregistré : {name}',
-    invalid: '{name} n’est pas un espace de travail Loggy',
+    invalid: '{name} n’est pas un espace de travail Loginu',
     missing: { one: 'Introuvable : {paths}', other: '{count} chemins introuvables : {paths}' },
     favorites: 'Favoris',
     pin: 'Ajouter aux favoris',
@@ -130,9 +131,9 @@ export const fr = {
   ingest: {
     tab: 'Réception réseau',
     title: 'Recevoir des logs par le réseau',
-    hint: 'Les applications envoient leurs logs à Loggy, sans fichier : chaque émetteur devient un flux, à ouvrir dans une vue comme un fichier (et à fusionner avec des fichiers locaux).',
+    hint: 'Les applications envoient leurs logs à Loginu, sans fichier : chaque émetteur devient un flux, à ouvrir dans une vue comme un fichier (et à fusionner avec des fichiers locaux).',
     enable: 'Activer la réception',
-    enableHint: 'Écoute tant que Loggy est ouvert.',
+    enableHint: 'Écoute tant que Loginu est ouvert.',
     http: 'HTTP',
     httpHint:
       'POST /ingest (JSON, lignes JSON, tableaux) et /api/events/raw, compatible avec le sink Seq de Serilog.',
@@ -152,6 +153,11 @@ export const fr = {
     bufferHint: 'Au-delà, les évènements les plus anciens du flux sont oubliés.',
     listening: 'À l’écoute : {addresses}',
     stopped: 'Réception désactivée',
+    noProtocol: 'Aucun protocole activé',
+    portInUse:
+      'Ce port est déjà utilisé par un autre programme (une autre instance de Loginu, Seq…) : fermez-le ou choisissez un autre port.',
+    portDenied:
+      'Les ports inférieurs à 1024 demandent des droits d’administrateur : choisissez un port au-dessus (5514 pour syslog, par exemple).',
     examples: 'Exemples',
     guides: 'Guides d’intégration par technologie (Serilog, NLog, OpenTelemetry, syslog…)',
     streams: 'Flux reçus',
@@ -163,12 +169,12 @@ export const fr = {
     remove: 'Oublier ce flux',
     live: 'reçoit des évènements',
     server:
-      'La réception est assurée par le serveur Loggy : HTTP sur {http}, OpenTelemetry sur {otlp}, UDP {udp}, syslog {syslog}.',
+      'La réception est assurée par le serveur Loginu : HTTP sur {http}, OpenTelemetry sur {otlp}, UDP {udp}, syslog {syslog}.',
     serverNoUdp: 'non activé (option --udp)',
     serverNoSyslog: 'non activé (option --syslog)',
   },
 
-  /** Navigateur de fichiers du serveur Loggy (mode serveur). */
+  /** Navigateur de fichiers du serveur Loginu (mode serveur). */
   browser: {
     files: 'Ouvrir des fichiers du serveur',
     folder: 'Suivre un dossier du serveur',
@@ -183,7 +189,7 @@ export const fr = {
       workspace: 'Ouvrir',
       save: 'Enregistrer',
     },
-    server: 'Serveur Loggy {version}',
+    server: 'Serveur Loginu {version}',
   },
 
   /** Ouvertures longues : indicateur d'avancement. */
@@ -208,7 +214,7 @@ export const fr = {
   },
 
   crash: {
-    app: 'Loggy a rencontré une erreur',
+    app: 'Loginu a rencontré une erreur',
     help: 'L’aide n’a pas pu s’afficher',
     view: 'Cette vue n’a pas pu s’afficher',
     hint: 'Le reste de l’application fonctionne. Copiez le détail pour signaler le problème.',
@@ -292,6 +298,28 @@ export const fr = {
     show: 'Afficher « {column} »',
     resizeHint: 'Glisser pour redimensionner, double-clic pour ajuster au contenu',
     menuHint: 'Clic droit : options de la colonne',
+    sortHint: 'Clic : trier (un second clic inverse l’ordre)',
+    moveHint: 'Glisser : déplacer la colonne',
+    moveLeft: 'Déplacer vers la gauche',
+    moveRight: 'Déplacer vers la droite',
+    resetOrder: 'Ordre des colonnes par défaut',
+    sortTimeHint: 'Clic : ordre chronologique, croissant ou décroissant',
+    sortedAsc: 'Tri croissant',
+    sortedDesc: 'Tri décroissant',
+    sortAsc: 'Trier par ordre croissant',
+    sortDesc: 'Trier par ordre décroissant',
+    sortOldest: 'Plus anciens en haut',
+    sortNewest: 'Plus récents en haut',
+    sortReset: 'Ordre par défaut',
+    sortGroupedHint:
+      'Vue groupée : les lignes de chaque groupe restent dans l’ordre chronologique.',
+    pick: 'Choisir les colonnes…',
+    pickTitle: 'Colonnes affichées ({shown} sur {total})',
+    pickSearch: 'Rechercher une colonne…',
+    pickNone: 'Aucune colonne ne correspond.',
+    pickShowAll: 'Tout afficher',
+    pickShowMatches: 'Afficher les colonnes trouvées',
+    pickSettings: 'Réglages des colonnes',
   },
 
   table: {
@@ -328,6 +356,131 @@ export const fr = {
     scopeSelection: 'Lignes sélectionnées ({events})',
     action: 'Exporter…',
     done: { one: '{count} évènement exporté', other: '{count} évènements exportés' },
+  },
+
+  notifications: {
+    title: 'Notifications',
+    openUnread: { one: '{count} notification non lue', other: '{count} notifications non lues' },
+    all: 'Toutes',
+    errors: 'Erreurs',
+    markRead: 'Tout marquer comme lu',
+    clear: 'Effacer l’historique',
+    empty:
+      'Aucune notification pour le moment. Les erreurs et les évènements de Loginu (réception réseau, nouveaux flux, applications .NET) s’afficheront ici.',
+    emptyErrors: 'Aucune erreur. Tout va bien.',
+    copy: 'Copier le message',
+    remove: 'Retirer',
+    justNow: 'à l’instant',
+    repeated: { one: '{count} fois', other: '{count} fois' },
+    sources: {
+      app: 'Loginu',
+      ingest: 'Réception réseau',
+      stream: 'Flux reçus',
+      dotnet: 'Application .NET',
+      sql: 'Requête SQL',
+    },
+    ingestStarted: 'Réception réseau démarrée : {addresses}',
+    ingestRestarted: 'Réception réseau redémarrée : {addresses}',
+    ingestStopped: 'Réception réseau arrêtée',
+    newStream: 'Nouveau flux reçu : {name} ({protocol})',
+    newStreamFrom: 'Nouveau flux reçu : {name} ({protocol}, depuis {remote})',
+    launchStarted: 'Application .NET lancée : {name}',
+    launchStopped: 'Application .NET arrêtée : {name}',
+    launchStoppedWith: 'Application .NET arrêtée : {name} — {message}',
+    profilerStarted: 'Profilage démarré : {name} ({pid})',
+    profilerStopped: 'Profilage arrêté : {name}',
+    profilerStoppedWith: 'Profilage arrêté : {name} — {message}',
+    sqlFailed: 'Requête SQL en erreur sur « {connection} » : {message}',
+  },
+
+  sql: {
+    plan: {
+      button: 'Plan…',
+      explain: 'Plan estimé',
+      analyze: 'Plan réel',
+      estimatedHint: 'Plan d’exécution prévu par la base, sans exécuter la requête (EXPLAIN)',
+      analyzeHint:
+        'Exécute la requête pour mesurer chaque opération (EXPLAIN ANALYZE, STATISTICS XML) ; annulée par ROLLBACK si la case est cochée',
+      estimated: 'Plan estimé',
+      actual: 'Plan réel',
+      planning: 'planification {ms} ms',
+      execution: 'exécution {ms} ms',
+      operations: { one: '{count} opération', other: '{count} opérations' },
+      raw: 'Plan brut',
+      copy: 'Copier le plan',
+      operation: 'Opération',
+      selfTime: 'Temps propre',
+      selfCost: 'Coût propre',
+      rows: 'Lignes',
+      time: 'Temps',
+      cost: 'Coût',
+      expand: 'Déplier',
+      collapse: 'Replier',
+      hottest: 'Opération la plus coûteuse',
+      misestimate: 'Estimation éloignée de la réalité (×{factor})',
+      estimatedRows: 'Lignes estimées',
+      actualRows: 'Lignes réelles',
+      loops: 'Exécutions',
+    },
+    runButton: 'Exécuter…',
+    runTitle: 'Exécuter la requête',
+    runHint:
+      'Sur une base SQL Server, PostgreSQL ou Oracle, avec les valeurs des paramètres de l’évènement',
+    copyWithValues: 'Copier avec les valeurs des paramètres',
+    connection: 'Connexion',
+    ownConnections: 'Connexions de Loginu',
+    datanuki: {
+      group: 'Connexions de Datanuki',
+      title: 'Connexions de Datanuki',
+      enable: 'Proposer les connexions de Datanuki',
+      hint: 'Les connexions enregistrées dans Datanuki sont proposées pour exécuter les requêtes, sans les ressaisir. Elles sont lues, jamais modifiées : on les gère dans Datanuki. Leurs mots de passe restent dans le trousseau du système et ne sont lus qu’au moment d’exécuter.',
+      refresh: 'Relire les connexions de Datanuki',
+      notFound:
+        'Datanuki n’est pas installé sur ce poste, ou n’a encore aucune connexion enregistrée.',
+      empty: 'Aucune connexion enregistrée dans Datanuki.',
+      keyring: 'trousseau',
+      keyringHint: 'Mot de passe enregistré par Datanuki dans le trousseau du système',
+      unsupported:
+        'Base {kind} : Loginu exécute les requêtes sur SQL Server, PostgreSQL et Oracle.',
+    },
+    manage: 'Gérer les connexions',
+    query: 'Requête',
+    parameters: 'Paramètres',
+    parameterHint: 'Valeur (NULL : valeur nulle)',
+    positional:
+      'Les paramètres « ? » (JDBC, Hibernate) ne peuvent pas être liés : remplacez-les par des valeurs ou des noms.',
+    rollback: 'Annuler les modifications (ROLLBACK)',
+    maxRows: 'Lignes au plus',
+    run: 'Exécuter',
+    runWrite: 'Exécuter et valider',
+    writeWarning:
+      'Cette requête modifie des données, et ses modifications seront validées sur la base.',
+    rows: { one: '{count} ligne', other: '{count} lignes' },
+    affected: { one: '{count} ligne modifiée', other: '{count} lignes modifiées' },
+    truncated: 'suivantes non lues',
+    rolledBack: 'annulée (ROLLBACK)',
+    resultSet: 'Résultat {index}',
+    copyResults: 'Copier (tableur)',
+    noConnectionRun:
+      'Aucune base n’est configurée. Ajoutez une connexion pour exécuter les requêtes des logs.',
+    passwordMissing: 'Pas de mot de passe pour cette connexion : saisissez-le s’il est demandé.',
+    settingsTitle: 'Connexions aux bases de données',
+    settingsHint:
+      'Pour exécuter les requêtes SQL trouvées dans les logs (panneau Détail → Exécuter…). L’exécution passe par le compagnon .NET de Loginu (runtime .NET 8 ou plus récent).',
+    learnMore: 'En savoir plus',
+    noConnection: 'Aucune connexion pour le moment.',
+    addConnection: 'Ajouter une connexion',
+    newConnection: 'Base {count}',
+    unnamed: 'Sans nom',
+    provider: 'Base',
+    connectionString: 'Chaîne de connexion (ADO.NET)',
+    password: 'Mot de passe',
+    passwordHint: 'Si la base en demande un',
+    remember: 'Mémoriser le mot de passe',
+    rememberHint:
+      'En clair, dans les réglages de ce poste. Sinon, il est oublié à la fermeture de Loginu.',
+    test: 'Tester la connexion',
+    testOk: 'Connecté : {version} ({database})',
   },
 
   detail: {
@@ -387,6 +540,38 @@ export const fr = {
     stats: 'Statistiques',
     trace: 'Trace',
     profile: 'Profil',
+    bookmarks: 'Signets',
+  },
+
+  bookmarks: {
+    count: { one: '{count} signet', other: '{count} signets' },
+    empty:
+      'Aucun signet. Cliquez dans la marge des numéros de ligne, ou {mod}+F2 sur la ligne sélectionnée, pour en poser un.',
+    add: 'Signet sur la ligne sélectionnée ({mod}+F2)',
+    toggle: 'Poser ou retirer un signet ({mod}+F2)',
+    gutter: 'Clic : poser ou retirer un signet',
+    addHere: 'Poser un signet sur cette ligne',
+    removeHere: 'Retirer le signet de cette ligne',
+    next: 'Signet suivant (F2)',
+    previous: 'Signet précédent (Maj+F2)',
+    clear: 'Retirer tous les signets',
+    remove: 'Retirer le signet',
+    color: 'Couleur du signet',
+    goHint: 'Clic : aller à la ligne. Double-clic : renommer.',
+    addNote: 'Ajouter une note',
+    notePlaceholder: 'Note…',
+    filtered: 'masqué',
+    hidden: 'Cette ligne est masquée par les filtres de la vue.',
+    allHidden: 'Tous les signets sont masqués par les filtres de la vue.',
+    missing: 'La ligne de ce signet n’est plus dans la vue (fichier fermé ou réécrit).',
+    errorsToggle: 'Erreurs dans les signets : les lister ici et les parcourir avec F2',
+    errors: 'Erreurs',
+    none: 'Aucun signet posé.',
+    noErrors: 'Aucune erreur dans la vue.',
+    moreErrors:
+      'Les {shown} premières dans l’ordre de la grille, sur {total} : F2 les parcourt toutes.',
+    goError: 'Clic : aller à cette erreur, dans son contexte',
+    pin: 'En faire un signet',
   },
 
   profiler: {
@@ -405,13 +590,13 @@ export const fr = {
     path: 'ou indiquez son chemin',
   },
 
-  /** Assistant « Application .NET » : lancer avec Loggy, variables, EF6 (.NET Framework). */
+  /** Assistant « Application .NET » : lancer avec Loginu, variables, EF6 (.NET Framework). */
   dotnet: {
     button: 'Application .NET',
     hint: 'Requêtes SQL d’Entity Framework, console et profil d’une application .NET, sans modifier son code',
     title: 'Brancher une application .NET',
     subtitle:
-      'Loggy exécute les commandes pour vous : rien à installer dans l’application, rien à coder.',
+      'Loginu exécute les commandes pour vous : rien à installer dans l’application, rien à coder.',
     tabs: {
       launch: 'Lancer',
       env: 'Visual Studio, IIS, service',
@@ -419,7 +604,7 @@ export const fr = {
     },
     launch: {
       intro:
-        'Choisissez le projet, la DLL ou l’exécutable d’une application .NET 6 ou plus : Loggy la lance avec son startup hook, et ses requêtes EF Core et EF6 arrivent dans un flux.',
+        'Choisissez le projet, la DLL ou l’exécutable d’une application .NET 6 ou plus : Loginu la lance avec son startup hook, et ses requêtes EF Core et EF6 arrivent dans un flux.',
       target: 'Application',
       placeholder: 'C:\\src\\MonApi\\MonApi.csproj',
       file: 'Fichier…',
@@ -430,7 +615,7 @@ export const fr = {
       consoleHint: 'Les messages de la console, dans leur propre flux',
       profile: 'Profil CPU',
       profileHint: 'Flame graph en direct (DLL ou exécutable compilé)',
-      start: 'Lancer avec Loggy',
+      start: 'Lancer avec Loginu',
       started: '{name} lancé : ses requêtes SQL s’ouvrent dès la première.',
       running: 'Applications lancées',
       stop: 'Arrêter',
@@ -439,7 +624,7 @@ export const fr = {
     },
     env: {
       intro:
-        'Application lancée ailleurs (Visual Studio, IIS, service Windows, conteneur) : posez ces variables d’environnement et relancez-la. Le startup hook livré avec Loggy fait le reste.',
+        'Application lancée ailleurs (Visual Studio, IIS, service Windows, conteneur) : posez ces variables d’environnement et relancez-la. Le startup hook livré avec Loginu fait le reste.',
       shell: 'Format',
       copy: 'Copier',
       copied: 'Copié dans le presse-papiers',
@@ -447,7 +632,7 @@ export const fr = {
     },
     ef6: {
       intro:
-        'Application .NET Framework avec EF6 : Loggy copie deux DLL (sans dépendance) dans son dossier bin et déclare l’intercepteur dans son web.config ou .exe.config, après une sauvegarde.',
+        'Application .NET Framework avec EF6 : Loginu copie deux DLL (sans dépendance) dans son dossier bin et déclare l’intercepteur dans son web.config ou .exe.config, après une sauvegarde.',
       target: 'Site ou application',
       placeholder: 'C:\\inetpub\\MonSite',
       dryRun: 'Simuler',
@@ -467,6 +652,8 @@ export const fr = {
     flame: 'Flame graph',
     tree: 'Arbre d’appels',
     endpoints: 'Endpoints',
+    moreEndpoints:
+      'Les {shown} endpoints les plus coûteux (durée totale), sur {total} : des noms de spans variables en créent un par appel.',
     modeSpans: 'Traces',
     modeSamples: 'CPU',
     search: 'Rechercher…',
@@ -592,6 +779,9 @@ export const fr = {
     share: '{percent} des évènements',
     period: 'Période',
     noTime: 'Sans horodatage',
+    summary: 'Résumé',
+    collapse: 'Replier la section',
+    expand: 'Déplier la section',
     timeline: 'Chronologie',
     perStep: 'par {step}',
     timelineHint: 'Cliquez sur une barre, ou glissez sur plusieurs, pour filtrer cette période.',
@@ -614,6 +804,7 @@ export const fr = {
       rules: 'Mise en forme',
       formats: 'Formats et colonnes regex',
       columns: 'Colonnes affichées',
+      sql: 'Bases de données',
     },
     language: {
       title: 'Langue',
@@ -636,10 +827,10 @@ export const fr = {
       syntaxHint:
         'Dans le panneau Détail : JSON, piles d’appels, exceptions, nombres, identifiants, chemins et URL.',
       palettes: {
-        'loggy-dark': 'Loggy sombre',
+        'loggy-dark': 'Loginu sombre',
         'solarized-dark': 'Solarized sombre',
         'github-dark': 'GitHub sombre',
-        'loggy-light': 'Loggy clair',
+        'loggy-light': 'Loginu clair',
         'intellij-light': 'IntelliJ clair',
         'github-light': 'GitHub clair',
         'solarized-light': 'Solarized clair',
@@ -657,6 +848,12 @@ export const fr = {
       lineNumbers: 'Numéros de ligne',
       animations: 'Animations',
       animationsHint: 'Apparition des nouvelles lignes, transitions des panneaux',
+      newestFirst: 'Plus récents en haut',
+      errorBookmarks: 'Erreurs dans les signets',
+      errorBookmarksHint:
+        'Signets automatiques : les erreurs de la vue sont listées dans le panneau Signets et parcourues avec F2 / Maj+F2, sans filtrer la grille. Leur contexte reste visible.',
+      newestFirstHint:
+        'Ordre des nouveaux onglets : les dernières lignes arrivent en haut de la grille, y compris en mode Suivre. Un clic sur un en-tête trie autrement.',
     },
     fonts: {
       system: 'Système (monospace)',
@@ -734,7 +931,7 @@ export const fr = {
     },
     formats: {
       title: 'Formats de fichiers',
-      hint: 'À l’ouverture, Loggy détecte le format de chaque fichier parmi ces profils (à score égal, le premier de la liste l’emporte). Pour le format texte, les groupes nommés du motif (?<nom>…) deviennent des colonnes. Les colonnes regex extraient une valeur de l’évènement complet ou d’une autre colonne : groupe value, sinon premier groupe, sinon la correspondance entière.',
+      hint: 'À l’ouverture, Loginu détecte le format de chaque fichier parmi ces profils (à score égal, le premier de la liste l’emporte). Pour le format texte, les groupes nommés du motif (?<nom>…) deviennent des colonnes. Les colonnes regex extraient une valeur de l’évènement complet ou d’une autre colonne : groupe value, sinon premier groupe, sinon la correspondance entière.',
       newFormat: 'Nouveau format',
       reset: 'Rétablir les formats par défaut',
       copySuffix: '{name} (copie)',
@@ -768,6 +965,7 @@ export const fr = {
     cri: 'Kubernetes CRI',
     journalExport: 'journald (journalctl -o export)',
     cpuProfile: 'Profil CPU (speedscope, Chrome trace)',
+    har: 'Trace réseau du navigateur (HAR)',
   },
 
   /** Noms des profils de format intégrés (tant qu'ils n'ont pas été renommés). */
@@ -794,6 +992,7 @@ export const fr = {
     cri: 'Kubernetes CRI (containerd, CRI-O)',
     'journald-export': 'journald (journalctl -o export)',
     'cpu-profile': 'Profil CPU (speedscope, Chrome trace)',
+    har: 'Trace réseau du navigateur (HAR)',
     access: 'Accès HTTP (Nginx / Apache)',
     'journalctl-short': 'journalctl -o short-iso / rsyslog (date ISO)',
     syslog: 'Syslog BSD (RFC 3164)',
@@ -813,6 +1012,8 @@ export const fr = {
   },
 
   errors: {
+    sqlUnavailable:
+      'L’exécution des requêtes SQL se fait depuis l’application de bureau (compagnon .NET du poste).',
     invalidPattern: 'Motif principal invalide',
     patternWithoutGroup:
       'Le motif doit contenir au moins un groupe nommé, par exemple (?<message>.*), ou être utilisé en mode multi-lignes comme délimiteur d’évènements',
@@ -834,6 +1035,9 @@ export const fr = {
     unauthorized: 'Jeton d’accès absent ou incorrect',
     cancelled: 'Ouverture annulée',
     profilerNotFound: 'Compagnon {subject} introuvable',
+    datanukiConnectionNotFound:
+      'Cette connexion n’existe plus dans Datanuki, ou sa base n’est pas prise en charge',
+    keyringFailed: 'Trousseau du système inaccessible : saisissez le mot de passe',
     profilerFailed: 'Le compagnon .NET a échoué',
     dotnetNotFound:
       'Runtime .NET introuvable : installez le runtime .NET 8 ou plus (https://dot.net) pour les fonctions .NET',

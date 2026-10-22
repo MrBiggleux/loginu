@@ -10,7 +10,7 @@
     <TargetFrameworks>net462;netstandard2.0</TargetFrameworks>
     <ImplicitUsings>disable</ImplicitUsings>
     <PackageId>Loggy.Sql</PackageId>
-    <Description>Cœur des intégrations SQL de Loggy : évènements de requêtes (SQL, paramètres masquables, durée, lignes, erreur, corrélation) envoyés à Loggy en HTTP ou dans un fichier JSON lignes, en arrière-plan.</Description>
+    <Description>Cœur des intégrations SQL de Loginu : évènements de requêtes (SQL, paramètres masquables, durée, lignes, erreur, corrélation) envoyés à Loginu en HTTP ou dans un fichier JSON lignes, en arrière-plan.</Description>
     <PackageTags>loggy;sql;logging;entityframework</PackageTags>
   </PropertyGroup>
 

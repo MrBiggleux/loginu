@@ -1,7 +1,16 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  ArrowDown,
+  Bookmark as BookmarkIcon,
   ArrowDownToLine,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpToLine,
   ClipboardCopy,
+  Columns3,
+  MoveLeft,
+  MoveRight,
+  Undo2,
   Copy,
   Filter,
   FilterX,
@@ -16,7 +25,17 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useGroupRows, type GroupRange } from '../hooks/useGroupRows';
 import { useRows } from '../hooks/useRows';
 import { backend } from '../lib/backend';
@@ -26,19 +45,24 @@ import { canCorrelate, correlationMatch, toggleCorrelation } from '../lib/correl
 import { columnLabel } from '../lib/labels';
 import { sourceColor } from '../lib/presets';
 import { compileRules, levelTone, styleToCss, type RowFormat } from '../lib/rules';
-import {
-  durationRatio,
-  durationTone,
-  formatDuration,
-  SPAN_COLUMNS,
-  SPAN_WIDTHS,
-} from '../lib/spans';
+import { durationRatio, durationTone, formatDuration, SPAN_WIDTHS } from '../lib/spans';
 import { splitHighlights } from '../lib/text';
 import { durationLabel, timeWindow, TIME_GROUP } from '../lib/timeWindow';
 import { groupLayout, itemAt } from '../lib/groupLayout';
 import { isMarked, normalize, toggleMark } from '../lib/marks';
+import { dropIndex, mergeOrder, moveColumn } from '../lib/columnOrder';
 import { isModKey } from '../lib/shortcuts';
-import { copyMarked, followId, markedCount, showTrace } from '../store/actions';
+import {
+  defaultSort,
+  effectiveSort,
+  followEdge,
+  isTimeSort,
+  nextSort,
+  sortIndicator,
+  TIME_SORT_COLUMN,
+} from '../lib/sort';
+import { copyMarked, followId, markedCount, showTrace, toggleRowBookmark } from '../store/actions';
+import type { Bookmark } from '../lib/bookmarks';
 import {
   CORRELATION_COLUMN,
   PARSER_COLUMN,
@@ -49,8 +73,10 @@ import {
   type Range16,
 } from '../lib/types';
 import { useLayout } from '../store/layout';
-import { isColumnVisible, useSettings } from '../store/settings';
+import { displayedColumns, isColumnVisible, useSettings } from '../store/settings';
 import { isGroupOpen, useViews, type ViewTab } from '../store/views';
+import { BookmarkColors } from './BookmarkColors';
+import { ColumnPicker } from './ColumnPicker';
 import { FilterEditor } from './FilterBar';
 import { MenuItem } from './ui';
 import { GroupHeaderRow, GroupMenu } from './GroupRow';
@@ -67,6 +93,8 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   ...SPAN_WIDTHS,
 };
 const LINE_WIDTH = 64;
+/** Distance (px) à parcourir avant qu'un clic sur un en-tête devienne un glisser. */
+const DRAG_THRESHOLD = 6;
 
 interface VisibleColumn extends Column {
   /** Index de la colonne dans `row.cells`. */
@@ -98,19 +126,11 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   const grouped = !!tab.grouping;
   const layout = useMemo(() => (grouped ? groupLayout(tab) : null), [grouped, tab]);
 
-  const columns: VisibleColumn[] = useMemo(() => {
-    const visible = tab.columns
-      .map((c, index) => ({ ...c, index }))
-      .filter((c) => isColumnVisible(settings, c.name, c.kind));
-    // Colonnes d'un span (durée, statut…) juste avant le message, plutôt qu'après les
-    // autres propriétés.
-    const span = visible.filter((c) => SPAN_COLUMNS.includes(c.name));
-    const message = visible.findIndex((c) => c.name === 'message');
-    if (!span.length || message < 0) return visible;
-    const rest = visible.filter((c) => !SPAN_COLUMNS.includes(c.name));
-    const at = rest.findIndex((c) => c.name === 'message');
-    return [...rest.slice(0, at), ...span, ...rest.slice(at)];
-  }, [tab.columns, settings]);
+  // Colonnes visibles, dans l'ordre choisi en glissant les en-têtes.
+  const columns: VisibleColumn[] = useMemo(
+    () => displayedColumns(tab.columns, settings),
+    [tab.columns, settings],
+  );
   const locale = languageInfo(settings.language).locale;
   // La colonne « message » (ou la dernière) prend la place restante.
   const messageIndex = columns.findIndex((c) => c.name === 'message');
@@ -129,6 +149,22 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   // Largeur minimale des colonnes : l'en-tête et les lignes (fond alterné, sélection) la
   // couvrent entière quand la grille est plus étroite (panneaux latéraux ouverts).
   const minWidth = widths.reduce((sum, w) => sum + w, settings.showLineNumbers ? LINE_WIDTH : 0);
+
+  // Signets de la vue, retrouvés par fichier et ligne.
+  const bookmarks = useMemo(
+    () => new Map(tab.bookmarks.map((b) => [`${b.path}\u0000${b.line}`, b])),
+    [tab.bookmarks],
+  );
+  const bookmarkOf = (row: LogRow | undefined) =>
+    row && bookmarks.size > 0
+      ? bookmarks.get(`${tab.sources[row.source]?.path}\u0000${row.line}`)
+      : undefined;
+  // Signets automatiques (réglage) : les erreurs, marquées en creux dans la marge.
+  const levelIndex = settings.errorBookmarks
+    ? tab.columns.findIndex((c) => c.name === 'level')
+    : -1;
+  const isErrorMark = (row: LogRow | undefined) =>
+    levelIndex >= 0 && !!row && levelTone(row.cells[levelIndex] ?? '') === 'error';
 
   const applyRules = useMemo(
     () => compileRules(settings.rules, tab.columns),
@@ -182,12 +218,27 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     return index < 0 ? undefined : getGroupRow(tab.groups[group], index);
   };
 
-  // Suivi : on reste collé à la dernière ligne quand le fichier grandit.
+  // Suivi : on reste collé au bord où arrivent les lignes (la fin, ou le haut pour les
+  // plus récents en haut) quand le fichier grandit.
+  const edge = followEdge(tab.query.sort);
   useEffect(() => {
-    if (tab.follow && !grouped && matched > 0) {
-      virtualizer.scrollToIndex(matched - 1, { align: 'end' });
-    }
-  }, [tab.follow, grouped, matched, virtualizer]);
+    if (!tab.follow || grouped || matched === 0) return;
+    if (edge === 'top') scroller.current?.scrollTo({ top: 0 });
+    else virtualizer.scrollToIndex(matched - 1, { align: 'end' });
+  }, [tab.follow, grouped, matched, virtualizer, edge, tab.dataVersion]);
+
+  // Lignes arrivées en tête de grille hors suivi : le défilement et la ligne courante
+  // descendent d'autant, l'écran ne bouge pas sous les yeux. Astuce React :
+  // `useLayoutEffect` s'exécute avant que le navigateur ne peigne, sans saut visible.
+  const shifted = useRef(tab.shiftedBy);
+  useLayoutEffect(() => {
+    const delta = tab.shiftedBy - shifted.current;
+    shifted.current = tab.shiftedBy;
+    if (delta <= 0 || grouped) return;
+    setSelectedPos((p) => (p === null ? p : p + delta));
+    const el = scroller.current;
+    if (el && !tab.follow && el.scrollTop > 0) el.scrollTop += delta * height;
+  }, [tab.shiftedBy, tab.follow, grouped, height]);
 
   // Demandes de défilement (aller à une heure, afficher l'évènement…).
   useEffect(() => {
@@ -222,8 +273,11 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   const onScroll = () => {
     const el = scroller.current;
     if (!el || !tab.follow) return;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - height * 2;
-    if (!atBottom) setFollow(tab.id, false);
+    const atEdge =
+      edge === 'top'
+        ? el.scrollTop <= height * 2
+        : el.scrollTop + el.clientHeight >= el.scrollHeight - height * 2;
+    if (!atEdge) setFollow(tab.id, false);
   };
 
   const hadSelection = tab.selected !== null;
@@ -363,10 +417,9 @@ export function LogTable({ tab }: { tab: ViewTab }) {
   };
 
   const now = Date.now();
-  const animateFrom =
-    settings.animateNewLines && !grouped && tab.newFrom !== null && now - tab.newAt < 1500
-      ? tab.newFrom
-      : Infinity;
+  const animate =
+    settings.animateNewLines && !grouped && tab.newFrom !== null && now - tab.newAt < 1500;
+  const isNew = (position: number) => animate && position >= tab.newFrom! && position < tab.newTo;
 
   return (
     // Le conteneur ne défile pas : le bouton « Suivre » reste fixe par rapport à l'interface.
@@ -426,7 +479,11 @@ export function LogTable({ tab }: { tab: ViewTab }) {
                 selected={selected}
                 marked={tab.marked.length > 0 && isMarked(tab.marked, item.index)}
                 inGroup={!!at}
-                isNew={item.index >= animateFrom}
+                isNew={isNew(item.index)}
+                bookmark={bookmarkOf(row)}
+                errorMark={isErrorMark(row)}
+                gutterTitle={t('bookmarks.gutter')}
+                onBookmark={() => row && toggleRowBookmark(tab, row)}
                 onSelect={pick}
                 onMenu={(e, column) => {
                   if (!row) return;
@@ -448,7 +505,8 @@ export function LogTable({ tab }: { tab: ViewTab }) {
         <SelectionBar tab={tab} />
         {!tab.follow && !grouped && tab.live && matched > 0 && (
           <button className="btn primary follow-fab" onClick={() => setFollow(tab.id, true)}>
-            <ArrowDownToLine size={14} /> {t('table.follow')}
+            {edge === 'top' ? <ArrowUpToLine size={14} /> : <ArrowDownToLine size={14} />}{' '}
+            {t('table.follow')}
           </button>
         )}
       </div>
@@ -488,6 +546,70 @@ function Header({ tab, columns, template, minWidth, flexIndex, onFit }: HeaderPr
     th: HTMLElement;
   } | null>(null);
   const filtered = new Set(tab.query.filters.filter((f) => f.enabled).map((f) => f.column));
+  const sort = sortIndicator(tab.query.sort);
+  // Flèche de l'ordre chronologique : sur l'horodatage, à défaut sur les numéros de ligne.
+  const timeShown = columns.some((c) => c.name === TIME_SORT_COLUMN);
+  const sortOf = (name: string) => {
+    if (!sort) return null;
+    if (sort.column === TIME_SORT_COLUMN) return name === TIME_SORT_COLUMN ? sort : null;
+    return sort.column === name ? sort : null;
+  };
+  const sortBy = (name: string) =>
+    void useViews.getState().setSort(tab.id, nextSort(tab.query.sort, name));
+
+  // Ré-agencement : glisser un en-tête (au-delà de quelques pixels ; sinon c'est un clic,
+  // qui trie). Pendant le glisser, l'en-tête suit le pointeur et un trait marque le dépôt.
+  const thead = useRef<HTMLDivElement>(null);
+  const justDragged = useRef(false);
+  const [drag, setDrag] = useState<{ name: string; dx: number; line: number } | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
+
+  const startMove = (e: React.PointerEvent<HTMLDivElement>, column: string) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('.filter-btn, .resizer')) return;
+    const head = thead.current;
+    if (!head) return;
+    const box = head.getBoundingClientRect();
+    const others = [...head.querySelectorAll<HTMLElement>('[data-column]')]
+      .filter((th) => th.dataset.column !== column)
+      .map((th) => {
+        const r = th.getBoundingClientRect();
+        return { left: r.left, width: r.width };
+      });
+    if (others.length === 0) return;
+    const startX = e.clientX;
+    let moving = false;
+    const lineAt = (to: number) => {
+      const edge =
+        to < others.length
+          ? others[to].left
+          : others[others.length - 1].left + others[others.length - 1].width;
+      return edge - box.left;
+    };
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      if (!moving && Math.abs(dx) < DRAG_THRESHOLD) return;
+      moving = true;
+      document.body.classList.add('dragging-column');
+      setDrag({ name: column, dx, line: lineAt(dropIndex(ev.clientX, others)) });
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.classList.remove('dragging-column');
+      if (!moving) return;
+      // Le clic qui suit le relâchement ne trie pas.
+      justDragged.current = true;
+      setDrag(null);
+      const names = columns.map((c) => c.name);
+      const next = moveColumn(names, column, dropIndex(ev.clientX, others));
+      if (next.join('\u0000') === names.join('\u0000')) return;
+      const settings = useSettings.getState();
+      settings.setColumnOrder(mergeOrder(settings.columnOrder, next));
+      setMoved(column);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
 
   const startResize = (e: React.PointerEvent, column: string) => {
     e.preventDefault();
@@ -508,17 +630,46 @@ function Header({ tab, columns, template, minWidth, flexIndex, onFit }: HeaderPr
   };
 
   return (
-    <div className="thead" style={{ gridTemplateColumns: template, minWidth }}>
+    <div ref={thead} className="thead" style={{ gridTemplateColumns: template, minWidth }}>
       {showLines && (
-        <div className="th" style={{ justifyContent: 'flex-end' }}>
-          #
+        <div
+          className="th sortable"
+          style={{ justifyContent: 'flex-end' }}
+          title={t('columns.sortTimeHint')}
+          onClick={() => sortBy(TIME_SORT_COLUMN)}
+        >
+          {!timeShown && sort?.column === TIME_SORT_COLUMN && <SortArrow sort={sort} />}#
         </div>
       )}
       {columns.map((c, i) => (
         <div
           key={c.name}
-          className={`th${menu?.column.name === c.name ? ' menu-open' : ''}`}
-          title={`${c.kind === 'custom' ? t('columns.customHint') : c.name}\n${t('columns.menuHint')}`}
+          data-column={c.name}
+          className={[
+            'th sortable',
+            menu?.column.name === c.name && 'menu-open',
+            sortOf(c.name) && 'sorted',
+            drag?.name === c.name && 'dragging',
+            moved === c.name && 'moved',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={drag?.name === c.name ? { transform: `translateX(${drag.dx}px)` } : undefined}
+          title={`${c.kind === 'custom' ? t('columns.customHint') : c.name}\n${t('columns.sortHint')}\n${t('columns.moveHint')}\n${t('columns.menuHint')}`}
+          onPointerDown={(e) => startMove(e, c.name)}
+          onAnimationEnd={() => moved === c.name && setMoved(null)}
+          aria-sort={
+            sortOf(c.name) ? (sortOf(c.name)!.descending ? 'descending' : 'ascending') : undefined
+          }
+          onClick={(e) => {
+            // Filtre et poignée de largeur ont leur propre action ; un glisser ne trie pas.
+            if (justDragged.current) {
+              justDragged.current = false;
+              return;
+            }
+            if ((e.target as HTMLElement).closest('.filter-btn, .resizer')) return;
+            sortBy(c.name);
+          }}
           onContextMenu={(e) => {
             e.preventDefault();
             setMenu({ column: c, x: e.clientX, y: e.clientY, th: e.currentTarget });
@@ -526,6 +677,7 @@ function Header({ tab, columns, template, minWidth, flexIndex, onFit }: HeaderPr
         >
           <span className="title">{columnLabel(c.name, t)}</span>
           {c.kind === 'custom' && <span className="custom-mark">ƒ</span>}
+          {sortOf(c.name) && <SortArrow sort={sortOf(c.name)!} />}
           <button
             className={`icon-btn small filter-btn${filtered.has(c.name) ? ' active' : ''}`}
             title={t('columns.filterColumn')}
@@ -543,9 +695,11 @@ function Header({ tab, columns, template, minWidth, flexIndex, onFit }: HeaderPr
           )}
         </div>
       ))}
+      {drag && <div className="column-drop" style={{ left: drag.line }} aria-hidden />}
       {menu && (
         <HeaderMenu
           tab={tab}
+          columns={columns}
           column={menu.column}
           anchor={{ x: menu.x, y: menu.y + 4 }}
           onFilter={() => setFilterColumn({ name: menu.column.name, anchor: menu.th })}
@@ -582,6 +736,13 @@ interface RowProps {
   /** Ligne d'un groupe déplié (légère indentation). */
   inGroup?: boolean;
   isNew: boolean;
+  /** Signet posé sur la ligne. */
+  bookmark: Bookmark | undefined;
+  /** Erreur, avec le réglage « Erreurs dans les signets ». */
+  errorMark: boolean;
+  gutterTitle: string;
+  /** Clic dans la marge des numéros de ligne : pose ou retire le signet. */
+  onBookmark: () => void;
   onSelect: (e: React.MouseEvent, position: number, row: LogRow | undefined) => void;
   onMenu: (e: React.MouseEvent, column: VisibleColumn) => void;
 }
@@ -595,6 +756,8 @@ function Row(props: RowProps) {
     props.marked && 'marked',
     props.isNew && 'new',
     props.inGroup && 'in-group',
+    props.bookmark && 'bookmarked',
+    props.errorMark && 'error-mark',
     !row && 'placeholder',
   ]
     .filter(Boolean)
@@ -603,10 +766,26 @@ function Row(props: RowProps) {
   return (
     <div
       className={className}
-      style={{ ...styleToCss(format?.row), top, gridTemplateColumns: template }}
+      style={
+        {
+          ...styleToCss(format?.row),
+          top,
+          gridTemplateColumns: template,
+          ...(props.bookmark && { '--bookmark': `var(--tg-${props.bookmark.color})` }),
+        } as CSSProperties
+      }
       onMouseDown={(e) => props.onSelect(e, position, row)}
     >
-      {lineNumbers && <div className="cell line-no">{row?.line ?? ''}</div>}
+      {lineNumbers && (
+        <div
+          className="cell line-no"
+          title={row ? props.gutterTitle : undefined}
+          onClick={() => row && props.onBookmark()}
+        >
+          <BookmarkIcon size={11} className="gutter-mark" aria-hidden />
+          {row?.line ?? ''}
+        </div>
+      )}
       {columns.map((c, i) => (
         <div
           key={c.name}
@@ -702,71 +881,119 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
   const inMarks = isMarked(tab.marked, menu.position);
   const copyCount = inMarks ? markedCount(tab) : 1;
 
+  const bookmark = tab.bookmarks.find(
+    (b) => b.path === tab.sources[menu.row.source]?.path && b.line === menu.row.line,
+  );
+
+  // Groupes d'actions, séparés par un trait : filtrer, période, suivre, signet, copier.
+  const groups: ReactNode[][] = [
+    [
+      <MenuItem
+        key="filter"
+        icon={<Filter size={13} />}
+        label={t('table.filterOn', { value: short })}
+        onClick={filter('equals')}
+      />,
+      <MenuItem
+        key="exclude"
+        icon={<FilterX size={13} />}
+        label={t('table.exclude', { value: short })}
+        onClick={filter('notEquals')}
+      />,
+    ],
+    ts === null
+      ? []
+      : [5, 30, 120].map((seconds) => (
+          <MenuItem
+            key={seconds}
+            icon={<Timer size={13} />}
+            label={t('table.windowAround', { window: durationLabel(seconds, t) })}
+            onClick={run(() =>
+              addFilters(tab.id, timeWindow(ts, seconds), TIME_GROUP).then(() =>
+                useViews.getState().revealSelected(tab.id),
+              ),
+            )}
+          />
+        )),
+    [
+      value.trim() && (
+        <MenuItem
+          key="follow"
+          icon={<Waypoints size={13} />}
+          label={t('table.followId')}
+          onClick={run(() => followId(tab, value.trim()))}
+        />
+      ),
+      hasTraceId(tab, menu.row) && (
+        <MenuItem
+          key="trace"
+          icon={<GanttChart size={13} />}
+          label={t('table.showTrace')}
+          onClick={run(() => showTrace(tab, { source: menu.row.source, index: menu.row.index }))}
+        />
+      ),
+      tab.grouping?.column !== menu.column.name && (
+        <MenuItem
+          key="group"
+          icon={<ListTree size={13} />}
+          label={t('grouping.groupBy', { column: columnLabel(menu.column.name, t) })}
+          onClick={run(() =>
+            useViews.getState().setGrouping(tab.id, {
+              column: menu.column.name,
+              order: tab.grouping?.order ?? 'count',
+            }),
+          )}
+        />
+      ),
+    ].filter(Boolean),
+    [
+      <MenuItem
+        key="bookmark"
+        icon={<BookmarkIcon size={13} />}
+        label={bookmark ? t('bookmarks.removeHere') : t('bookmarks.addHere')}
+        onClick={run(() => toggleRowBookmark(tab, menu.row))}
+      />,
+      bookmark && (
+        <div key="colors" className="menu-colors">
+          <BookmarkColors
+            value={bookmark.color}
+            onChange={(color) =>
+              run(() => useViews.getState().updateBookmark(tab.id, bookmark.id, { color }))()
+            }
+          />
+        </div>
+      ),
+    ].filter(Boolean),
+    [
+      <MenuItem
+        key="copy"
+        icon={<Copy size={13} />}
+        label={t('table.copyValue')}
+        onClick={run(() => navigator.clipboard.writeText(value))}
+      />,
+      <MenuItem
+        key="copy-events"
+        icon={<ClipboardCopy size={13} />}
+        label={t('selection.copy', { count: copyCount })}
+        onClick={run(() =>
+          copyMarked(tab, inMarks ? tab.marked : [[menu.position, menu.position]]),
+        )}
+      />,
+    ],
+  ];
+
   return (
     <Popover anchor={{ x: menu.x, y: menu.y - 6 }} onClose={onClose} width={300}>
       <h4>{columnLabel(menu.column.name, t)}</h4>
       <div className="menu">
-        <MenuItem
-          icon={<Filter size={13} />}
-          label={t('table.filterOn', { value: short })}
-          onClick={filter('equals')}
-        />
-        <MenuItem
-          icon={<FilterX size={13} />}
-          label={t('table.exclude', { value: short })}
-          onClick={filter('notEquals')}
-        />
-        {ts !== null &&
-          [5, 30, 120].map((seconds) => (
-            <MenuItem
-              key={seconds}
-              icon={<Timer size={13} />}
-              label={t('table.windowAround', { window: durationLabel(seconds, t) })}
-              onClick={run(() =>
-                addFilters(tab.id, timeWindow(ts, seconds), TIME_GROUP).then(() =>
-                  useViews.getState().revealSelected(tab.id),
-                ),
-              )}
-            />
+        {groups
+          .filter((group) => group.length > 0)
+          .map((group, i) => (
+            <Fragment key={i}>
+              {i > 0 && <div className="menu-separator" />}
+              {group}
+            </Fragment>
           ))}
-        {value.trim() && (
-          <MenuItem
-            icon={<Waypoints size={13} />}
-            label={t('table.followId')}
-            onClick={run(() => followId(tab, value.trim()))}
-          />
-        )}
-        {hasTraceId(tab, menu.row) && (
-          <MenuItem
-            icon={<GanttChart size={13} />}
-            label={t('table.showTrace')}
-            onClick={run(() => showTrace(tab, { source: menu.row.source, index: menu.row.index }))}
-          />
-        )}
-        <MenuItem
-          icon={<Copy size={13} />}
-          label={t('table.copyValue')}
-          onClick={run(() => navigator.clipboard.writeText(value))}
-        />
-        <MenuItem
-          icon={<ClipboardCopy size={13} />}
-          label={t('selection.copy', { count: copyCount })}
-          onClick={run(() =>
-            copyMarked(tab, inMarks ? tab.marked : [[menu.position, menu.position]]),
-          )}
-        />
-        {tab.grouping?.column !== menu.column.name && (
-          <MenuItem
-            icon={<ListTree size={13} />}
-            label={t('grouping.groupBy', { column: columnLabel(menu.column.name, t) })}
-            onClick={run(() =>
-              useViews.getState().setGrouping(tab.id, {
-                column: menu.column.name,
-                order: tab.grouping?.order ?? 'count',
-              }),
-            )}
-          />
-        )}
       </div>
     </Popover>
   );
@@ -776,8 +1003,22 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
  * Menu contextuel d'un en-tête de colonne : filtrer, grouper, ajuster ou réinitialiser la
  * largeur, masquer la colonne, ou réafficher une colonne masquée.
  */
+/** Flèche du sens de tri dans un en-tête. */
+function SortArrow({ sort }: { sort: { descending: boolean } }) {
+  const t = useT();
+  return (
+    <span
+      className="sort-arrow"
+      aria-label={sort.descending ? t('columns.sortedDesc') : t('columns.sortedAsc')}
+    >
+      {sort.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} />}
+    </span>
+  );
+}
+
 function HeaderMenu({
   tab,
+  columns,
   column,
   anchor,
   onFilter,
@@ -785,6 +1026,8 @@ function HeaderMenu({
   onClose,
 }: {
   tab: ViewTab;
+  /** Colonnes affichées, dans l'ordre de la grille. */
+  columns: VisibleColumn[];
   column: VisibleColumn;
   anchor: { x: number; y: number };
   onFilter: () => void;
@@ -797,15 +1040,57 @@ function HeaderMenu({
   const label = columnLabel(column.name, t);
   const grouped = tab.grouping?.column === column.name;
   const hidden = tab.columns.filter((c) => !isColumnVisible(settings, c.name, c.kind));
+  const [picker, setPicker] = useState(false);
+  // Déplacement au clavier (menu) : même effet qu'un glisser de l'en-tête.
+  const names = columns.map((c) => c.name);
+  const rank = names.indexOf(column.name);
+  const moveTo = (to: number) =>
+    settings.setColumnOrder(mergeOrder(settings.columnOrder, moveColumn(names, column.name, to)));
   const run = (action: () => unknown) => () => {
     void action();
     onClose();
   };
+  const { setSort } = useViews.getState();
+  // L'horodatage trie dans l'ordre chronologique de la vue (le moteur n'a rien à calculer).
+  const sortColumn = column.name;
+  const current = effectiveSort(tab.query.sort);
+  const isSorted = (descending: boolean) =>
+    !!tab.query.sort && current.column === sortColumn && current.descending === descending;
+  const byDefault = defaultSort(settings.newestFirst);
+  const atDefault =
+    JSON.stringify(effectiveSort(tab.query.sort)) === JSON.stringify(effectiveSort(byDefault));
+
+  if (picker) {
+    return <ColumnPicker tab={tab} anchor={anchor} onClose={onClose} />;
+  }
 
   return (
     <Popover anchor={anchor} onClose={onClose} width={280}>
       <h4>{label}</h4>
       <div className="menu">
+        <MenuItem
+          icon={<ArrowUp size={13} />}
+          label={sortColumn === TIME_SORT_COLUMN ? t('columns.sortOldest') : t('columns.sortAsc')}
+          active={isSorted(false)}
+          onClick={run(() => setSort(tab.id, { column: sortColumn, descending: false }))}
+        />
+        <MenuItem
+          icon={<ArrowDown size={13} />}
+          label={sortColumn === TIME_SORT_COLUMN ? t('columns.sortNewest') : t('columns.sortDesc')}
+          active={isSorted(true)}
+          onClick={run(() => setSort(tab.id, { column: sortColumn, descending: true }))}
+        />
+        {!atDefault && (
+          <MenuItem
+            icon={<ArrowUpDown size={13} />}
+            label={t('columns.sortReset')}
+            onClick={run(() => setSort(tab.id, byDefault))}
+          />
+        )}
+        {tab.grouping && !isTimeSort({ column: sortColumn, descending: false }) && (
+          <div className="menu-label">{t('columns.sortGroupedHint')}</div>
+        )}
+        <div className="menu-separator" />
         <MenuItem
           icon={<Filter size={13} />}
           label={t('columns.filterColumnMenu')}
@@ -850,6 +1135,32 @@ function HeaderMenu({
           label={t('columns.hide')}
           onClick={run(() => settings.setColumnVisible(column.name, false))}
         />
+        <MenuItem
+          icon={<Columns3 size={13} />}
+          label={t('columns.pick')}
+          onClick={() => setPicker(true)}
+        />
+        {rank > 0 && (
+          <MenuItem
+            icon={<MoveLeft size={13} />}
+            label={t('columns.moveLeft')}
+            onClick={run(() => moveTo(rank - 1))}
+          />
+        )}
+        {rank < columns.length - 1 && (
+          <MenuItem
+            icon={<MoveRight size={13} />}
+            label={t('columns.moveRight')}
+            onClick={run(() => moveTo(rank + 1))}
+          />
+        )}
+        {settings.columnOrder.length > 0 && (
+          <MenuItem
+            icon={<Undo2 size={13} />}
+            label={t('columns.resetOrder')}
+            onClick={run(() => settings.setColumnOrder([]))}
+          />
+        )}
         {canCorrelate(column.name) && (
           <MenuItem
             icon={<Waypoints size={13} />}

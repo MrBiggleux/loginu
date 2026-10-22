@@ -1,19 +1,20 @@
 //! Compagnon .NET `loggy-dotnet` (dossier `dotnet/`), lancé par l'application :
 //!
 //! - **profileur en direct** : il s'attache au processus choisi par EventPipe et envoie ses
-//!   piles d'appels à la réception HTTP de Loggy ; chaque session devient un flux
+//!   piles d'appels à la réception HTTP de Loginu ; chaque session devient un flux
 //!   (`profile-<nom>-<pid>`), affiché par le panneau Profil ;
 //! - **applications lancées** (`loggy-dotnet run`) : une application .NET démarrée avec le
-//!   startup hook de Loggy, dont les requêtes SQL (flux `sql-<nom>`) et la sortie console
-//!   (`console-<nom>`) arrivent dans Loggy sans modifier son code ;
+//!   startup hook de Loginu, dont les requêtes SQL (flux `sql-<nom>`) et la sortie console
+//!   (`console-<nom>`) arrivent dans Loginu sans modifier son code ;
 //! - **commandes ponctuelles** : variables d'environnement à poser ailleurs (`env`),
-//!   installation de l'intercepteur EF6 dans une application .NET Framework (`ef6`).
+//!   installation de l'intercepteur EF6 dans une application .NET Framework (`ef6`),
+//!   requête sur une base SQL Server, PostgreSQL ou Oracle (`sql`, JSON sur l'entrée).
 //!
 //! Le compagnon est livré avec l'application (ressources `dotnet/`, lancé par `dotnet`) ;
 //! un chemin réglé, ou `loggy-dotnet` dans le PATH, le remplace.
 
 use std::collections::HashMap;
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -39,7 +40,7 @@ pub struct DotnetProcess {
     pub command_line: String,
 }
 
-/// Session de profilage lancée par Loggy.
+/// Session de profilage lancée par Loginu.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfilerSession {
@@ -52,7 +53,7 @@ pub struct ProfilerSession {
     pub message: String,
 }
 
-/// Application .NET lancée par Loggy (`loggy-dotnet run`).
+/// Application .NET lancée par Loginu (`loggy-dotnet run`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchSession {
@@ -173,7 +174,7 @@ impl Profilers {
         }
     }
 
-    /// Processus .NET de la machine (même utilisateur que Loggy).
+    /// Processus .NET de la machine (même utilisateur que Loginu).
     pub fn processes(&self, path: &str) -> Result<Vec<DotnetProcess>, Error> {
         let stdout = self.output(path, &["ps", "--json"])?;
         serde_json::from_str(&stdout).map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))
@@ -181,13 +182,39 @@ impl Profilers {
 
     /// Lance une commande du compagnon jusqu'à son terme et renvoie sa sortie (`env`, `ef6`…).
     pub fn output(&self, path: &str, args: &[&str]) -> Result<String, Error> {
+        self.output_with_input(path, args, None)
+    }
+
+    /// Comme `output`, avec `input` écrit sur l'entrée standard du compagnon (`sql` : la
+    /// demande en JSON, qui ne passe pas par la ligne de commande, mot de passe compris).
+    pub fn output_with_input(
+        &self,
+        path: &str,
+        args: &[&str],
+        input: Option<&str>,
+    ) -> Result<String, Error> {
         let companion = self.companion(path);
-        let output = companion
+        let mut child = companion
             .command()
             .args(args)
-            .stdin(Stdio::null())
-            .output()
+            .stdin(if input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .map_err(|e| companion.spawn_error(&e))?;
+        if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+            // Fermée à la fin du bloc : le compagnon lit jusqu'à la fin de l'entrée.
+            stdin
+                .write_all(input.as_bytes())
+                .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?;
+        }
+        let output = child
+            .wait_with_output()
+            .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?;
         let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -367,7 +394,7 @@ impl Profilers {
     }
 }
 
-/// Fermeture de Loggy : les compagnons lancés s'arrêtent avec lui.
+/// Fermeture de Loginu : les compagnons lancés s'arrêtent avec lui.
 impl Drop for Profilers {
     fn drop(&mut self) {
         for map in [&mut self.sessions, &mut self.launches] {
@@ -460,6 +487,7 @@ mod tests {
              if [ \"$1\" = ps ]; then echo '[{\"pid\":42,\"name\":\"Acme.Api\",\"commandLine\":\"dotnet Acme.Api.dll\"}]'; exit 0; fi\n\
              if [ \"$1\" = env ]; then echo \"LOGGY_URL=$5\"; exit 0; fi\n\
              if [ \"$1\" = ef6 ]; then echo 'introuvable' >&2; exit 1; fi\n\
+             if [ \"$1\" = sql ]; then cat; exit 0; fi\n\
              if [ \"$1\" = run ]; then echo \"lancement de $2 vers $5 ($7)\" >&2; cat > /dev/null; echo 'arrêté' >&2; exit 0; fi\n\
              echo \"attaché à $3, envoi vers $5 ($7)\" >&2\n\
              trap 'exit 0' TERM\n\
@@ -547,6 +575,11 @@ mod tests {
         let error = profilers.output(&program, &["ef6", "install"]).unwrap_err();
         assert_eq!(error.code, ErrorCode::ProfilerFailed);
         assert_eq!(error.detail.as_deref(), Some("introuvable"));
+        // `sql` : la demande arrive par l'entrée standard.
+        let echoed = profilers
+            .output_with_input(&program, &["sql"], Some(r#"{"sql":"SELECT 1"}"#))
+            .unwrap();
+        assert_eq!(echoed, r#"{"sql":"SELECT 1"}"#);
     }
 
     #[test]

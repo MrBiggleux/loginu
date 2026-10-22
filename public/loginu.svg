@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Loginu : un shiba inu détective (log + inu, le chien), qui tire la langue sous son
+       chapeau à carreaux (deerstalker). Même fond et mêmes aplats que Gitsune et Datanuki. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26315c"/>
+      <stop offset="1" stop-color="#11172e"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3a964"/>
+      <stop offset="1" stop-color="#d77f3b"/>
+    </linearGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8a56c"/>
+      <stop offset="1" stop-color="#b9824c"/>
+    </linearGradient>
+    <clipPath id="dome">
+      <path d="M146 224 C146 136 196 92 256 92 C316 92 366 136 366 224 Z"/>
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(256 272) scale(0.93) translate(-256 -272)">
+  <!-- Oreilles -->
+  <path d="M132 290 L92 150 Q90 132 106 140 L222 222 Z" fill="#d77f3b"/>
+  <path d="M138 262 L112 172 L190 226 Z" fill="#fbe3c8"/>
+  <path d="M380 290 L420 150 Q422 132 406 140 L290 222 Z" fill="#d77f3b"/>
+  <path d="M374 262 L400 172 L322 226 Z" fill="#fbe3c8"/>
+  <!-- Tête -->
+  <path fill="url(#fur)" d="M256 196 C346 196 412 248 412 324 C412 398 344 444 256 444 C168 444 100 398 100 324 C100 248 166 196 256 196 Z"/>
+  <!-- Masque crème (urajiro) -->
+  <path fill="#fbf3e6" d="M108 350 C130 304 196 296 232 334 C246 348 266 348 280 334 C316 296 382 304 404 350 C398 410 336 444 256 444 C176 444 114 410 108 350 Z"/>
+  <!-- Ombre du chapeau -->
+  <path fill="#b8743a" opacity="0.45" d="M150 250 Q256 222 362 250 Q340 282 256 280 Q172 282 150 250 Z"/>
+  <!-- Sourcils crème -->
+  <ellipse cx="192" cy="272" rx="17" ry="11" fill="#fbf3e6"/>
+  <ellipse cx="320" cy="272" rx="17" ry="11" fill="#fbf3e6"/>
+  <!-- Joues -->
+  <ellipse cx="150" cy="370" rx="20" ry="12" fill="#f7b4b4" opacity="0.8"/>
+  <ellipse cx="362" cy="370" rx="20" ry="12" fill="#f7b4b4" opacity="0.8"/>
+  <!-- Yeux fermés, heureux -->
+  <path d="M172 316 q22 -24 44 0" fill="none" stroke="#2a2238" stroke-width="13" stroke-linecap="round"/>
+  <path d="M296 316 q22 -24 44 0" fill="none" stroke="#2a2238" stroke-width="13" stroke-linecap="round"/>
+  <!-- Bouche ouverte et langue -->
+  <path fill="#7a2840" d="M220 384 Q256 404 292 384 Q290 424 256 428 Q222 424 220 384 Z"/>
+  <path fill="#ec7f8b" d="M236 398 Q256 406 276 398 L276 432 Q276 458 256 458 Q236 458 236 432 Z"/>
+  <path d="M256 408 L256 440" stroke="#d65f72" stroke-width="5" stroke-linecap="round"/>
+  <path d="M216 380 Q236 402 256 384 Q276 402 296 380" fill="none" stroke="#2a2238" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Truffe -->
+  <path fill="#2a2238" d="M234 352 C244 342 268 342 278 352 C274 372 238 372 234 352 Z"/>
+  <!-- Chapeau de détective, un peu penché -->
+  <g transform="rotate(-7 256 230)">
+    <path fill="url(#hat)" d="M146 224 C146 136 196 92 256 92 C316 92 366 136 366 224 Z"/>
+    <g clip-path="url(#dome)">
+      <g stroke="#8a5326" stroke-opacity="0.6" stroke-width="10">
+        <line x1="120" y1="132" x2="400" y2="132"/>
+        <line x1="120" y1="182" x2="400" y2="182"/>
+        <line x1="196" y1="80" x2="196" y2="240"/>
+        <line x1="256" y1="80" x2="256" y2="240"/>
+        <line x1="316" y1="80" x2="316" y2="240"/>
+      </g>
+      <g stroke="#e8364f" stroke-opacity="0.85" stroke-width="3.5">
+        <line x1="120" y1="157" x2="400" y2="157"/>
+        <line x1="120" y1="207" x2="400" y2="207"/>
+        <line x1="226" y1="80" x2="226" y2="240"/>
+        <line x1="286" y1="80" x2="286" y2="240"/>
+      </g>
+    </g>
+    <!-- Visière -->
+    <path fill="#8a5326" d="M128 226 Q256 186 384 226 Q376 258 256 254 Q136 258 128 226 Z"/>
+    <!-- Nœud des rabats -->
+    <path fill="#8a5326" d="M256 96 L226 78 Q216 92 226 104 Z M256 96 L286 78 Q296 92 286 104 Z"/>
+    <circle cx="256" cy="96" r="9" fill="#f5b700"/>
+  </g>
+  </g>
+</svg>

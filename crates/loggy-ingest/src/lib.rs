@@ -1,9 +1,9 @@
-//! Réception de logs par le réseau, pour l'application de bureau et le serveur Loggy.
+//! Réception de logs par le réseau, pour l'application de bureau et le serveur Loginu.
 //!
 //! - **HTTP** : `POST /ingest` (ou `/ingest/{source}`) reçoit des évènements JSON : un objet,
 //!   un tableau, `{"events": [...]}` ou une ligne JSON par évènement (Serilog CLEF, pino…).
 //!   `POST /api/events/raw` imite l'API d'ingestion de Seq : le sink Seq de Serilog peut
-//!   envoyer ses évènements à Loggy sans changer de configuration.
+//!   envoyer ses évènements à Loginu sans changer de configuration.
 //! - **UDP** : un évènement log4j XML par datagramme (log4net `UdpAppender`, NLog).
 //! - **Syslog** (UDP et TCP sur le même port, 514 par défaut) : RFC 5424, et RFC 3164
 //!   précédé de sa priorité (voir [`syslog`]).
@@ -62,21 +62,40 @@ pub struct IngestStatus {
     pub error: Option<String>,
 }
 
-/// Écoute en cours ; arrêtée par `stop` (ou quand elle est abandonnée).
-pub struct Listener {
-    status: IngestStatus,
+/// Protocole d'écoute : un port (deux sockets pour syslog, UDP et TCP).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Http,
+    Otlp,
+    Udp,
+    Syslog,
+}
+
+/// Un protocole ouvert : l'adresse demandée, les adresses obtenues et ses tâches.
+struct Part {
+    kind: Kind,
+    requested: SocketAddr,
+    /// Adresse locale (UDP pour syslog) et, pour syslog, celle de TCP.
+    local: Option<SocketAddr>,
+    local_tcp: Option<SocketAddr>,
     tasks: Vec<JoinHandle<()>>,
 }
 
-impl Listener {
-    pub fn status(&self) -> &IngestStatus {
-        &self.status
+impl Part {
+    /// Arrête ses tâches et attend qu'elles soient terminées : leurs sockets sont alors
+    /// fermés, et le port peut être rouvert tout de suite (sinon « Address already in use »).
+    async fn shutdown(mut self) {
+        let tasks = std::mem::take(&mut self.tasks);
+        for task in &tasks {
+            task.abort();
+        }
+        for task in tasks {
+            let _ = task.await;
+        }
     }
-
-    pub fn stop(self) {}
 }
 
-impl Drop for Listener {
+impl Drop for Part {
     fn drop(&mut self) {
         for task in &self.tasks {
             task.abort();
@@ -84,66 +103,146 @@ impl Drop for Listener {
     }
 }
 
-/// Ouvre les ports demandés (à appeler dans un runtime tokio). Un port indisponible est
-/// signalé dans `status().error` sans empêcher l'autre de fonctionner.
-pub async fn listen(config: &IngestConfig) -> Listener {
-    let mut status = IngestStatus::default();
-    let mut tasks = Vec::new();
-    let mut errors = Vec::new();
-
-    // HTTP et OTLP : les mêmes routes, sur le port de chacun.
-    for (addr, otlp) in [(config.http, false), (config.otlp, true)] {
-        let Some(addr) = addr else { continue };
-        match TcpListener::bind(addr).await {
-            Ok(listener) => {
-                let local = listener.local_addr().ok();
-                if otlp {
-                    status.otlp = local;
-                } else {
-                    status.http = local;
-                }
-                let app = router().into_make_service_with_connect_info::<SocketAddr>();
-                tasks.push(tokio::spawn(async move {
-                    let _ = axum::serve(listener, app).await;
-                }));
-            }
-            Err(e) => errors.push(format!(
-                "{} {addr}: {e}",
-                if otlp { "OTLP" } else { "HTTP" }
-            )),
-        }
-    }
-    if let Some(addr) = config.udp {
-        match UdpSocket::bind(addr).await {
-            Ok(socket) => {
-                status.udp = socket.local_addr().ok();
-                tasks.push(tokio::spawn(receive_udp(socket)));
-            }
-            Err(e) => errors.push(format!("UDP {addr}: {e}")),
-        }
-    }
-    // Ports inférieurs à 1024 (514) : droits d'administrateur sous Linux et macOS.
-    if let Some(addr) = config.syslog {
-        match UdpSocket::bind(addr).await {
-            Ok(socket) => {
-                status.syslog = socket.local_addr().ok();
-                tasks.push(tokio::spawn(syslog::receive_udp(socket)));
-            }
-            Err(e) => errors.push(format!("Syslog UDP {addr}: {e}")),
-        }
-        match TcpListener::bind(addr).await {
-            Ok(listener) => {
-                status.syslog_tcp = listener.local_addr().ok();
-                tasks.push(tokio::spawn(syslog::accept_tcp(listener)));
-            }
-            Err(e) => errors.push(format!("Syslog TCP {addr}: {e}")),
-        }
-    }
-    status.error = (!errors.is_empty()).then(|| errors.join(" ; "));
-    Listener { status, tasks }
+/// Écoute en cours. `reconfigure` ne touche qu'aux protocoles modifiés : les autres
+/// continuent de recevoir, sans fermer ni rouvrir leur port.
+#[derive(Default)]
+pub struct Listener {
+    status: IngestStatus,
+    parts: Vec<Part>,
 }
 
-/// Routes HTTP d'ingestion, à fusionner dans un autre routeur (serveur Loggy). Le service
+impl Listener {
+    pub fn status(&self) -> &IngestStatus {
+        &self.status
+    }
+
+    /// Ferme tous les ports et attend leur fermeture effective.
+    pub async fn shutdown(mut self) {
+        for part in std::mem::take(&mut self.parts) {
+            part.shutdown().await;
+        }
+    }
+
+    pub fn stop(self) {}
+
+    /// Applique une nouvelle configuration : les protocoles retirés ou dont l'adresse change
+    /// sont arrêtés (fermeture attendue), puis ceux qui manquent sont ouverts. Un port
+    /// indisponible est signalé dans `status().error` sans empêcher les autres de fonctionner ;
+    /// il est retenté à la configuration suivante.
+    pub async fn reconfigure(&mut self, config: &IngestConfig) -> &IngestStatus {
+        let wanted: Vec<(Kind, SocketAddr)> = [
+            (Kind::Http, config.http),
+            (Kind::Otlp, config.otlp),
+            (Kind::Udp, config.udp),
+            (Kind::Syslog, config.syslog),
+        ]
+        .into_iter()
+        .filter_map(|(kind, addr)| addr.map(|addr| (kind, addr)))
+        .collect();
+
+        let (kept, stale): (Vec<Part>, Vec<Part>) = std::mem::take(&mut self.parts)
+            .into_iter()
+            .partition(|p| wanted.contains(&(p.kind, p.requested)));
+        for part in stale {
+            part.shutdown().await;
+        }
+        self.parts = kept;
+
+        let mut errors = Vec::new();
+        for (kind, addr) in wanted {
+            if self.parts.iter().any(|p| p.kind == kind) {
+                continue;
+            }
+            match open(kind, addr).await {
+                Ok(part) => self.parts.push(part),
+                Err(e) => errors.push(e),
+            }
+        }
+
+        let mut status = IngestStatus::default();
+        for part in &self.parts {
+            match part.kind {
+                Kind::Http => status.http = part.local,
+                Kind::Otlp => status.otlp = part.local,
+                Kind::Udp => status.udp = part.local,
+                Kind::Syslog => {
+                    status.syslog = part.local;
+                    status.syslog_tcp = part.local_tcp;
+                }
+            }
+        }
+        status.error = (!errors.is_empty()).then(|| errors.join(" ; "));
+        self.status = status;
+        &self.status
+    }
+}
+
+/// Ouvre un protocole. Syslog demande ses deux sockets (UDP et TCP) : si l'un manque, aucun
+/// n'est gardé, pour que le port soit retenté en entier.
+async fn open(kind: Kind, addr: SocketAddr) -> Result<Part, String> {
+    let part = |local, local_tcp, tasks| Part {
+        kind,
+        requested: addr,
+        local,
+        local_tcp,
+        tasks,
+    };
+    match kind {
+        // HTTP et OTLP : les mêmes routes, sur le port de chacun.
+        Kind::Http | Kind::Otlp => {
+            let name = if kind == Kind::Otlp { "OTLP" } else { "HTTP" };
+            let listener = TcpListener::bind(addr)
+                .await
+                .map_err(|e| format!("{name} {addr}: {e}"))?;
+            let local = listener.local_addr().ok();
+            let app = router().into_make_service_with_connect_info::<SocketAddr>();
+            let task = tokio::spawn(async move {
+                let _ = axum::serve(listener, app).await;
+            });
+            Ok(part(local, None, vec![task]))
+        }
+        Kind::Udp => {
+            let socket = UdpSocket::bind(addr)
+                .await
+                .map_err(|e| format!("UDP {addr}: {e}"))?;
+            let local = socket.local_addr().ok();
+            Ok(part(local, None, vec![tokio::spawn(receive_udp(socket))]))
+        }
+        // Ports inférieurs à 1024 (514) : droits d'administrateur sous Linux et macOS.
+        Kind::Syslog => {
+            let udp = UdpSocket::bind(addr).await;
+            let tcp = TcpListener::bind(addr).await;
+            match (udp, tcp) {
+                (Ok(udp), Ok(tcp)) => {
+                    let (local, local_tcp) = (udp.local_addr().ok(), tcp.local_addr().ok());
+                    let tasks = vec![
+                        tokio::spawn(syslog::receive_udp(udp)),
+                        tokio::spawn(syslog::accept_tcp(tcp)),
+                    ];
+                    Ok(part(local, local_tcp, tasks))
+                }
+                (udp, tcp) => Err([
+                    udp.err().map(|e| format!("Syslog UDP {addr}: {e}")),
+                    tcp.err().map(|e| format!("Syslog TCP {addr}: {e}")),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" ; ")),
+            }
+        }
+    }
+}
+
+/// Ouvre les ports demandés (à appeler dans un runtime tokio). Un port indisponible est
+/// signalé dans `status().error` sans empêcher les autres de fonctionner.
+pub async fn listen(config: &IngestConfig) -> Listener {
+    let mut listener = Listener::default();
+    listener.reconfigure(config).await;
+    listener
+}
+
+/// Routes HTTP d'ingestion, à fusionner dans un autre routeur (serveur Loginu). Le service
 /// doit fournir `ConnectInfo<SocketAddr>` (`into_make_service_with_connect_info`).
 pub fn router() -> Router {
     Router::new()
@@ -381,6 +480,93 @@ mod tests {
         }
         assert!(found, "{:?}", stream::list());
         listener.stop();
+    }
+
+    /// Port libre (fixe) : les redémarrages doivent rouvrir exactement le même.
+    fn free_port() -> SocketAddr {
+        std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+    }
+
+    async fn post_status(addr: SocketAddr) -> String {
+        let request = "POST /ingest?source=test-restart HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+        let mut tcp = tokio::net::TcpStream::connect(addr).await.unwrap();
+        tcp.write_all(request.as_bytes()).await.unwrap();
+        let mut reply = String::new();
+        tcp.read_to_string(&mut reply).await.unwrap();
+        reply.lines().next().unwrap_or_default().to_owned()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn reconfigures_only_what_changed_and_reopens_ports_at_once() {
+        let (http, udp) = (free_port(), free_port());
+        let both = IngestConfig {
+            http: Some(http),
+            udp: Some(udp),
+            ..Default::default()
+        };
+        let http_only = IngestConfig {
+            http: Some(http),
+            ..Default::default()
+        };
+        let mut listener = listen(&both).await;
+        assert!(listener.status().error.is_none(), "{:?}", listener.status());
+
+        // Une connexion ouverte avant : le port HTTP, inchangé, n'est pas rouvert.
+        let mut kept = tokio::net::TcpStream::connect(http).await.unwrap();
+        // Désactiver puis réactiver aussitôt, plusieurs fois : jamais « déjà utilisé ».
+        for _ in 0..20 {
+            let status = listener.reconfigure(&http_only).await;
+            assert!(status.error.is_none(), "{:?}", status.error);
+            assert_eq!((status.http, status.udp), (Some(http), None));
+            let status = listener.reconfigure(&both).await;
+            assert!(status.error.is_none(), "{:?}", status.error);
+            assert_eq!(status.udp, Some(udp));
+        }
+        let request = "POST /ingest?source=test-kept HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+        kept.write_all(request.as_bytes()).await.unwrap();
+        let mut reply = String::new();
+        kept.read_to_string(&mut reply).await.unwrap();
+        assert!(reply.starts_with("HTTP/1.1 202"), "{reply}");
+
+        // Port changé, puis arrêt complet et nouvelle écoute sur les mêmes ports.
+        let other = free_port();
+        let status = listener
+            .reconfigure(&IngestConfig {
+                http: Some(other),
+                ..Default::default()
+            })
+            .await
+            .clone();
+        assert_eq!((status.http, status.udp), (Some(other), None));
+        assert!(post_status(other).await.starts_with("HTTP/1.1 202"));
+        listener.shutdown().await;
+        let listener = listen(&both).await;
+        assert!(listener.status().error.is_none(), "{:?}", listener.status());
+        assert!(post_status(http).await.starts_with("HTTP/1.1 202"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn reports_a_busy_port_and_retries_it() {
+        let busy = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let addr = busy.local_addr().unwrap();
+        let config = IngestConfig {
+            udp: Some(addr),
+            ..Default::default()
+        };
+        let mut listener = listen(&config).await;
+        assert!(listener
+            .status()
+            .error
+            .as_deref()
+            .unwrap()
+            .starts_with("UDP"));
+        drop(busy);
+        let status = listener.reconfigure(&config).await;
+        assert!(status.error.is_none(), "{:?}", status.error);
+        assert_eq!(status.udp, Some(addr));
     }
 
     #[tokio::test(flavor = "multi_thread")]

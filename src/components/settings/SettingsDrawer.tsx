@@ -1,23 +1,27 @@
 import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { AppearanceTab } from './AppearanceTab';
 import { ColumnsTab } from './ColumnsTab';
 import { FormatsTab } from './FormatsTab';
 import { NetworkTab } from './NetworkTab';
 import { RulesTab } from './RulesTab';
+import { SqlTab } from './SqlTab';
+import { useSettingsDrawer, type SettingsTabId } from '../../store/settingsDrawer';
 
-const TABS: { id: string; label: MessageKey; Component: () => React.JSX.Element }[] = [
+const TABS: { id: SettingsTabId; label: MessageKey; Component: () => React.JSX.Element }[] = [
   { id: 'appearance', label: 'settings.tabs.appearance', Component: AppearanceTab },
   { id: 'rules', label: 'settings.tabs.rules', Component: RulesTab },
   { id: 'formats', label: 'settings.tabs.formats', Component: FormatsTab },
   { id: 'columns', label: 'settings.tabs.columns', Component: ColumnsTab },
   { id: 'network', label: 'ingest.tab', Component: NetworkTab },
+  { id: 'sql', label: 'settings.tabs.sql', Component: SqlTab },
 ];
 
 export function SettingsDrawer({ onClose }: { onClose: () => void }) {
-  const [active, setActive] = useState(TABS[0].id);
-  const { Component } = TABS.find((tab) => tab.id === active)!;
+  const active = useSettingsDrawer((s) => s.tab);
+  const setActive = useSettingsDrawer((s) => s.setTab);
+  const { Component } = TABS.find((tab) => tab.id === active) ?? TABS[0];
   const t = useT();
 
   useEffect(() => {

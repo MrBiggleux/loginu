@@ -39,6 +39,9 @@ pub enum FormatKind {
     /// Profil CPU déjà capturé (speedscope, Chrome trace, `.cpuprofile`) : lu en entier et
     /// converti en évènements (piles échantillonnées, voir `cpu_profile`).
     CpuProfile,
+    /// Trace réseau d'un navigateur (HAR) : lue en entier, une requête par évènement (voir
+    /// `har`).
+    Har,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

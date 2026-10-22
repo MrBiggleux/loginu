@@ -6,6 +6,8 @@
 import type { Backend } from './index';
 import type {
   Bucket,
+  ExecutionPlan,
+  PlanNode,
   Column,
   FolderSpec,
   GroupInfo,
@@ -14,6 +16,7 @@ import type {
   Histogram,
   Profile,
   EntryDetail,
+  ErrorMarks,
   LogRow,
   ParserConfig,
   Progress,
@@ -111,7 +114,8 @@ function formatLocal(ms: number) {
 /** Découpe les lignes d'une source selon son profil (format texte uniquement). */
 function parse(source: Source) {
   const config: ParserConfig = source.spec.profile.parser;
-  if (config.format === 'json' || config.format === 'cpuProfile') return parseJson(source);
+  if (config.format === 'json' || config.format === 'cpuProfile' || config.format === 'har')
+    return parseJson(source);
   const usable = config.format === 'regex' && config.pattern.trim();
   const names = usable ? groupNames(config.pattern) : ['message'];
   const main = usable ? jsRegex(config.pattern) : null;
@@ -207,7 +211,13 @@ function parseJson(source: Source) {
       ['logger', str(data.SourceContext)],
       ['message', message],
     ]);
-    for (const [k, v] of props) {
+    // Objets imbriqués aplatis comme par le moteur : `parameters:@p0`.
+    const flat = props.flatMap(([k, v]): [string, unknown][] =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.entries(v).map(([sub, x]): [string, unknown] => [`${k}:${sub}`, x])
+        : [[k, v]],
+    );
+    for (const [k, v] of flat) {
       if (k === 'SourceContext') continue;
       fields.set(k, str(v));
       if (!columns.has(k)) columns.set(k, { name: k, kind: 'property' });
@@ -367,8 +377,59 @@ function rebuild(view: View) {
   }
   const { search, test } = compileQuery(view.query, view);
   view.search = search;
-  view.filtered = view.order.flatMap((r, pos) => (test(r) ? [pos] : []));
+  view.filtered = sortPositions(
+    view,
+    view.order.flatMap((r, pos) => (test(r) ? [pos] : [])),
+  );
 }
+
+/**
+ * Ordre d'affichage (même règles que `sort.rs`) : la démonstration garde directement la vue
+ * filtrée dans cet ordre. Nombres avant textes, niveaux par gravité, valeurs vides à la fin.
+ */
+function sortPositions(view: View, positions: number[]): number[] {
+  const sort = view.query.sort;
+  if (!sort) return positions;
+  const natural = !sort.column || sort.column === 'timestamp';
+  if (natural || !view.columns.some((c) => c.name === sort.column)) {
+    return sort.descending ? positions.reverse() : positions;
+  }
+  const levels = sort.column === 'level';
+  const key = (pos: number): number | string | null => {
+    const value = cell(view, sort.column, view.order[pos]).trim();
+    if (!value) return null;
+    if (levels) {
+      const rank = LEVEL_RANK.indexOf(normalizeLevel(value) ?? '');
+      if (rank >= 0) return rank;
+    }
+    const n = Number(value);
+    return Number.isFinite(n) ? n : value.slice(0, 200).toLowerCase();
+  };
+  const keyed = positions.map((pos) => ({ pos, key: key(pos) }));
+  const sign = sort.descending ? -1 : 1;
+  keyed.sort((a, b) => {
+    if (a.key === null || b.key === null) {
+      if (a.key !== b.key) return a.key === null ? 1 : -1;
+      return sign * (a.pos - b.pos);
+    }
+    const byValue =
+      typeof a.key === 'number' && typeof b.key === 'number'
+        ? a.key - b.key
+        : typeof a.key === 'number'
+          ? -1
+          : typeof b.key === 'number'
+            ? 1
+            : a.key < b.key
+              ? -1
+              : a.key > b.key
+                ? 1
+                : 0;
+    return sign * (byValue || a.pos - b.pos);
+  });
+  return keyed.map((k) => k.pos);
+}
+
+const LEVEL_RANK = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
 
 const DEMO_FILES = 'loggy-demo-workspaces';
 function demoFiles(): Record<string, string> {
@@ -724,6 +785,12 @@ function align(ts: number, step: number) {
   return Math.floor((ts + offset) / step) * step - offset;
 }
 
+/** Rangs affichés des erreurs de la vue filtrée (`filtered` est déjà dans l'ordre affiché). */
+const errorRanks = (view: View) =>
+  view.filtered.flatMap((pos, rank) =>
+    levelTone(cell(view, 'level', view.order[pos])) === 'error' ? [rank] : [],
+  );
+
 function toRow(view: View, pos: number): LogRow {
   const r = view.order[pos];
   const e = view.sources[r.src].entries[r.idx];
@@ -917,7 +984,8 @@ function tick() {
     const event: UpdateEvent = {
       ...info(view),
       reset: discovered,
-      firstChanged: Math.max(0, before - 1),
+      // Trié (plus récents en haut, colonne) : les lignes ajoutées décalent les autres.
+      firstChanged: view.query.sort ? 0 : Math.max(0, before - 1),
     };
     handlers.forEach((h) => h(event));
   }
@@ -1088,6 +1156,7 @@ export const demoBackend: Backend = {
       unit: 'ms',
       root: flameFromSamples([]),
       endpoints: [],
+      endpointCount: 0,
       items: 0,
       traces: 0,
       hasSpans,
@@ -1281,7 +1350,7 @@ export const demoBackend: Backend = {
 
   async dotnetEnv(_path, shell) {
     if (!ingest?.http) throw { code: 'ingestDisabled' };
-    const hook = 'C:\\Program Files\\Loggy\\dotnet\\hook\\Loggy.StartupHook.dll';
+    const hook = 'C:\\Program Files\\Loginu\\dotnet\\hook\\Loggy.StartupHook.dll';
     const vars: [string, string][] = [
       ['DOTNET_STARTUP_HOOKS', hook],
       ['LOGGY_URL', 'http://127.0.0.1:5341/'],
@@ -1308,6 +1377,117 @@ export const demoBackend: Backend = {
               : `Loggy.EntityFramework6.dll et Loggy.Sql.dll copiés dans ${bin}.\nSauvegarde : ${target}\\web.config.loggy.bak.\nLe site redémarre de lui-même (web.config modifié).`,
           ].join('\n'),
     );
+  },
+
+  // Requêtes SQL : une base imaginaire, pour essayer l'exécution dans le navigateur.
+  async datanukiConnections() {
+    // Connexions fictives, comme Datanuki les enregistrerait.
+    return later({
+      found: true,
+      path: '~/.config/io.github.mrbiggleux.datanuki/connections.json',
+      connections: [
+        {
+          id: 'demo-prod',
+          name: 'Boutique (production)',
+          kind: 'postgres',
+          provider: 'postgres',
+          connectionString:
+            'Host=db-prod.acme.local;Port=5432;Database=shop;Username=lecture;SSL Mode=Require;Application Name=Loginu',
+          color: 'red',
+          folder: 'Boutique',
+          hasPassword: true,
+        },
+        {
+          id: 'demo-recette',
+          name: 'Boutique (recette)',
+          kind: 'postgres',
+          provider: 'postgres',
+          connectionString:
+            'Host=db-recette.acme.local;Port=5432;Database=shop;Username=app;SSL Mode=Prefer;Application Name=Loginu',
+          color: 'green',
+          folder: 'Boutique',
+          hasPassword: false,
+        },
+        {
+          id: 'demo-compta',
+          name: 'Comptabilité',
+          kind: 'sql-server',
+          provider: 'sqlserver',
+          connectionString:
+            'Server=srv-sql\\COMPTA;Database=compta;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Application Name=Loginu',
+          color: 'blue',
+          folder: null,
+          hasPassword: false,
+        },
+        {
+          id: 'demo-blog',
+          name: 'Blog',
+          kind: 'mysql',
+          provider: null,
+          connectionString: '',
+          color: null,
+          folder: null,
+          hasPassword: true,
+        },
+      ],
+    });
+  },
+
+  async sqlExecute(_path, request) {
+    await new Promise((resolve) => setTimeout(resolve, 250 + Math.random() * 300));
+    if (request.test) return { serverVersion: `${request.provider} (démo)`, database: 'shop' };
+    const sql = request.sql.trim();
+    if (!/^\s*\(?\s*(select|with|insert|update|delete|merge|exec)/i.test(sql)) {
+      return { error: `Syntaxe incorrecte près de « ${sql.split(/\s+/)[0] ?? ''} ».` };
+    }
+    const duration = Number((2 + Math.random() * 40).toFixed(2));
+    if (request.explain)
+      return { plan: demoPlan(request.explain === 'analyze'), durationMs: duration };
+    if (!/^\s*\(?\s*(select|with)/i.test(sql)) {
+      return {
+        results: [],
+        recordsAffected: 1 + Math.floor(Math.random() * 3),
+        durationMs: duration,
+        rolledBack: request.rollback,
+      };
+    }
+    // Colonnes de la liste SELECT (alias ou dernier nom), sinon des colonnes génériques.
+    const list = /select\s+(?:top\s*\(?\d+\)?\s+|distinct\s+)?([\s\S]*?)\s+from\s/i.exec(sql)?.[1];
+    const columns = (
+      list && !list.includes('*') ? list.split(',') : ['Id', 'Name', 'Total', 'CreatedAt']
+    )
+      .map((c) =>
+        c
+          .trim()
+          .split(/\s+as\s+|\s+/i)
+          .pop()!
+          .replace(/^.*\./, '')
+          .replace(/[[\]"`]/g, ''),
+      )
+      .slice(0, 12);
+    const count = Math.min(request.maxRows, 3 + Math.floor(Math.random() * 25));
+    const value = (column: string, i: number): string | null => {
+      if (/id$/i.test(column)) return String(1000 + i);
+      if (/date|time|at$/i.test(column))
+        return new Date(Date.now() - i * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+      if (/total|amount|price|count|c\d/i.test(column)) return (Math.random() * 500).toFixed(2);
+      return i % 7 === 3 ? null : ['Ada', 'Linus', 'Grace', 'Ken', 'Barbara'][i % 5];
+    };
+    return {
+      results: [
+        {
+          columns,
+          rows: Array.from({ length: count }, (_, i) => columns.map((c) => value(c, i))),
+          truncated: false,
+        },
+      ],
+      recordsAffected: -1,
+      durationMs: duration,
+      rolledBack: request.rollback,
+      messages: request.parameters.length
+        ? [`${request.parameters.length} paramètre(s) lié(s).`]
+        : [],
+    };
   },
 
   pickDotnetTarget: async (kind) =>
@@ -1569,8 +1749,33 @@ export const demoBackend: Backend = {
 
   async positionAt(id, ts) {
     const view = get(id);
-    const index = view.filtered.findIndex((pos) => (entryTs(view, view.order[pos]) ?? 0) >= ts);
-    return index < 0 ? view.filtered.length : index;
+    // Premier évènement (dans le temps) à partir de `ts`, quel que soit l'ordre affiché.
+    let best = -1;
+    view.filtered.forEach((pos, i) => {
+      const t = entryTs(view, view.order[pos]) ?? 0;
+      if (t >= ts && (best < 0 || pos < view.filtered[best])) best = i;
+    });
+    return best < 0 ? Math.max(0, view.filtered.length - 1) : best;
+  },
+
+  async errorMarks(id, limit): Promise<ErrorMarks> {
+    const view = get(id);
+    const ranks = errorRanks(view);
+    return later({
+      total: ranks.length,
+      marks: ranks.slice(0, limit).map((rank) => ({
+        ...toRow(view, view.filtered[rank]),
+        position: rank,
+      })),
+    });
+  },
+
+  async nextError(id, from, forward) {
+    const ranks = errorRanks(get(id));
+    const found = forward
+      ? ranks.find((rank) => from === null || rank > from)
+      : ranks.findLast((rank) => from === null || rank < from);
+    return found ?? null;
   },
 
   async setLive(id, live) {
@@ -1594,3 +1799,54 @@ export const demoBackend: Backend = {
     return () => {};
   },
 };
+
+/** Plan d'exécution fictif (Explain) : une jointure dont un parcours complet coûte cher. */
+function demoPlan(actual: boolean): ExecutionPlan {
+  const node = (
+    id: number,
+    parent: number | null,
+    operation: string,
+    object: string,
+    detail: string,
+    estimatedRows: number,
+    cost: number,
+    actualRows: number,
+    actualMs: number,
+  ): PlanNode => ({
+    id,
+    parent,
+    operation,
+    object,
+    detail,
+    estimatedRows,
+    cost,
+    ...(actual && { actualRows, actualMs, loops: 1 }),
+    warnings: [],
+    extra: actual ? { 'Shared Hit Blocks': String(id * 37 + 12) } : {},
+  });
+  const nodes = [
+    node(0, null, 'Sort', '', 'Sort Key: (count(*)) DESC', 52, 1477.4, 51, 86.8),
+    node(1, 0, 'HashAggregate', '', 'Group Key: o.customer', 52, 1475.8, 51, 86.1),
+    node(2, 1, 'Hash Join', '', 'Hash Cond: (o.customer_id = c.id)', 120, 1420.3, 9477, 79.5),
+    node(3, 2, 'Seq Scan', 'public.orders AS o', 'Filter: (total > 50)', 9476, 1280.9, 9477, 71.2),
+    node(4, 2, 'Hash', '', '', 50, 12.5, 50, 0.4),
+    node(
+      5,
+      4,
+      'Index Scan',
+      'public.customers (customers_pkey) AS c',
+      "Index Cond: (country = 'FR')",
+      50,
+      12.1,
+      50,
+      0.3,
+    ),
+  ];
+  return {
+    nodes,
+    ...(actual && { planningMs: 0.45, executionMs: 87.1 }),
+    raw: JSON.stringify([{ Plan: { 'Node Type': 'Sort' } }]),
+    rawFormat: 'json',
+    warnings: [],
+  };
+}
