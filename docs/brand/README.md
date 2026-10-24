@@ -1,9 +1,10 @@
 # Identité visuelle de Loginu
 
 _Log_ + _inu_ (犬, chien) : un shiba inu détective, qui tire la langue sous son chapeau à carreaux.
-Même famille et même style que Gitsune, Makeneko et Datanuki : fond plein bleu nuit, aplats
-avec un léger dégradé vertical, encre violet sombre et un accessoire aux couleurs vives (la
-flamme, le grelot, la feuille ; ici le chapeau).
+Même famille et même style que Gitsune, Makeneko et Datanuki : un fond en dégradé diagonal
+propre à chaque application (sarcelle pour Loginu), aplats avec un léger dégradé vertical, encre
+violet sombre et un accessoire aux couleurs vives (la flamme, le grelot, la feuille ; ici le
+chapeau).
 
 | Fichier                                        | Usage                                              |
 | ---------------------------------------------- | -------------------------------------------------- |
@@ -12,7 +13,7 @@ flamme, le grelot, la feuille ; ici le chapeau).
 | [`loginu-loupe.svg`](loginu-loupe.svg)         | Variante simple : une loupe à oreilles et à langue |
 | [`loginu-chapeau.svg`](loginu-chapeau.svg)     | Variante simple : le chapeau au-dessus des lignes  |
 
-Couleurs : fond `#26315c` → `#11172e` (celui de Gitsune et Datanuki), pelage `#f3a964` →
+Couleurs : fond sarcelle `#22b3c9` → `#0d5e73` (diagonale, du haut gauche au bas droit), pelage `#f3a964` →
 `#d77f3b`, masque crème `#fbf3e6`, encre `#2a2238`, langue `#ec7f8b`, joues `#f7b4b4`, chapeau
 `#d8a56c` → `#b9824c` à carreaux `#8a5326` et `#e8364f`, nœud `#f5b700`.
 
