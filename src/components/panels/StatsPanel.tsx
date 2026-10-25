@@ -19,6 +19,7 @@ import { toggleLevel } from '../../store/actions';
 import { useStatsPanel, type StatsSectionId } from '../../store/statsPanel';
 import { useViews, type ViewTab } from '../../store/views';
 import { useWidth } from '../../hooks/useWidth';
+import { Select } from '../Select';
 import { Timeline } from '../Timeline';
 import { useLiveVersion } from '../../hooks/useLiveVersion';
 
@@ -146,18 +147,13 @@ export function StatsPanel({ tab }: { tab: ViewTab }) {
           id="values"
           title={t('stats.topValues')}
           extra={
-            <select
-              className="select small"
-              value={column}
-              onChange={(e) => setChosen(e.target.value)}
+            <Select
               aria-label={t('common.column')}
-            >
-              {columns.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {columnLabel(c.name, t)}
-                </option>
-              ))}
-            </select>
+              value={column}
+              className="small stats-column"
+              onChange={setChosen}
+              options={columns.map((c) => ({ value: c.name, label: columnLabel(c.name, t) }))}
+            />
           }
         >
           <BarList

@@ -20,6 +20,7 @@ import {
   EyeOff,
   MoveHorizontal,
   RotateCcw,
+  Sparkles,
   Timer,
   Ungroup,
   Waypoints,
@@ -61,8 +62,10 @@ import {
   sortIndicator,
   TIME_SORT_COLUMN,
 } from '../lib/sort';
-import { copyMarked, followId, markedCount, showTrace, toggleRowBookmark } from '../store/actions';
-import type { Bookmark } from '../lib/bookmarks';
+import { addRowBookmark, copyMarked, followId, markedCount, showTrace } from '../store/actions';
+import { analyze } from '../store/ai';
+import { useAiEnabled } from '../store/assist';
+import { bookmarkTooltip, type Bookmark } from '../lib/bookmarks';
 import {
   CORRELATION_COLUMN,
   PARSER_COLUMN,
@@ -288,7 +291,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
       select(tab.id, { source: row.source, index: row.index });
       // Première sélection : on affiche le panneau Détail (sans le rouvrir ensuite si
       // l'utilisateur l'a replié).
-      if (!hadSelection) useLayout.getState().reveal('detail');
+      if (!hadSelection) useLayout.getState().show('detail');
     },
     [select, tab.id, hadSelection],
   );
@@ -327,7 +330,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
     const count = layout ? layout.count : matched;
     if (e.key === 'Escape') {
       // Échap ferme d'abord un menu ouvert (géré par le menu lui-même).
-      if (document.querySelector('.popover')) return;
+      if (document.querySelector('.popover, .select-popover')) return;
       // `preventDefault` : Échap a servi (le mode focus n'est pas quitté du même coup).
       if (tab.marked.length > 0) {
         e.preventDefault();
@@ -483,7 +486,7 @@ export function LogTable({ tab }: { tab: ViewTab }) {
                 bookmark={bookmarkOf(row)}
                 errorMark={isErrorMark(row)}
                 gutterTitle={t('bookmarks.gutter')}
-                onBookmark={() => row && toggleRowBookmark(tab, row)}
+                onBookmark={() => row && addRowBookmark(tab, row)}
                 onSelect={pick}
                 onMenu={(e, column) => {
                   if (!row) return;
@@ -741,7 +744,7 @@ interface RowProps {
   /** Erreur, avec le réglage « Erreurs dans les signets ». */
   errorMark: boolean;
   gutterTitle: string;
-  /** Clic dans la marge des numéros de ligne : pose ou retire le signet. */
+  /** Clic dans la marge des numéros de ligne : pose le signet (jamais ne le retire). */
   onBookmark: () => void;
   onSelect: (e: React.MouseEvent, position: number, row: LogRow | undefined) => void;
   onMenu: (e: React.MouseEvent, column: VisibleColumn) => void;
@@ -779,7 +782,10 @@ function Row(props: RowProps) {
       {lineNumbers && (
         <div
           className="cell line-no"
-          title={row ? props.gutterTitle : undefined}
+          // Signet : son nom et sa note dans l'infobulle de l'application (retours à la
+          // ligne gardés) ; sinon, le rappel du clic.
+          title={row && !props.bookmark ? props.gutterTitle : undefined}
+          data-tip={props.bookmark ? bookmarkTooltip(props.bookmark) : undefined}
           onClick={() => row && props.onBookmark()}
         >
           <BookmarkIcon size={11} className="gutter-mark" aria-hidden />
@@ -950,8 +956,8 @@ function CellMenu({ tab, menu, onClose }: { tab: ViewTab; menu: MenuState; onClo
       <MenuItem
         key="bookmark"
         icon={<BookmarkIcon size={13} />}
-        label={bookmark ? t('bookmarks.removeHere') : t('bookmarks.addHere')}
-        onClick={run(() => toggleRowBookmark(tab, menu.row))}
+        label={bookmark ? t('bookmarks.showHere') : t('bookmarks.addHere')}
+        onClick={run(() => addRowBookmark(tab, menu.row))}
       />,
       bookmark && (
         <div key="colors" className="menu-colors">
@@ -1200,6 +1206,7 @@ function HeaderMenu({
 /** Nombre de lignes sélectionnées, avec Copier et Effacer (en bas de la grille). */
 function SelectionBar({ tab }: { tab: ViewTab }) {
   const t = useT();
+  const aiEnabled = useAiEnabled();
   const count = markedCount(tab);
   if (count === 0) return null;
   return (
@@ -1208,6 +1215,11 @@ function SelectionBar({ tab }: { tab: ViewTab }) {
       <button className="btn ghost small" onClick={() => void copyMarked(tab)}>
         <ClipboardCopy size={13} /> {t('selection.copy', { count })}
       </button>
+      {aiEnabled && (
+        <button className="btn ghost small" onClick={() => void analyze(tab, 'selection')}>
+          <Sparkles size={13} /> {t('ai.selection.analyze')}
+        </button>
+      )}
       <button
         className="icon-btn small"
         title={t('selection.clear')}

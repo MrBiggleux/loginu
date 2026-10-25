@@ -20,6 +20,7 @@ import { backend } from '../../lib/backend';
 import { openFiles, openFolder } from '../../store/actions';
 import { useDotnet } from '../../store/dotnet';
 import { useSettings } from '../../store/settings';
+import { Select } from '../Select';
 import { StreamList } from '../StreamList';
 import { useViews, type FolderSettings, type ViewTab } from '../../store/views';
 
@@ -341,17 +342,12 @@ function SourceEditor({
       </div>
       <div className="form-row">
         <label>{t('sources.format')}</label>
-        <select
-          className="select"
+        <Select
+          aria-label={t('sources.format')}
           value={source.profileId}
-          onChange={(e) => setSourceProfile(tab.id, index, e.target.value)}
-        >
-          {profiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {profileLabel(p, t)}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => setSourceProfile(tab.id, index, id)}
+          options={profiles.map((p) => ({ value: p.id, label: profileLabel(p, t) }))}
+        />
       </div>
       <div className="form-row">
         <label>{t('sources.offset')}</label>
@@ -456,18 +452,15 @@ function FolderEditor({
       </div>
       <div className="form-row">
         <label>{t('sources.folderFormat')}</label>
-        <select
-          className="select"
+        <Select
+          aria-label={t('sources.folderFormat')}
           value={settings.profileId ?? ''}
-          onChange={(e) => patch({ profileId: e.target.value || null })}
-        >
-          <option value="">{t('sources.autoFormat')}</option>
-          {profiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {profileLabel(p, t)}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => patch({ profileId: id || null })}
+          options={[
+            { value: '', label: t('sources.autoFormat') },
+            ...profiles.map((p) => ({ value: p.id, label: profileLabel(p, t) })),
+          ]}
+        />
       </div>
       <div className="form-row">
         <label>{t('sources.offset')}</label>

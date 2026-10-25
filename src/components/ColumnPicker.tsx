@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { columnLabel } from '../lib/labels';
 import { isColumnVisible, useSettings } from '../store/settings';
-import { useSettingsDrawer } from '../store/settingsDrawer';
+import { useSettingsDialog } from '../store/settingsDialog';
 import type { ViewTab } from '../store/views';
 import { Popover } from './Popover';
 
@@ -89,7 +89,7 @@ export function ColumnPicker({
           className="btn ghost small"
           onClick={() => {
             onClose();
-            useSettingsDrawer.getState().show('columns');
+            useSettingsDialog.getState().show('columns');
           }}
         >
           <Settings2 size={13} /> {t('columns.pickSettings')}

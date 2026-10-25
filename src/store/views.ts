@@ -9,7 +9,7 @@ import {
   toProfile,
   type ParserProfile,
 } from '../lib/presets';
-import { toggleBookmark, type Bookmark } from '../lib/bookmarks';
+import { addBookmark, type Bookmark } from '../lib/bookmarks';
 import { defaultSort, isNewestFirst, isTimeSort, newRows, shiftRanges } from '../lib/sort';
 import { uid } from '../lib/text';
 import type {
@@ -181,8 +181,8 @@ interface ViewsState {
   setQuery: (id: number, patch: Partial<Query>) => Promise<void>;
   /** Ordre de la grille (`null` : celui de la vue, du plus ancien au plus récent). */
   setSort: (id: number, sort: SortSpec | null) => Promise<void>;
-  /** Pose le signet, ou retire celui de la même ligne. */
-  toggleBookmark: (id: number, bookmark: Bookmark) => void;
+  /** Pose un signet (rien si la ligne en a déjà un). */
+  addBookmark: (id: number, bookmark: Bookmark) => void;
   updateBookmark: (id: number, bookmarkId: string, patch: Partial<Bookmark>) => void;
   removeBookmark: (id: number, bookmarkId: string) => void;
   clearBookmarks: (id: number) => void;
@@ -659,8 +659,8 @@ export const useViews = create<ViewsState>()((set, get) => {
       await sendQuery(id);
     },
 
-    toggleBookmark: (id, bookmark) =>
-      patchTab(id, (x) => ({ bookmarks: toggleBookmark(x.bookmarks, bookmark) })),
+    addBookmark: (id, bookmark) =>
+      patchTab(id, (x) => ({ bookmarks: addBookmark(x.bookmarks, bookmark) })),
 
     updateBookmark: (id, bookmarkId, patch) =>
       patchTab(id, (x) => ({

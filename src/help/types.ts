@@ -14,6 +14,7 @@ export const HELP_TOPICS = [
   'shortcuts',
   'server',
   'sql',
+  'ai',
   'releases',
   'overview',
   'serilog',
@@ -42,6 +43,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, 'use' | 'integrate'> = {
   shortcuts: 'use',
   server: 'use',
   sql: 'use',
+  ai: 'use',
   releases: 'use',
   overview: 'integrate',
   serilog: 'integrate',
@@ -107,6 +109,7 @@ export interface HelpContent {
     saveWorkspace: string;
     saveWorkspaceAs: string;
     focus: string;
+    aiSearch: string;
     help: string;
     extra: [string, string][];
   };

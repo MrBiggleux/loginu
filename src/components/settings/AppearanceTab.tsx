@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useT, type MessageKey } from '../../i18n';
-import { useThemeKind } from '../../hooks/useTheme';
+import { useSystemHighContrast, useThemeKind } from '../../hooks/useTheme';
 import { ACCENT_PRESETS } from '../../lib/presets';
 import { THEMES, themeFor, type ThemeInfo, type ThemeKind } from '../../lib/themes';
 import { useLayout } from '../../store/layout';
@@ -11,6 +11,7 @@ import {
   type FontId,
   type Theme,
 } from '../../store/settings';
+import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
 import { LanguageSelect } from './LanguageSelect';
 
@@ -43,6 +44,7 @@ export function AppearanceTab() {
         </Setting>
         <ThemeGrid kind="dark" />
         <ThemeGrid kind="light" />
+        <SystemContrast />
         <Setting title={t('settings.theme.accent')}>
           <div className="swatches">
             <button
@@ -89,17 +91,16 @@ export function AppearanceTab() {
           />
         </Setting>
         <Setting title={t('settings.lines.font')}>
-          <select
-            className="select"
+          <Select<FontId>
+            style={{ width: 220 }}
+            aria-label={t('settings.lines.font')}
             value={s.fontFamily}
-            onChange={(e) => s.set({ fontFamily: e.target.value as FontId })}
-          >
-            {(Object.keys(FONT_STACKS) as FontId[]).map((id) => (
-              <option key={id} value={id}>
-                {t(`settings.fonts.${id}`)}
-              </option>
-            ))}
-          </select>
+            onChange={(fontFamily) => s.set({ fontFamily })}
+            options={(Object.keys(FONT_STACKS) as FontId[]).map((id) => ({
+              value: id,
+              label: t(`settings.fonts.${id}`),
+            }))}
+          />
         </Setting>
         <Setting title={t('settings.lines.fontSize')} desc={`${s.fontSize} px`}>
           <input
@@ -139,7 +140,7 @@ export function AppearanceTab() {
       <section className="section">
         <h3>{t('settings.panels.title')}</h3>
         <Setting title={t('settings.panels.layout')} desc={t('settings.panels.layoutHint')}>
-          <button className="btn small" onClick={() => useLayout.getState().reset()}>
+          <button className="btn small" onClick={() => useLayout.getState().resetLayout()}>
             {t('settings.panels.reset')}
           </button>
         </Setting>
@@ -148,17 +149,16 @@ export function AppearanceTab() {
       <section className="section">
         <h3>{t('settings.refresh.title')}</h3>
         <Setting title={t('settings.refresh.label')} desc={t('settings.refresh.hint')}>
-          <select
-            className="select"
-            value={s.pollInterval}
-            onChange={(e) => s.set({ pollInterval: Number(e.target.value) })}
-          >
-            {POLL_OPTIONS.map((ms) => (
-              <option key={ms} value={ms}>
-                {ms < 1000 ? `${ms} ms` : `${ms / 1000} s`}
-              </option>
-            ))}
-          </select>
+          <Select
+            aria-label={t('settings.refresh.label')}
+            value={String(s.pollInterval)}
+            style={{ width: 140 }}
+            onChange={(ms) => s.set({ pollInterval: Number(ms) })}
+            options={POLL_OPTIONS.map((ms) => ({
+              value: String(ms),
+              label: ms < 1000 ? `${ms} ms` : `${ms / 1000} s`,
+            }))}
+          />
         </Setting>
       </section>
 
@@ -172,10 +172,36 @@ export function AppearanceTab() {
   );
 }
 
+/**
+ * Contraste élevé du système : le thème à contraste élevé de la famille affichée remplace
+ * celui choisi tant que le système le demande (réglage d'accessibilité de Windows ou macOS).
+ */
+function SystemContrast() {
+  const t = useT();
+  const follow = useSettings((s) => s.followSystemContrast);
+  const active = useSystemHighContrast();
+  return (
+    <Setting
+      title={t('settings.theme.systemContrast')}
+      desc={
+        active && follow
+          ? t('settings.theme.systemContrastActive')
+          : t('settings.theme.systemContrastHint')
+      }
+    >
+      <Switch
+        on={follow}
+        label={t('settings.theme.systemContrast')}
+        onChange={(followSystemContrast) => useSettings.getState().set({ followSystemContrast })}
+      />
+    </Setting>
+  );
+}
+
 /** Accent du thème affiché (pour le sélecteur de couleur, qui veut une valeur). */
 function themeAccent() {
   const value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-  return /^#[0-9a-f]{6}$/i.test(value) ? value : '#7c5cff';
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : ACCENT_PRESETS[0];
 }
 
 /**

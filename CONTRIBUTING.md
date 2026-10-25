@@ -17,7 +17,7 @@ avec un moteur de démonstration (logs générés).
 
 ## Conventions
 
-- **Rust** : `cargo fmt`, `cargo clippy -- -D warnings`. Le moteur (`crates/loggy-core`) ne
+- **Rust** : `cargo fmt`, `cargo clippy -- -D warnings`. Le moteur (`crates/loginu-core`) ne
   dépend pas de Tauri : ajoutez-y les tests (fichiers temporaires avec `tempfile`).
 - **TypeScript** : Prettier + ESLint (`npm run format`, `npm run lint`), mode `strict`.
 - Textes de l'interface et commentaires en français.
@@ -29,7 +29,7 @@ avec un moteur de démonstration (logs générés).
 - **Format texte** : souvent un simple profil regex suffit, à ajouter dans
   [`src/lib/presets.ts`](src/lib/presets.ts) (et testable dans _Réglages → Formats_).
 - **Format structuré** (JSON, XML…) : un décodeur dans
-  [`crates/loggy-core/src/formats.rs`](crates/loggy-core/src/formats.rs), une variante de
+  [`crates/loginu-core/src/formats.rs`](crates/loginu-core/src/formats.rs), une variante de
   `FormatKind`, sa détection dans `detect.rs`, et un échantillon dans `samples/`.
 
 ## Ajouter une langue

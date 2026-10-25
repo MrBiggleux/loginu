@@ -1,6 +1,6 @@
 import type { MessageKey, Translate } from './index';
 
-/** Erreur structurée renvoyée par le moteur (voir crates/loggy-core/src/error.rs). */
+/** Erreur structurée renvoyée par le moteur (voir crates/loginu-core/src/error.rs). */
 export interface EngineError {
   code: string;
   subject?: string;

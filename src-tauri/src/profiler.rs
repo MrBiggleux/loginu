@@ -1,9 +1,9 @@
-//! Compagnon .NET `loggy-dotnet` (dossier `dotnet/`), lancé par l'application :
+//! Compagnon .NET `loginu-dotnet` (dossier `dotnet/`), lancé par l'application :
 //!
 //! - **profileur en direct** : il s'attache au processus choisi par EventPipe et envoie ses
 //!   piles d'appels à la réception HTTP de Loginu ; chaque session devient un flux
 //!   (`profile-<nom>-<pid>`), affiché par le panneau Profil ;
-//! - **applications lancées** (`loggy-dotnet run`) : une application .NET démarrée avec le
+//! - **applications lancées** (`loginu-dotnet run`) : une application .NET démarrée avec le
 //!   startup hook de Loginu, dont les requêtes SQL (flux `sql-<nom>`) et la sortie console
 //!   (`console-<nom>`) arrivent dans Loginu sans modifier son code ;
 //! - **commandes ponctuelles** : variables d'environnement à poser ailleurs (`env`),
@@ -11,7 +11,7 @@
 //!   requête sur une base SQL Server, PostgreSQL ou Oracle (`sql`, JSON sur l'entrée).
 //!
 //! Le compagnon est livré avec l'application (ressources `dotnet/`, lancé par `dotnet`) ;
-//! un chemin réglé, ou `loggy-dotnet` dans le PATH, le remplace.
+//! un chemin réglé, ou `loginu-dotnet` dans le PATH, le remplace.
 
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
@@ -21,17 +21,35 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use loggy_core::{Error, ErrorCode};
+use loginu_core::{Error, ErrorCode};
 use serde::{Deserialize, Serialize};
 
 /// Programme lancé quand aucun chemin n'est réglé ni livré : outil .NET global.
-const DEFAULT_PROGRAM: &str = "loggy-dotnet";
+const DEFAULT_PROGRAM: &str = "loginu-dotnet";
 /// Compagnon livré avec l'application (ressources), lancé par l'hôte `dotnet`.
-const BUNDLED_DLL: &str = "loggy-dotnet.dll";
+const BUNDLED_DLL: &str = "loginu-dotnet.dll";
+/// Nom du compagnon dans les versions ≤ 0.2 (Loggy).
+const LEGACY_PROGRAM: &str = "loggy-dotnet";
+
+/// Programme trouvé dans le PATH (avec les extensions de Windows).
+fn on_path(name: &str) -> bool {
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    let names: Vec<String> = if cfg!(windows) {
+        ["exe", "cmd", "bat"]
+            .iter()
+            .map(|ext| format!("{name}.{ext}"))
+            .collect()
+    } else {
+        vec![name.to_string()]
+    };
+    std::env::split_paths(&path).any(|dir| names.iter().any(|n| dir.join(n).is_file()))
+}
 /// Délai laissé au compagnon pour envoyer sa dernière fenêtre avant d'être arrêté de force.
 const STOP_GRACE: Duration = Duration::from_secs(5);
 
-/// Processus .NET auquel le profileur peut s'attacher (`loggy-dotnet ps --json`).
+/// Processus .NET auquel le profileur peut s'attacher (`loginu-dotnet ps --json`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DotnetProcess {
@@ -53,7 +71,7 @@ pub struct ProfilerSession {
     pub message: String,
 }
 
-/// Application .NET lancée par Loginu (`loggy-dotnet run`).
+/// Application .NET lancée par Loginu (`loginu-dotnet run`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchSession {
@@ -83,7 +101,7 @@ pub struct LaunchRequest {
     pub profile: bool,
 }
 
-/// Programme du compagnon et ses premiers arguments (`dotnet loggy-dotnet.dll …`).
+/// Programme du compagnon et ses premiers arguments (`dotnet loginu-dotnet.dll …`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Companion {
     program: String,
@@ -131,14 +149,14 @@ pub struct Profilers {
 
 /// Nom du flux d'une session : le même que celui choisi par le compagnon par défaut.
 pub fn source_name(name: &str, pid: u32) -> String {
-    loggy_core::stream::sanitize_name(&format!("profile-{name}-{pid}"))
+    loginu_core::stream::sanitize_name(&format!("profile-{name}-{pid}"))
 }
 
 /// Nom d'une application lancée : celui du projet, de la DLL ou de l'exécutable.
 fn launch_name(target: &str) -> String {
     let path = Path::new(target.trim_end_matches(['/', '\\']));
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("app");
-    loggy_core::stream::sanitize_name(stem)
+    loginu_core::stream::sanitize_name(stem)
 }
 
 impl Profilers {
@@ -148,7 +166,7 @@ impl Profilers {
     }
 
     /// Compagnon à lancer : chemin réglé (un `.dll` passe par `dotnet`), sinon celui livré,
-    /// sinon `loggy-dotnet` du PATH.
+    /// sinon `loginu-dotnet` du PATH.
     pub fn companion(&self, path: &str) -> Companion {
         let path = path.trim();
         let dll = |file: &Path| Companion {
@@ -168,7 +186,12 @@ impl Profilers {
         match self.bundled.get().map(|f| f.join(BUNDLED_DLL)) {
             Some(file) if file.is_file() => dll(&file),
             _ => Companion {
-                program: DEFAULT_PROGRAM.into(),
+                // Outil global installé par une version ≤ 0.2 (Loggy), s'il est le seul.
+                program: if !on_path(DEFAULT_PROGRAM) && on_path(LEGACY_PROGRAM) {
+                    LEGACY_PROGRAM.into()
+                } else {
+                    DEFAULT_PROGRAM.into()
+                },
                 prefix: Vec::new(),
             },
         }
@@ -228,13 +251,13 @@ impl Profilers {
         Ok(stdout)
     }
 
-    /// Lance le compagnon sur le processus `pid`, qui envoie à `loggy` (adresse HTTP).
+    /// Lance le compagnon sur le processus `pid`, qui envoie à `loginu` (adresse HTTP).
     pub fn start(
         &self,
         path: &str,
         pid: u32,
         name: &str,
-        loggy: &str,
+        loginu: &str,
     ) -> Result<ProfilerSession, Error> {
         let mut sessions = self.sessions.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(running) = sessions.get_mut(&pid) {
@@ -245,7 +268,7 @@ impl Profilers {
         let source = source_name(name, pid);
         let pid_arg = pid.to_string();
         let args = [
-            "profile", "--pid", &pid_arg, "--loggy", loggy, "--source", &source,
+            "profile", "--pid", &pid_arg, "--loginu", loginu, "--source", &source,
         ];
         let mut running = self.spawn(path, &args, false)?;
         running.name = name.to_owned();
@@ -278,12 +301,12 @@ impl Profilers {
         list
     }
 
-    /// Lance une application .NET avec le startup hook (`loggy-dotnet run --attached`).
+    /// Lance une application .NET avec le startup hook (`loginu-dotnet run --attached`).
     pub fn launch(
         &self,
         path: &str,
         request: &LaunchRequest,
-        loggy: &str,
+        loginu: &str,
     ) -> Result<LaunchSession, Error> {
         let name = launch_name(&request.target);
         let source = format!("sql-{name}");
@@ -292,8 +315,8 @@ impl Profilers {
             "run",
             &request.target,
             "--attached",
-            "--loggy",
-            loggy,
+            "--loginu",
+            loginu,
             "--source",
             &source,
         ];
@@ -448,17 +471,7 @@ fn launch_snapshot(id: u32, running: &mut Running) -> LaunchSession {
 /// compagnon envoie sa dernière fenêtre), arrêt forcé au-delà de `STOP_GRACE`.
 fn terminate(running: &mut Running) {
     let child = &mut running.child;
-    let graceful = if running.stdin.take().is_some() {
-        true
-    } else {
-        #[cfg(unix)]
-        {
-            let _ = Command::new("kill")
-                .args(["-TERM", &child.id().to_string()])
-                .status();
-        }
-        cfg!(unix)
-    };
+    let graceful = running.stdin.take().is_some() || ask_to_stop(child);
     if graceful {
         let deadline = Instant::now() + STOP_GRACE;
         while Instant::now() < deadline {
@@ -472,6 +485,21 @@ fn terminate(running: &mut Running) {
     let _ = child.wait();
 }
 
+/// SIGTERM sous Unix (le compagnon envoie sa dernière fenêtre puis s'arrête) ; `false`
+/// ailleurs, où seul l'arrêt forcé reste possible.
+#[cfg(unix)]
+fn ask_to_stop(child: &Child) -> bool {
+    let _ = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    true
+}
+
+#[cfg(not(unix))]
+fn ask_to_stop(_child: &Child) -> bool {
+    false
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -480,12 +508,12 @@ mod tests {
     /// Faux compagnon : `ps --json` liste un processus, `env` écrit une variable, `profile`
     /// tourne jusqu'à l'arrêt, `run` jusqu'à la fermeture de son entrée standard.
     fn fake_companion(dir: &std::path::Path) -> String {
-        let path = dir.join("loggy-dotnet");
+        let path = dir.join("loginu-dotnet");
         std::fs::write(
             &path,
             "#!/bin/sh\n\
              if [ \"$1\" = ps ]; then echo '[{\"pid\":42,\"name\":\"Acme.Api\",\"commandLine\":\"dotnet Acme.Api.dll\"}]'; exit 0; fi\n\
-             if [ \"$1\" = env ]; then echo \"LOGGY_URL=$5\"; exit 0; fi\n\
+             if [ \"$1\" = env ]; then echo \"LOGINU_URL=$5\"; exit 0; fi\n\
              if [ \"$1\" = ef6 ]; then echo 'introuvable' >&2; exit 1; fi\n\
              if [ \"$1\" = sql ]; then cat; exit 0; fi\n\
              if [ \"$1\" = run ]; then echo \"lancement de $2 vers $5 ($7)\" >&2; cat > /dev/null; echo 'arrêté' >&2; exit 0; fi\n\
@@ -568,10 +596,10 @@ mod tests {
         let env = profilers
             .output(
                 &program,
-                &["env", "--shell", "text", "--loggy", "http://x:1"],
+                &["env", "--shell", "text", "--loginu", "http://x:1"],
             )
             .unwrap();
-        assert_eq!(env, "LOGGY_URL=http://x:1");
+        assert_eq!(env, "LOGINU_URL=http://x:1");
         let error = profilers.output(&program, &["ef6", "install"]).unwrap_err();
         assert_eq!(error.code, ErrorCode::ProfilerFailed);
         assert_eq!(error.detail.as_deref(), Some("introuvable"));
@@ -586,7 +614,7 @@ mod tests {
     fn prefers_the_configured_then_the_bundled_companion() {
         let dir = tempfile::tempdir().unwrap();
         let profilers = Profilers::default();
-        assert_eq!(profilers.companion("").program, "loggy-dotnet");
+        assert_eq!(profilers.companion("").program, "loginu-dotnet");
         std::fs::write(dir.path().join(BUNDLED_DLL), "").unwrap();
         profilers.set_bundled(dir.path().to_path_buf());
         let bundled = profilers.companion(" ");
@@ -596,11 +624,11 @@ mod tests {
             [dir.path().join(BUNDLED_DLL).display().to_string()]
         );
         assert_eq!(
-            profilers.companion("/opt/loggy-dotnet").program,
-            "/opt/loggy-dotnet"
+            profilers.companion("/opt/loginu-dotnet").program,
+            "/opt/loginu-dotnet"
         );
         assert_eq!(
-            profilers.companion("C:/x/loggy-dotnet.DLL").program,
+            profilers.companion("C:/x/loginu-dotnet.DLL").program,
             "dotnet"
         );
     }
@@ -608,7 +636,7 @@ mod tests {
     #[test]
     fn reports_a_missing_companion() {
         let error = Profilers::default()
-            .processes("/chemin/inexistant/loggy-dotnet")
+            .processes("/chemin/inexistant/loginu-dotnet")
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::ProfilerNotFound);
     }

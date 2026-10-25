@@ -15,7 +15,7 @@ import { formatPercent } from '../../lib/text';
 import type { EndpointStats, FlameMode, FlameNode, FlameProfile } from '../../lib/types';
 import { showTrace } from '../../store/actions';
 import { useHelp } from '../../store/help';
-import type { DockSide } from '../../store/layout';
+import type { Zone } from '../../lib/docking';
 import type { ViewTab } from '../../store/views';
 import { FlameGraph, type FlameColor } from '../FlameGraph';
 import { Segmented } from '../ui';
@@ -29,7 +29,7 @@ type Tab = 'flame' | 'tree' | 'endpoints';
  * par chemin d'appel) ou du processeur (piles échantillonnées). Flame graph, arbre
  * d'appels et statistiques par endpoint ; suit les filtres et la période de la vue.
  */
-export function ProfilePanel({ tab }: { tab: ViewTab; side: DockSide }) {
+export function ProfilePanel({ tab }: { tab: ViewTab; side: Zone }) {
   const t = useT();
   const locale = useLocale();
   const [mode, setMode] = useState<FlameMode | undefined>(undefined);

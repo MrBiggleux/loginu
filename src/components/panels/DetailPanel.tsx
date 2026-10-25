@@ -23,17 +23,13 @@ import { durationLabel, timeWindow, TIME_GROUP } from '../../lib/timeWindow';
 import { formatCount, formatOffset } from '../../lib/text';
 import { CORRELATION_COLUMN, SOURCE_COLUMN, type EntryDetail, type Related } from '../../lib/types';
 import { followId, showTrace } from '../../store/actions';
-import {
-  DEFAULT_DETAIL_SPLIT,
-  isHorizontal,
-  useLayout,
-  type DetailLayout,
-  type DockSide,
-} from '../../store/layout';
+import { horizontal, type Zone } from '../../lib/docking';
+import { DEFAULT_DETAIL_SPLIT, useLayout, type DetailLayout } from '../../store/layout';
 import { useSettings } from '../../store/settings';
 import { useSql, useSqlConnections } from '../../store/sql';
 import { useViews, type ViewTab } from '../../store/views';
 import { SyntaxText } from '../SyntaxText';
+import { EventExplanation, ExplainButton } from '../ai/EventExplanation';
 
 const WINDOWS = [5, 30, 120];
 /** Largeur minimale (px) pour afficher les propriétés à côté du message. */
@@ -44,7 +40,7 @@ const BESIDE_MIN_WIDTH = 640;
  * Dans un panneau en largeur (zone du bas), les propriétés sont à côté du message ; en
  * hauteur ou étroit (zone latérale, groupe côte à côte), au-dessus.
  */
-export function DetailPanel({ tab, side }: { tab: ViewTab; side: DockSide }) {
+export function DetailPanel({ tab, side }: { tab: ViewTab; side: Zone }) {
   const t = useT();
   if (!tab.selected) {
     return (
@@ -59,7 +55,7 @@ export function DetailPanel({ tab, side }: { tab: ViewTab; side: DockSide }) {
       tab={tab}
       source={tab.selected.source}
       index={tab.selected.index}
-      initialLayout={isHorizontal(side) ? 'beside' : 'stacked'}
+      initialLayout={horizontal(side) ? 'beside' : 'stacked'}
     />
   );
 }
@@ -135,6 +131,7 @@ function Detail({
           {detail.ts !== null && ` · ${new Date(detail.ts).toLocaleString(locale)}`}
         </span>
         <div className="spacer" />
+        <ExplainButton tab={tab} detail={detail} />
         {detail.ts !== null &&
           WINDOWS.map((s) => (
             <button
@@ -208,6 +205,7 @@ function Detail({
               <SyntaxText text={detail.raw} ranges={detail.highlights} />
             </pre>
           )}
+          <EventExplanation tab={tab} detail={detail} />
           <RelatedEvents tab={tab} detail={detail} />
         </div>
       </div>

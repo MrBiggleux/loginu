@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Publie le compagnon .NET (`loggy-dotnet`, avec son startup hook et l'intercepteur EF6)
+// Publie le compagnon .NET (`loginu-dotnet`, avec son startup hook et l'intercepteur EF6)
 // dans les ressources de l'application, pour qu'il soit livré avec elle. Sans SDK .NET,
 // prévient et continue : l'application fonctionne, sans les fonctions .NET intégrées.
 //
@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 const output = 'src-tauri/resources/dotnet';
-if (process.argv.includes('--if-missing') && existsSync(`${output}/loggy-dotnet.dll`))
+if (process.argv.includes('--if-missing') && existsSync(`${output}/loginu-dotnet.dll`))
   process.exit(0);
 
 const sdk = spawnSync('dotnet', ['--list-sdks'], { encoding: 'utf8' });
@@ -25,7 +25,7 @@ const publish = spawnSync(
   'dotnet',
   [
     'publish',
-    'dotnet/src/Loggy.Profiler',
+    'dotnet/src/Loginu.Profiler',
     '-c',
     'Release',
     '-p:UseAppHost=false',

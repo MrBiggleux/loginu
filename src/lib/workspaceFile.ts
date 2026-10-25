@@ -1,13 +1,19 @@
 /**
  * Espaces de travail : les onglets (sources, formats, décalages, filtres, regroupement) et
- * leurs groupes, enregistrés dans un fichier `.loggy.json` ou gardés pour le prochain
+ * leurs groupes, enregistrés dans un fichier `.loginu.json` ou gardés pour le prochain
  * démarrage. Fonctions pures, testées seules.
  */
 import type { Bookmark } from './bookmarks';
 import { emptyQuery, type GroupSpec, type Query } from './types';
 import type { TabGroup } from '../store/tabGroups';
 
-export const WORKSPACE_EXTENSION = '.loggy.json';
+export const WORKSPACE_EXTENSION = '.loginu.json';
+/** Extensions reconnues : la nouvelle, et celle des versions ≤ 0.2 (Loggy), encore ouverte. */
+export const WORKSPACE_EXTENSIONS = [WORKSPACE_EXTENSION, '.loggy.json'];
+
+/** Extension d'espace de travail du fichier, ou `undefined`. */
+export const workspaceExtensionOf = (path: string) =>
+  WORKSPACE_EXTENSIONS.find((ext) => path.toLowerCase().endsWith(ext));
 
 export interface WorkspaceSource {
   path: string;
@@ -40,7 +46,7 @@ export interface WorkspaceTab {
 }
 
 export interface WorkspaceFile {
-  app: 'loggy';
+  app: 'loginu';
   version: 1;
   tabs: WorkspaceTab[];
   tabGroups: TabGroup[];
@@ -67,7 +73,7 @@ export function snapshot(
   activeId: number | null,
 ): WorkspaceFile {
   return {
-    app: 'loggy',
+    app: 'loginu',
     version: 1,
     tabs: tabs.map((tab) => ({
       ...(tab.customTitle ? { title: tab.customTitle } : {}),
@@ -98,11 +104,12 @@ export function snapshot(
 /** Lit un espace de travail ; lève une erreur si le contenu n'en est pas un. */
 export function parseWorkspace(text: string): WorkspaceFile {
   const data = JSON.parse(text) as Partial<WorkspaceFile> | null;
-  if (!data || data.app !== 'loggy' || !Array.isArray(data.tabs)) {
+  // `loggy` : fichier enregistré par une version ≤ 0.2, relu tel quel (réécrit en `loginu`).
+  if (!data || !['loginu', 'loggy'].includes(data.app as string) || !Array.isArray(data.tabs)) {
     throw new Error('not a Loginu workspace');
   }
   return {
-    app: 'loggy',
+    app: 'loginu',
     version: 1,
     tabs: data.tabs.map((tab) => ({
       ...tab,
@@ -148,7 +155,7 @@ export const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 /**
  * Chemin raccourci par le début, pour garder la partie qui distingue deux éléments de même
- * nom : « …/Repositories/loggy/samples ».
+ * nom : « …/Repositories/loginu/samples ».
  */
 export function shortenPath(path: string, max = 34) {
   if (path.length <= max) return path;
@@ -163,12 +170,11 @@ export function shortenPath(path: string, max = 34) {
   return kept ? `…${separator}${kept}` : `…${path.slice(-(max - 1))}`;
 }
 
-/** Nom affiché d'un espace de travail : nom du fichier sans `.loggy.json`. */
+/** Nom affiché d'un espace de travail : nom du fichier sans `.loginu.json` (ou `.loggy.json`). */
 export function workspaceName(path: string) {
   const name = baseName(path);
-  return name.toLowerCase().endsWith(WORKSPACE_EXTENSION)
-    ? name.slice(0, -WORKSPACE_EXTENSION.length)
-    : name;
+  const extension = workspaceExtensionOf(name);
+  return extension ? name.slice(0, -extension.length) : name;
 }
 
 /** Racine (`/`, `C:`, `\\serveur\partage`) et segments d'un chemin absolu. */

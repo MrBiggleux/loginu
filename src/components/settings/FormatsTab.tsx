@@ -16,6 +16,7 @@ import { uid } from '../../lib/text';
 import { RAW_COLUMN, type CustomColumn, type FormatKind } from '../../lib/types';
 import { useSettings } from '../../store/settings';
 import { useViews } from '../../store/views';
+import { Combobox, Select } from '../Select';
 import { Switch } from '../ui';
 
 export function FormatsTab() {
@@ -97,6 +98,8 @@ function ProfileCard({ profile, first, last, onMove }: CardProps) {
   };
   const regexError = profile.format === 'regex' ? checkRegex(profile.pattern) : null;
   const groups = groupNames(profile.pattern);
+  // Colonne source d'une colonne personnalisée : texte brut ou un groupe du motif.
+  const sourceSuggestions = [RAW_COLUMN, ...groups];
 
   const setCustom = (index: number, patch: Partial<CustomColumn>) =>
     update({
@@ -167,17 +170,12 @@ function ProfileCard({ profile, first, last, onMove }: CardProps) {
             </div>
             <div className="form-row">
               <label>{t('settings.formats.type')}</label>
-              <select
-                className="select"
+              <Select<FormatKind>
+                aria-label={t('settings.formats.type')}
                 value={profile.format}
-                onChange={(e) => update({ format: e.target.value as FormatKind })}
-              >
-                {FORMAT_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {formatLabel(kind, t)}
-                  </option>
-                ))}
-              </select>
+                onChange={(format) => update({ format })}
+                options={FORMAT_KINDS.map((kind) => ({ value: kind, label: formatLabel(kind, t) }))}
+              />
             </div>
           </div>
 
@@ -229,12 +227,13 @@ function ProfileCard({ profile, first, last, onMove }: CardProps) {
                   value={c.name}
                   onChange={(e) => setCustom(i, { name: e.target.value })}
                 />
-                <input
-                  className="input mono"
-                  list={`sources-${profile.id}`}
+                <Combobox
+                  className="mono"
+                  aria-label={t('settings.formats.customSource')}
                   placeholder={t('settings.formats.customSource')}
                   value={c.source}
-                  onChange={(e) => setCustom(i, { source: e.target.value })}
+                  suggestions={sourceSuggestions}
+                  onChange={(source) => setCustom(i, { source })}
                 />
                 <input
                   className={`input mono${checkRegex(c.pattern) ? ' invalid' : ''}`}
@@ -253,12 +252,7 @@ function ProfileCard({ profile, first, last, onMove }: CardProps) {
                 </button>
               </div>
             ))}
-            <datalist id={`sources-${profile.id}`}>
-              <option value={RAW_COLUMN}>{t('columns.raw')}</option>
-              {groups.map((g) => (
-                <option key={g} value={g} />
-              ))}
-            </datalist>
+
             <div>
               <button
                 className="btn small"

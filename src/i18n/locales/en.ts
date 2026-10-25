@@ -2,6 +2,9 @@ import type { Messages } from '../index';
 
 export const en: Messages = {
   common: {
+    maximize: 'Maximize',
+    restoreSize: 'Previous size',
+    resizeHint: 'Drag to resize; double-click: default size',
     add: 'Add',
     cancel: 'Cancel',
     close: 'Close',
@@ -509,7 +512,13 @@ export const en: Messages = {
     dockRight: 'Dock right',
     dockBottom: 'Dock below the grid',
     dockFooter: 'Dock at the bottom of the window',
-    hidePanel: 'Hide panel',
+    close: 'Close the panel',
+    closeGroup: 'Close this tab group',
+    collapse: 'Collapse the area',
+    reset: 'Default layout',
+    dockHere: 'Dock here',
+    tabHint: 'Click: show. Drag: dock elsewhere. Right-click: menu.',
+    resizeZone: 'Drag to resize (double-click: default size)',
     splitStacked: 'Show separately, below',
     splitBeside: 'Show separately, on the right',
     resizeGroups: 'Drag to share the space (double-click: half and half)',
@@ -518,8 +527,6 @@ export const en: Messages = {
     dropBelow: 'Below',
     dropLeft: 'Left',
     dropRight: 'Right',
-    move: 'Move panel',
-    dragHint: 'Drag to move the panel',
   },
 
   panels: {
@@ -529,6 +536,7 @@ export const en: Messages = {
     trace: 'Trace',
     profile: 'Profile',
     bookmarks: 'Bookmarks',
+    analysis: 'AI analyses',
   },
 
   bookmarks: {
@@ -536,10 +544,9 @@ export const en: Messages = {
     empty:
       'No bookmark. Click in the line number margin, or {mod}+F2 on the selected row, to set one.',
     add: 'Bookmark the selected row ({mod}+F2)',
-    toggle: 'Set or remove a bookmark ({mod}+F2)',
-    gutter: 'Click: set or remove a bookmark',
+    gutter: 'Click: set a bookmark (remove it from the Bookmarks panel)',
     addHere: 'Bookmark this row',
-    removeHere: 'Remove the bookmark of this row',
+    showHere: 'Show the bookmark in the Bookmarks panel',
     next: 'Next bookmark (F2)',
     previous: 'Previous bookmark (Shift+F2)',
     clear: 'Remove all bookmarks',
@@ -563,7 +570,7 @@ export const en: Messages = {
 
   profiler: {
     button: 'Profile .NET',
-    hint: 'Profile a .NET application of this machine live (loggy-dotnet companion)',
+    hint: 'Profile a .NET application of this machine live (loginu-dotnet companion)',
     title: 'Live .NET profiler',
     refresh: 'Refresh',
     none: 'No .NET process for this user.',
@@ -787,6 +794,7 @@ export const en: Messages = {
       formats: 'Formats & regex columns',
       columns: 'Visible columns',
       sql: 'Databases',
+      ai: 'AI',
     },
     language: {
       title: 'Language',
@@ -799,6 +807,11 @@ export const en: Messages = {
       light: 'Light',
       dark: 'Dark',
       accent: 'Accent color',
+      systemContrast: 'System high contrast',
+      systemContrastHint:
+        'When Windows or macOS asks for more contrast, use the high contrast theme (light or dark). High contrast themes keep their own accent.',
+      systemContrastActive:
+        'The system asks for more contrast: the high contrast theme is shown instead of the chosen one.',
       accentTheme: 'Theme default',
       darkThemes: 'Dark themes',
       lightThemes: 'Light themes',
@@ -816,6 +829,8 @@ export const en: Messages = {
         'intellij-light': 'IntelliJ light',
         'github-light': 'GitHub light',
         'solarized-light': 'Solarized light',
+        'contrast-dark': 'High contrast dark',
+        'contrast-light': 'High contrast light',
       },
     },
     lines: {
@@ -990,6 +1005,188 @@ export const en: Messages = {
     'http-errors': 'HTTP errors (4xx, 5xx)',
   },
 
+  assist: {
+    title: 'AI helpers',
+    intro:
+      'Loginu can explain an event, turn a search described in plain words into filters, and analyse a selection or the errors of a view, with the model of your choice. Nothing is sent until you ask, and only what the request needs, secrets masked.',
+    enabled: 'AI features',
+    enabledDesc: 'When off, nothing related to AI appears in Loginu and nothing is sent (default).',
+    policyOff:
+      'AI features are disabled on this computer by its administrator (LOGINU_AI variable).',
+    serverOff:
+      'AI features belong to the desktop application: the Loginu server does not offer them (API keys stay on each person’s computer).',
+    policyLocal:
+      'On this computer, only a local model is allowed (LOGINU_AI variable): nothing leaves the machine.',
+    provider: 'Provider',
+    providerDesc: 'The provider only receives what you ask it to process.',
+    providers: {
+      anthropic: 'Claude',
+      openai: 'ChatGPT',
+      gemini: 'Gemini',
+      copilot: 'GitHub Copilot',
+      local: 'Local model',
+    },
+    providerHints: {
+      anthropic: 'Anthropic, API key',
+      openai: 'OpenAI, API key',
+      gemini: 'Google, API key',
+      copilot: 'Your subscription, through its CLI',
+      local: 'LM Studio, Ollama…',
+    },
+    model: 'Model',
+    modelDesc:
+      'Price per million tokens (input / output), billed by the provider on your account. An explanation uses a few thousand, an analysis a few tens of thousands.',
+    modelHints: {
+      fast: 'The fastest and cheapest',
+      balanced: 'Fast and sharper',
+      capable: 'The most capable',
+    },
+    key: 'API key',
+    keyDesc: 'Stored in the system keychain, never in a file.',
+    keyNotes: {
+      anthropic: 'Claude API key, created in the Anthropic console and billed per use.',
+      openai: 'OpenAI API key, billed per use: a ChatGPT subscription does not provide one.',
+      gemini:
+        'Gemini API key, created in Google AI Studio. Launch prices: Google raises them at the end of 2026 (Flash and Argon).',
+    },
+    keySaved: 'Key stored in the keychain',
+    createKey: 'Create a key',
+    save: 'Save',
+    verify: 'Verify',
+    remove: 'Remove the key',
+    verified: 'Valid key',
+    saved: 'Key saved',
+    removed: 'Key removed',
+    local: {
+      server: 'Server',
+      serverDesc:
+        'Software running the model on your machine. Start its local server (LM Studio: Developer tab › Start Server; Ollama: starts with the application).',
+      custom: 'Other (enter the address)',
+      url: 'API address',
+      checking: 'Connecting to the server…',
+      reachable: {
+        one: 'Server reachable: {count} model available',
+        other: 'Server reachable: {count} models available',
+      },
+      connected: {
+        one: 'Local server reachable: {count} model',
+        other: 'Local server reachable: {count} models',
+      },
+      test: 'Test',
+      download: 'Download {name}',
+      modelDesc: 'Model downloaded on the server, to pick in the list or type.',
+      modelPlaceholder: 'Choose a model',
+      noModels:
+        'No model on this server: download one (for example Qwen3 or Gemma 3), then click “Test”.',
+      unknownModel:
+        'The server does not offer this model: pick one in the list (or load it in the server).',
+      note: 'Nothing leaves your machine and no key is needed. A local model is slower and less accurate than an online one: Loginu sends it fewer events, and a context window of at least 8,000 tokens (server setting) is recommended.',
+    },
+    copilot: {
+      cli: 'GitHub Copilot CLI',
+      detecting: 'Looking for the CLI…',
+      installed: 'Version {version} installed: Loginu runs it for each request.',
+      missing: 'Not found: install it, then click “Look again”.',
+      install: 'Install',
+      detect: 'Look again',
+      login: 'Sign-in',
+      loginDesc:
+        'With your GitHub account and its Copilot subscription (personal or business): Loginu sees no token. A GitHub CLI (gh) session also works.',
+      loginButton: 'Sign in',
+      loggingIn: 'Allow access in the browser…',
+      loggedIn: 'GitHub Copilot CLI signed in',
+      modelDesc:
+        '“auto” lets Copilot choose; otherwise, a model of your subscription (the CLI’s /model command lists them).',
+      note: 'Each request counts in the usage of your Copilot subscription. The model has no tools: it neither reads nor changes anything on your machine.',
+    },
+    privacy: {
+      title: 'What is sent',
+      hint: 'Only what the request uses: the event and the 10 before it (explanation), the column names and a few frequent values (search), the chosen lines or the errors of the view, 400 at most (analysis). Never a whole file.',
+      redact: 'Mask secrets',
+      redactDesc:
+        'Passwords, tokens, API keys, connection strings, private keys and email addresses are replaced with “••••••” before sending.',
+    },
+    demo: {
+      explain:
+        'Demo event: `{line}`. In the application, the chosen model explains what it means, from its columns and the {count} events before it in {source}.\n\n- The leads it suggests are to be checked in your logs.\n- Nothing was sent: this demo works without a provider.',
+      explainError:
+        'The error `{line}` means an operation failed in {source}. Demo explanation: the real one is written by the chosen model from the event and the {count} before it.\n\n- Look for the first occurrence of this message (“Message contains” filter).\n- Check the warnings just before: they often announce the cause.\n- Check the dependency it names (database, service, file) and its configuration.',
+      filters: 'Demo filters, inferred from a few words of your description',
+      noFilters: 'Demo: try for example “errors containing timeout in the last 30 min”',
+      summary:
+        '### Summary\n{count} events analysed (demo: the real analysis is written by the chosen model).\n\n### Timeline\n- First: `{first}`\n- Last: `{last}`\n\n### Likely cause\nThe events repeat over a short period: a dependency (database, remote service) stopped answering.\n\n### Next steps\n- Filter on the most frequent message to measure the extent.\n- Compare with the warnings of the previous minutes.',
+      answer:
+        'Demo answer to “{question}”: in the application, the chosen model answers from the analysed events.',
+    },
+  },
+
+  ai: {
+    stop: 'Stop',
+    again: 'Start again',
+    setup: 'The AI helpers are not set up yet (provider and API key, or local model).',
+    openSettings: 'Open Settings › AI',
+    explain: {
+      button: 'Explain',
+      hint: 'Explain this event with AI: what it means, its likely cause, what to check',
+      title: 'AI explanation',
+      writing: 'Reading the event…',
+      note: 'The event, its columns and the 10 events before it (secrets masked) were sent to the chosen model. Its leads are to be checked.',
+    },
+    menu: {
+      title: 'AI helpers ({shortcut})',
+      heading: 'AI helpers',
+      errors: 'Analyse the errors of the view',
+      selection: {
+        one: 'Analyse the selected line',
+        other: 'Analyse the {count} selected lines',
+      },
+      noSelection: 'Analyse the selection (select lines)',
+      settings: 'AI settings',
+    },
+    search: {
+      label: 'What are you looking for?',
+      placeholder:
+        'E.g.: PaymentService errors since 9am, except timeouts — or: requests slower than 2 s',
+      submit: 'Suggest filters',
+      running: 'Turning it into filters…',
+      note: 'Enter to send',
+      replaces: 'Replaces the chosen levels and time range',
+      apply: 'Apply',
+      discard: 'Cancel',
+      none: 'No filter matches this search: rephrase it.',
+      invalid: 'Suggested filters are invalid, even after a second request: {error}',
+    },
+    selection: {
+      analyze: 'Analyse',
+    },
+    analysis: {
+      title: 'AI analyses',
+      none: 'No analysis. Select rows, then AI menu › “Analyze the selection” (or “Analyze the errors”): analyses are kept here.',
+      history: 'Previous analyses',
+      short: { selection: 'Selection', errors: 'Errors' },
+      count: '{count} events',
+      remove: 'Delete this analysis',
+      archived:
+        'Older analysis: its rows are no longer kept. Run a new analysis to ask more questions.',
+      heading: {
+        selection: 'Analysis of the selection',
+        errors: 'Analysis of the errors of the view',
+      },
+      subtitle: '{view} · {count} events, {sent} sent to the model',
+      reading: 'Reading {sent} events…',
+      ask: 'Ask',
+      askPlaceholder: 'A question about these events? E.g.: which service failed first?',
+      again: 'Analyse again',
+      copy: 'Copy the analysis',
+      copied: 'Analysis copied',
+      note: 'One line per event (time, level, source, message), secrets masked, sent to the chosen model. Its conclusions are to be checked.',
+      empty: {
+        selection: 'No line selected',
+        errors: 'No error or warning in the filtered view',
+      },
+    },
+  },
+
   errors: {
     sqlUnavailable: 'SQL queries run from the desktop application (.NET companion of the machine).',
     invalidPattern: 'Invalid main pattern',
@@ -1023,6 +1220,22 @@ export const en: Messages = {
       'Turn on HTTP reception (Settings → Network reception): the .NET data arrives there',
     profilerUnavailable:
       'The .NET profiler starts from the desktop application, or from the command line on the server',
+    aiDisabled: 'AI features are disabled on this computer ({subject})',
+    aiKeyMissing: 'No API key saved for {subject}: add it in Settings › AI',
+    aiKeystore: 'System keychain unavailable: the API key can be neither read nor saved',
+    aiKeyRejected: 'API key rejected by {subject}: check it in Settings › AI',
+    aiBusy: '{subject} is busy or the rate limit is reached: try again in a moment',
+    aiRefused: 'The model declined to answer ({subject})',
+    aiProvider: 'Unexpected answer from {subject}',
+    aiNetwork: '{subject} unreachable: check the Internet connection or the proxy',
+    aiTimeout: 'No answer from {subject} in time',
+    aiServerUnreachable:
+      'Local model server unreachable ({subject}): is it started? (Settings › AI)',
+    aiModelMissing: 'Model “{subject}” is not on the local server: download or load it',
+    aiContextExceeded:
+      'Request too long for the local model ({subject}): increase its context window, or select fewer lines',
+    copilotMissing: 'GitHub Copilot CLI not found: install it (Settings › AI)',
+    copilotLogin: 'GitHub Copilot CLI is not signed in: click “Sign in” (Settings › AI)',
     unknown: 'Unexpected error',
     withDetail: '{message}: {detail}',
   },

@@ -71,13 +71,13 @@ déclenchent qu'un seul calcul.
 
 ## Interactions à la souris
 
-- **Glisser-déposer « maison »** ([`dock/DockArea.tsx`](../src/components/dock/DockArea.tsx)) :
-  `onPointerDown` sur l'onglet, puis écouteurs `pointermove` / `pointerup` posés sur `window`
-  le temps du geste. L'état du glisser est dans le store (`drag`), ce qui permet au calque de
-  dépôt ([`DropOverlay.tsx`](../src/components/dock/DropOverlay.tsx)) de réagir sans passer
-  de props. Le calque mesure les groupes affichés (`getBoundingClientRect`) au début du geste
-  pour placer ses cibles (bords : superposer, centre : onglet) et montre un aperçu de la place
-  prise. Même principe pour le redimensionnement des zones, des groupes et des colonnes.
+- **Glisser-déposer « maison »** ([`store/drag.ts`](../src/store/drag.ts), repris de
+  Makeneko) : `onPointerDown` sur l'onglet d'un panneau, puis écouteurs `pointermove` /
+  `pointerup` posés sur `window` le temps du geste. Chaque zone de dépôt (« surface ») porte
+  `data-drop-surface` et s'enregistre avec `useDropSurface` ; pendant le geste,
+  `elementFromPoint` trouve la surface sous le pointeur, qui calcule la cible. L'état du
+  glisser est dans un petit store zustand : les guides ([`dock/Dock.tsx`](../src/components/dock/Dock.tsx))
+  s'affichent et se mettent en surbrillance sans passer de props. Même principe pour le redimensionnement des zones, des groupes et des colonnes.
 - **`ResizeObserver` dans une ref fonction** ([`panels/DetailPanel.tsx`](../src/components/panels/DetailPanel.tsx)) :
   le Détail choisit sa disposition (côte à côte ou empilée) selon sa taille réelle. Depuis
   React 19, une ref fonction peut renvoyer son nettoyage, comme un effet.
@@ -101,3 +101,12 @@ déclenchent qu'un seul calcul.
   `body`), tout en restant dans l'arbre React.
 - **`StrictMode`** ([`main.tsx`](../src/main.tsx)) exécute deux fois les effets en
   développement pour révéler les nettoyages oubliés : normal de voir des doubles appels en dev.
+- **État en union discriminée** ([`ai/AiMenu.tsx`](../src/components/ai/AiMenu.tsx)) : un seul
+  `useState<SearchState>` (`idle`, `running`, `proposal`, `error`) plutôt que quatre booléens
+  qui pourraient se contredire ; TypeScript n'autorise `state.result` que dans `proposal`.
+- **Réponse en flux** ([`store/assist.ts`](../src/store/assist.ts), `streamAi`) : chaque
+  morceau reçu met à jour le store ; le composant n'a qu'à lire le texte, React ne redessine
+  que la réponse. Le nettoyage d'un effet arrête la demande si le popover se ferme avant la fin.
+- **Réponse obsolète écartée** ([`settings/AiTab.tsx`](../src/components/settings/AiTab.tsx)) :
+  un compteur dans une `ref` numérote les tests de connexion ; seule la réponse du dernier est
+  gardée, sans rendu supplémentaire (≈ `switchMap` de RxJS).

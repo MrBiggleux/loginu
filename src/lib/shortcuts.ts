@@ -20,6 +20,8 @@ export const SHORTCUTS = {
   saveWorkspace: { key: 'S' },
   saveWorkspaceAs: { key: 'S', shift: true },
   focus: { key: 'F', shift: true },
+  /** Menu des aides IA (recherche en langage naturel), s'il est activé. */
+  aiSearch: { key: 'K' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

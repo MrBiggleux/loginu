@@ -427,7 +427,11 @@ export const RULES_ADDED_IN: Record<number, string[]> = {
   12: ['slow-spans', 'http-errors'],
 };
 
-export const ACCENT_PRESETS = ['#7c5cff', '#3b82f6', '#14b8a6', '#22c55e', '#f59e0b', '#ec4899'];
+/**
+ * Accents proposés : la sarcelle de l'icône (accent par défaut des thèmes Loginu), le violet
+ * des versions ≤ 0.2, puis quelques couleurs franches.
+ */
+export const ACCENT_PRESETS = ['#22b3c9', '#7c5cff', '#3b82f6', '#22c55e', '#f59e0b', '#ec4899'];
 
 /** Couleurs des sources, dans une vue fusionnée. */
 /**

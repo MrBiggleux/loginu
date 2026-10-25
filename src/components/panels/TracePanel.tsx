@@ -28,7 +28,7 @@ import {
 import type { Trace, TraceLog, TraceSpan } from '../../lib/types';
 import { followId } from '../../store/actions';
 import { useHelp } from '../../store/help';
-import type { DockSide } from '../../store/layout';
+import type { Zone } from '../../lib/docking';
 import { useViews, type ViewTab } from '../../store/views';
 
 /** Évènements lus au plus par trace. */
@@ -41,7 +41,7 @@ const ROW_HEIGHT = 26;
  * commune, logs placés à leur instant. Suit la sélection de la grille, et la sélectionne
  * à son tour quand on clique un span ou un log.
  */
-export function TracePanel({ tab }: { tab: ViewTab; side: DockSide }) {
+export function TracePanel({ tab }: { tab: ViewTab; side: Zone }) {
   const t = useT();
   // `undefined` : pas encore lue ; `null` : l'évènement n'a pas d'identifiant de trace.
   const [trace, setTrace] = useState<Trace | null | undefined>(undefined);

@@ -18,6 +18,7 @@ import { useSettings } from '../../store/settings';
 import { useT, type MessageKey } from '../../i18n';
 import { ruleLabel } from '../../lib/presets';
 import { useActiveTab } from '../../store/views';
+import { Combobox, Select } from '../Select';
 import { Segmented, Switch } from '../ui';
 
 const OPS: RuleOp[] = [
@@ -161,32 +162,22 @@ function RuleCard({ rule, first, last, onMove }: CardProps) {
           <div className="grid-3">
             <div className="form-row">
               <label>{t('common.column')}</label>
-              <input
-                className="input mono"
-                list={`columns-${rule.id}`}
+              <Combobox
+                className="mono"
+                aria-label={t('common.column')}
                 value={rule.column}
-                onChange={(e) => update({ column: e.target.value })}
+                suggestions={[RAW_COLUMN, ...(tab?.columns.map((c) => c.name) ?? [])]}
+                onChange={(column) => update({ column })}
               />
-              <datalist id={`columns-${rule.id}`}>
-                <option value={RAW_COLUMN}>{t('columns.raw')}</option>
-                {tab?.columns.map((c) => (
-                  <option key={c.name} value={c.name} />
-                ))}
-              </datalist>
             </div>
             <div className="form-row">
               <label>{t('common.condition')}</label>
-              <select
-                className="select"
+              <Select<RuleOp>
+                aria-label={t('common.condition')}
                 value={rule.op}
-                onChange={(e) => update({ op: e.target.value as RuleOp })}
-              >
-                {OPS.map((op) => (
-                  <option key={op} value={op}>
-                    {t(`settings.rules.ops.${op}`)}
-                  </option>
-                ))}
-              </select>
+                onChange={(op) => update({ op })}
+                options={OPS.map((op) => ({ value: op, label: t(`settings.rules.ops.${op}`) }))}
+              />
             </div>
             <div className="form-row">
               <label>{t('common.value')}</label>

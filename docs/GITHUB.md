@@ -10,13 +10,13 @@
    (vérifié par le workflow « Titre de PR »), et sa description contient `Closes #12`.
 4. **Fusion en squash** : le titre de la PR devient le commit sur `main`.
 5. **Release automatique** : release-please met à jour une PR « chore: release x.y.z » avec le
-   CHANGELOG. La fusionner crée le tag, la release GitHub, puis les installateurs Windows, macOS
-   et Linux y sont attachés.
+   CHANGELOG. La fusionner crée le tag, la release GitHub, puis l'installateur et le serveur
+   Windows y sont attachés ; macOS, Linux et l'image Docker s'ajoutent à la main (ci-dessous).
    Prérequis : **Settings → Actions → General → Workflow permissions → « Allow GitHub Actions
    to create and approve pull requests »**, sans quoi release-please ne peut pas ouvrir sa PR.
    La première version est `0.1.0` (`initial-version` dans `release-please-config.json`).
    Les tags sont de la forme `v0.2.0` (`include-component-in-tag: false`). La v0.1.0 a été
-   publiée sous le tag `loggy-v0.1.0` : `bootstrap-sha` (commit de cette release) indique à
+   publiée sous le tag `loginu-v0.1.0` : `bootstrap-sha` (commit de cette release) indique à
    release-please où reprendre tant qu'aucun tag `vX.Y.Z` n'existe. Il est sans effet ensuite.
 
 | Préfixe du titre                       | Effet sur la version (avant 1.0) | Section du CHANGELOG |
@@ -36,6 +36,8 @@
   cocher **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
   release-please).
 - **Settings → Branches** (facultatif) : protéger `main` en exigeant les checks de la CI.
+  Sur une PR, la CI ne vérifie que l'interface et Windows (selon les fichiers modifiés) ;
+  Linux et macOS se lancent à la main : _Actions → CI → Run workflow_, en cochant les systèmes.
 
 ### 2. Labels
 
@@ -51,7 +53,7 @@ workflow « Labels » à chaque modification sur `main` (ou à la main : _Action
    - **Priorité** (_Single select_) si vous préférez ce champ aux labels ;
    - **Taille** (_Single select_ : S, M, L).
 4. **Workflows** du projet (menu `⋯` → Workflows) :
-   - _Auto-add to project_ : filtre `repo:MrBiggleux/loggy is:issue,pr is:open` ;
+   - _Auto-add to project_ : filtre `repo:MrBiggleux/loginu is:issue,pr is:open` ;
    - _Item closed_ → Status `Terminé` ; _Pull request merged_ → Status `Terminé` ;
    - _Item added to project_ → Status `Backlog`.
 5. Vues conseillées : **Tableau** par Status, **Feuille** groupée par Version, **Roadmap**
@@ -63,7 +65,12 @@ Créez un jalon par version visée (**Issues → Milestones → New milestone** 
 `v0.3.0`…) et rattachez-y les issues. Le pourcentage d'avancement d'une version est alors
 visible d'un coup d'œil.
 
-## Construire les installateurs sans publier
+## Compléter une release, ou construire sans publier
 
-_Actions → Release → Run workflow_ : les installateurs des trois systèmes sont construits et
-disponibles en artefacts du workflow, sans créer de release.
+_Actions → Release → Run workflow_, en cochant les systèmes voulus (Windows, macOS, Linux,
+image Docker) :
+
+- avec un **tag** (`v0.3.0`) : l'installateur et le serveur de chaque système coché sont
+  attachés à cette release existante, et l'image Docker est publiée sur GHCR ;
+- **sans tag** : rien n'est publié, les fichiers construits restent dans les artefacts du
+  workflow.

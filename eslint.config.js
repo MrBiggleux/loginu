@@ -25,6 +25,23 @@ export default tseslint.config(
           message:
             'Un effet ne doit renvoyer qu’une fonction de nettoyage : mettez le corps entre accolades.',
         },
+        // Listes natives : leur liste ouverte est dessinée par le système (WebView), hors du
+        // thème de l'application (règle de Gitsune et Makeneko).
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message:
+            'Pas de <select> natif (liste dessinée par le système, hors thème) : utilisez <Select> de src/components/Select.tsx.',
+        },
+        {
+          selector: "JSXOpeningElement[name.name='datalist']",
+          message:
+            'Pas de <datalist> natif (suggestions dessinées par le système, hors thème) : utilisez <Combobox> de src/components/Select.tsx.',
+        },
+        {
+          selector: "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='list']",
+          message:
+            'Pas d’attribut `list` (suggestions natives d’un <datalist>, hors thème) : utilisez <Combobox> de src/components/Select.tsx.',
+        },
       ],
       '@typescript-eslint/no-unused-vars': [
         'error',

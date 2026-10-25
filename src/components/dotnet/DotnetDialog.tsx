@@ -30,7 +30,7 @@ const REFRESH_MS = 2000;
 
 /**
  * Assistant « Application .NET » : Loginu exécute lui-même les commandes du compagnon
- * `loggy-dotnet` (livré avec l'application), et active la réception HTTP si besoin.
+ * `loginu-dotnet` (livré avec l'application), et active la réception HTTP si besoin.
  * - Lancer : l'application démarre avec le startup hook, ses requêtes SQL arrivent.
  * - Variables : pour une application lancée ailleurs (Visual Studio, IIS, service).
  * - .NET Framework : intercepteur EF6 copié et déclaré dans le .config.
@@ -171,7 +171,7 @@ function LaunchTab() {
   };
 
   const command = [
-    'loggy-dotnet run',
+    'loginu-dotnet run',
     quoteArg(target.trim() || '<app>'),
     withConsole && '--console',
     profile && '--profile',
@@ -351,7 +351,7 @@ function Ef6Tab() {
       />
       <CommandLine
         label={t('dotnet.launch.command')}
-        text={`loggy-dotnet ef6 install ${quoteArg(target.trim() || '<site>')}`}
+        text={`loginu-dotnet ef6 install ${quoteArg(target.trim() || '<site>')}`}
       />
       {!!error && <p className="dotnet-error">{describeError(error, t)}</p>}
       {report && (

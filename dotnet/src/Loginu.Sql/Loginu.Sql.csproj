@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      net462 : déposé tel quel à côté d'une application .NET Framework (EF6), sans façades
+      netstandard ; netstandard2.0 : EF Core, EF6 sur .NET et le startup hook. Aucune
+      dépendance NuGet (JSON, file d'envoi et activité en cours écrits ici) : rien d'autre à
+      copier, aucune redirection de liaison (binding redirect) à ajouter.
+    -->
+    <TargetFrameworks>net462;netstandard2.0</TargetFrameworks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PackageId>Loginu.Sql</PackageId>
+    <Description>Cœur des intégrations SQL de Loginu : évènements de requêtes (SQL, paramètres masquables, durée, lignes, erreur, corrélation) envoyés à Loginu en HTTP ou dans un fichier JSON lignes, en arrière-plan.</Description>
+    <PackageTags>loginu;sql;logging;entityframework</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net462'">
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Loginu.EntityFramework.Tests" />
+    <InternalsVisibleTo Include="Loginu.StartupHook" />
+  </ItemGroup>
+
+</Project>

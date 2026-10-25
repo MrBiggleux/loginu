@@ -1,12 +1,14 @@
 import { Minimize2 } from 'lucide-react';
+import { useEffect } from 'react';
 import { useT } from '../i18n';
 import { shortcutLabel } from '../lib/shortcuts';
+import { useAiEnabled } from '../store/assist';
+import { useDrag } from '../store/drag';
 import { useLayout } from '../store/layout';
 import { useSettings } from '../store/settings';
 import type { ViewTab } from '../store/views';
 import { ActivityBar } from './dock/ActivityBar';
-import { DockArea } from './dock/DockArea';
-import { DropOverlay } from './dock/DropOverlay';
+import { DockGuides, DockZone } from './dock/Dock';
 import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
 import { LogTable } from './LogTable';
@@ -35,8 +37,13 @@ function FocusHint() {
  * la largeur, sous les zones latérales), et la liste des évènements au centre.
  */
 export function Workspace({ tab }: { tab: ViewTab }) {
-  const dragging = useLayout((s) => s.drag !== null);
+  const dragging = useDrag((s) => s.data !== null);
   const focus = useLayout((s) => s.focus);
+  const ai = useAiEnabled();
+  // Fonctions IA désactivées : le panneau des analyses se ferme (il se rouvre à sa place).
+  useEffect(() => {
+    if (!ai) useLayout.getState().hide('analysis');
+  }, [ai]);
   const empty = tab.sources.length === 0;
   const showTimeline = useSettings((s) => s.showTimeline);
 
@@ -65,7 +72,7 @@ export function Workspace({ tab }: { tab: ViewTab }) {
         <ActivityBar />
         <div className="workspace-main">
           <div className="workspace-row">
-            <DockArea side="left" tab={tab} />
+            <DockZone zone="left" tab={tab} />
             <main className="center">
               {empty ? (
                 <EmptyState intoTab />
@@ -77,13 +84,13 @@ export function Workspace({ tab }: { tab: ViewTab }) {
                   <LogTable tab={tab} />
                 </>
               )}
-              <DockArea side="bottom" tab={tab} />
+              <DockZone zone="bottom" tab={tab} />
             </main>
-            <DockArea side="right" tab={tab} />
+            <DockZone zone="right" tab={tab} />
           </div>
-          <DockArea side="footer" tab={tab} />
+          <DockZone zone="footer" tab={tab} />
+          <DockGuides />
         </div>
-        {dragging && <DropOverlay />}
       </div>
       <StatusBar tab={tab} />
     </>

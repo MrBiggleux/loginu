@@ -1,11 +1,11 @@
 [workspace]
-members = ["crates/loggy-core", "crates/loggy-ingest", "crates/loggy-server", "src-tauri"]
+members = ["crates/loginu-core", "crates/loginu-ingest", "crates/loginu-server", "src-tauri"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/MrBiggleux/loggy"
+repository = "https://github.com/MrBiggleux/loginu"
 rust-version = "1.82"
 
 [profile.release]

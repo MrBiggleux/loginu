@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageId>Loginu.EntityFrameworkCore</PackageId>
+    <Description>Envoie à Loginu chaque requête SQL d'EF Core : texte, paramètres (masquables), durée, lignes lues ou modifiées, erreur, DbContext et activité en cours (traceId).</Description>
+    <PackageTags>loginu;entityframeworkcore;efcore;sql;logging</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- EF Core 8 au minimum : l'intercepteur fonctionne aussi avec les versions suivantes. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.32" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Loginu.Sql\Loginu.Sql.csproj" />
+  </ItemGroup>
+
+</Project>

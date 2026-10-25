@@ -28,8 +28,8 @@ import {
   goToBookmark,
   goToPosition,
   jumpToBookmark,
-  toggleRowBookmark,
-  toggleSelectedBookmark,
+  addRowBookmark,
+  addSelectedBookmark,
 } from '../../store/actions';
 import { useSettings } from '../../store/settings';
 import { useViews, type ViewTab } from '../../store/views';
@@ -84,7 +84,7 @@ export function BookmarksPanel({ tab }: { tab: ViewTab }) {
           className="icon-btn small"
           title={t('bookmarks.add', { mod: modLabel(t) })}
           disabled={!tab.selected}
-          onClick={() => void toggleSelectedBookmark(tab)}
+          onClick={() => void addSelectedBookmark(tab)}
         >
           <BookmarkPlus size={14} />
         </button>
@@ -275,7 +275,7 @@ const ErrorItem = memo(function ErrorItem({
             title={t('bookmarks.pin')}
             onClick={() => {
               const tab = currentTab(tabId);
-              if (tab) toggleRowBookmark(tab, mark, 'red');
+              if (tab) addRowBookmark(tab, mark, 'red');
             }}
           >
             <BookmarkPlus size={12} />

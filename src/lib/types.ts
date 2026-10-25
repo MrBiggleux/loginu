@@ -1,4 +1,4 @@
-// Types partagés avec le moteur Rust (crates/loggy-core). Les noms suivent le
+// Types partagés avec le moteur Rust (crates/loginu-core). Les noms suivent le
 // `#[serde(rename_all = "camelCase")]` côté Rust.
 
 export const RAW_COLUMN = '@raw';
@@ -219,7 +219,7 @@ export const STREAM_SCHEME = 'stream://';
 
 export const isStreamPath = (path: string) => path.startsWith(STREAM_SCHEME);
 
-/** Processus .NET auquel le profileur peut s'attacher (compagnon `loggy-dotnet`). */
+/** Processus .NET auquel le profileur peut s'attacher (compagnon `loginu-dotnet`). */
 export interface DotnetProcess {
   pid: number;
   name: string;
@@ -247,7 +247,7 @@ export interface LaunchRequest {
   profile: boolean;
 }
 
-/** Application .NET lancée par Loginu (`loggy-dotnet run`). */
+/** Application .NET lancée par Loginu (`loginu-dotnet run`). */
 export interface LaunchSession {
   id: number;
   name: string;
@@ -261,7 +261,7 @@ export interface LaunchSession {
   message: string;
 }
 
-/** Syntaxe des variables d'environnement (`loggy-dotnet env`). */
+/** Syntaxe des variables d'environnement (`loginu-dotnet env`). */
 export type EnvShell = 'powershell' | 'cmd' | 'bash' | 'launchSettings';
 
 /** Flux reçu par le réseau (HTTP, UDP, syslog, OpenTelemetry). */
@@ -421,7 +421,7 @@ export interface FlameProfile {
   hasSamples: boolean;
 }
 
-/** Type de fichier enregistré : export de la vue, ou espace de travail (`.loggy.json`). */
+/** Type de fichier enregistré : export de la vue, ou espace de travail (`.loginu.json`). */
 export type SaveKind = ExportFormat | 'workspace';
 
 /** Plage de lignes affichées `[start, end[` : de la vue filtrée, ou d'un groupe. */
@@ -484,7 +484,7 @@ export const emptyQuery = (): Query => ({
   filters: [],
 });
 
-/** Bases où exécuter une requête trouvée dans les logs (compagnon `loggy-dotnet sql`). */
+/** Bases où exécuter une requête trouvée dans les logs (compagnon `loginu-dotnet sql`). */
 export type SqlProvider = 'sqlserver' | 'postgres' | 'oracle';
 
 export interface SqlParameter {
@@ -589,4 +589,95 @@ export interface SqlResult {
   /** Essai de connexion : version du serveur et base. */
   serverVersion?: string;
   database?: string;
+}
+
+/* Aides IA (application de bureau : src-tauri/src/ai.rs, assist.rs) */
+
+/**
+ * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI) ou modèle
+ * local (serveur compatible OpenAI : LM Studio, Ollama…).
+ */
+export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local';
+
+/** Fournisseur à clé d'API. */
+export type AiKeyedService = Exclude<AiService, 'copilot' | 'local'>;
+
+/** Clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
+export interface AiStatus {
+  anthropicKey: boolean;
+  openaiKey: boolean;
+  geminiKey: boolean;
+}
+
+/** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
+export interface CopilotStatus {
+  installed: boolean;
+  version: string | null;
+}
+
+/** Règle du poste (`LOGINU_AI`) : aides désactivées, ou modèle local seulement. */
+export interface AiPolicy {
+  disabled: boolean;
+  localOnly: boolean;
+}
+
+/** Morceau de texte reçu pour la demande `opId` (évènement `loginu://ai`). */
+export interface AiChunk {
+  opId: string;
+  text: string;
+}
+
+/** Réponse complète, et si elle a été interrompue. */
+export interface AiText {
+  text: string;
+  cancelled: boolean;
+}
+
+/** Fournisseur, modèle et langue d'une demande. */
+export interface AiOptions {
+  provider: AiService;
+  model: string;
+  /** Adresse du serveur, pour un modèle local. */
+  endpoint?: string;
+  /** Langue de la réponse, en anglais (« French »). */
+  language: string;
+}
+
+/** Évènement à expliquer (secrets masqués par `lib/redact.ts`). */
+export interface AiExplainRequest extends AiOptions {
+  source: string;
+  format: string;
+  /** Colonnes non vides : `nom: valeur`. */
+  fields: string[];
+  raw: string;
+  /** Évènements qui le précèdent dans la vue, du plus ancien au plus récent. */
+  before: string[];
+}
+
+/** Colonne proposée au modèle pour une recherche : nom et valeurs fréquentes. */
+export interface AiFilterColumn {
+  name: string;
+  values: string[];
+}
+
+/** Recherche décrite en langage naturel ; `rejected` / `error` : nouvel essai. */
+export interface AiFilterRequest extends AiOptions {
+  description: string;
+  columns: AiFilterColumn[];
+  /** Premier et dernier horodatage de la vue, ISO 8601 avec le décalage local. */
+  first?: string;
+  last?: string;
+  now: string;
+  rejected?: string;
+  error?: string;
+}
+
+/** Évènements à analyser : lignes sélectionnées, ou erreurs de la vue filtrée. */
+export interface AiSummaryRequest extends AiOptions {
+  view: string;
+  scope: 'selection' | 'errors';
+  /** Une ligne par évènement (heure, niveau, source, message), secrets masqués. */
+  events: string[];
+  total: number;
+  question: string;
 }

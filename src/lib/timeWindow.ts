@@ -37,7 +37,11 @@ export const durationLabel = (seconds: number, t: Translate) =>
  * Libellé d'une fenêtre de temps, recalculé à partir de ses bornes : il suit ainsi la
  * langue choisie (rien n'est stocké en texte).
  */
-export function describeTimeWindow(filters: ColumnFilter[], t: Translate, locale: string) {
+export function describeTimeWindow(
+  filters: Pick<ColumnFilter, 'op' | 'value'>[],
+  t: Translate,
+  locale: string,
+) {
   const gt = Number(filters.find((f) => f.op === 'gt')?.value);
   const lt = Number(filters.find((f) => f.op === 'lt')?.value);
   if (Number.isNaN(gt) || Number.isNaN(lt)) return '';

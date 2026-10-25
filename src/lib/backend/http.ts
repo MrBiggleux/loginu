@@ -2,6 +2,7 @@ import { browse } from '../../store/fileBrowser';
 import type { UpdateEvent } from '../types';
 import { engineCommands } from './commands';
 import type { Backend } from './index';
+import { noAi } from './demoAi';
 
 /** Ce que le serveur dit de lui-même (`GET /api/info`). */
 export interface ServerInfo {
@@ -92,7 +93,7 @@ function download(blob: Blob, name: string) {
 }
 
 /**
- * Le serveur Loginu (`loggy-server`) : les commandes du moteur en JSON, les mises à jour
+ * Le serveur Loginu (`loginu-server`) : les commandes du moteur en JSON, les mises à jour
  * par Server-Sent Events, et un navigateur de fichiers du serveur à la place des dialogues.
  */
 export function httpBackend(info: ServerInfo): Backend {
@@ -118,7 +119,7 @@ export function httpBackend(info: ServerInfo): Backend {
     async exportView(id, path, format, columns, headers, spans) {
       const response = await request('/api/export', { id, format, columns, headers, spans });
       download(await response.blob(), path);
-      return Number(response.headers.get('x-loggy-events') ?? 0);
+      return Number(response.headers.get('x-loginu-events') ?? 0);
     },
 
     async openView(sources) {
@@ -145,7 +146,7 @@ export function httpBackend(info: ServerInfo): Backend {
     stopIngest: async () => undefined,
 
     // Profileur .NET : lancé à côté de l'application de bureau seulement. Sur un serveur,
-    // `loggy-dotnet profile --pid … --loggy <adresse du serveur>` en ligne de commande.
+    // `loginu-dotnet profile --pid … --loginu <adresse du serveur>` en ligne de commande.
     profilerProcesses: async () => {
       throw { code: 'profilerUnavailable' };
     },
@@ -185,5 +186,10 @@ export function httpBackend(info: ServerInfo): Backend {
 
     // Pas de glisser-déposer de fichiers locaux : ils ne sont pas sur le serveur.
     onFileDrop: async () => () => undefined,
+
+    openUrl: async (url) => void window.open(url, '_blank', 'noopener'),
+    // Aides IA : celles de l'application de bureau (clés dans le trousseau du poste) ; le
+    // serveur n'en propose pas, rien n'apparaît.
+    ...noAi,
   };
 }

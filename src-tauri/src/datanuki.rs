@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use loggy_core::{Error, ErrorCode};
+use loginu_core::{Error, ErrorCode};
 use serde::{Deserialize, Serialize};
 
 const IDENTIFIER: &str = "io.github.mrbiggleux.datanuki";

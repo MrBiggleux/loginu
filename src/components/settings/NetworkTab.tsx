@@ -3,6 +3,7 @@ import { backend } from '../../lib/backend';
 import { useSettings, type IngestSettings } from '../../store/settings';
 import { useHelp } from '../../store/help';
 import { ingestConfig, useStreams } from '../../store/streams';
+import { Select } from '../Select';
 import { Setting, Switch } from '../ui';
 
 const BUFFERS = [8, 32, 128, 512];
@@ -62,7 +63,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
 // Serilog (Serilog.Sinks.Seq)
 .WriteTo.Seq("${origin}", apiKey: "<jeton>")
 
-# rsyslog (/etc/rsyslog.d/loggy.conf) : @@ en TCP, @ en UDP
+# rsyslog (/etc/rsyslog.d/loginu.conf) : @@ en TCP, @ en UDP
 *.* @@${window.location.hostname}:${status?.syslog?.split(':').pop() ?? '514'}`}</pre>
       </section>
     );
@@ -128,17 +129,13 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>
           <Switch on={ingest.remote} onChange={(remote) => update({ remote })} />
         </Setting>
         <Setting title={t('ingest.buffer')} desc={t('ingest.bufferHint')}>
-          <select
-            className="select"
-            value={ingest.maxMb}
-            onChange={(e) => update({ maxMb: Number(e.target.value) })}
-          >
-            {BUFFERS.map((mb) => (
-              <option key={mb} value={mb}>
-                {mb} Mo
-              </option>
-            ))}
-          </select>
+          <Select
+            aria-label={t('ingest.buffer')}
+            value={String(ingest.maxMb)}
+            style={{ width: 140 }}
+            onChange={(mb) => update({ maxMb: Number(mb) })}
+            options={BUFFERS.map((mb) => ({ value: String(mb), label: `${mb} Mo` }))}
+          />
         </Setting>
       </section>
 
@@ -175,7 +172,7 @@ builder.Services.AddOpenTelemetry()
   <layout type="log4net.Layout.XmlLayoutSchemaLog4j" />
 </appender>
 
-# rsyslog (/etc/rsyslog.d/loggy.conf) : @@ en TCP, @ en UDP
+# rsyslog (/etc/rsyslog.d/loginu.conf) : @@ en TCP, @ en UDP
 *.* @@<adresse de ce poste>:${syslogPort}
 
 # Test depuis Linux

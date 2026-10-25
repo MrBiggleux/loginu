@@ -1,9 +1,10 @@
 // Moteur de démonstration en TypeScript : permet de développer l'interface avec
-// `npm run dev` dans un navigateur, sans Tauri. Il imite crates/loggy-core sur des
+// `npm run dev` dans un navigateur, sans Tauri. Il imite crates/loginu-core sur des
 // logs générés (format texte uniquement), avec ajout de lignes en continu.
 // Le vrai moteur, utilisé par l'application, est en Rust.
 
 import type { Backend } from './index';
+import { demoAi } from './demoAi';
 import type {
   Bucket,
   ExecutionPlan,
@@ -603,7 +604,7 @@ function generateCpuSamples(count: number, from: number) {
   return { lines: lines.slice(0, count), time };
 }
 
-/** Requêtes SQL d'EF Core, comme les envoie le startup hook de `loggy-dotnet run`. */
+/** Requêtes SQL d'EF Core, comme les envoie le startup hook de `loginu-dotnet run`. */
 function generateSql(count: number, from: number) {
   const lines: string[] = [];
   let time = from;
@@ -746,7 +747,7 @@ function generateSpans(count: number, from: number) {
   return { lines, time };
 }
 
-// Mêmes intervalles « ronds » que le moteur Rust (crates/loggy-core/src/stats.rs).
+// Mêmes intervalles « ronds » que le moteur Rust (crates/loginu-core/src/stats.rs).
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const STEPS = [
@@ -1333,7 +1334,7 @@ export const demoBackend: Backend = {
       source: `sql-${name}`,
       console: request.console ? `console-${name}` : null,
       running: true,
-      message: `[loggy] dotnet run --project ${request.target} : requêtes SQL → sql-${name}`,
+      message: `[loginu] dotnet run --project ${request.target} : requêtes SQL → sql-${name}`,
     };
     demoLaunches.set(session.id, session);
     demoStreams.set(session.source, demoStream(session.source, 'http', '127.0.0.1:53300'));
@@ -1350,10 +1351,10 @@ export const demoBackend: Backend = {
 
   async dotnetEnv(_path, shell) {
     if (!ingest?.http) throw { code: 'ingestDisabled' };
-    const hook = 'C:\\Program Files\\Loginu\\dotnet\\hook\\Loggy.StartupHook.dll';
+    const hook = 'C:\\Program Files\\Loginu\\dotnet\\hook\\Loginu.StartupHook.dll';
     const vars: [string, string][] = [
       ['DOTNET_STARTUP_HOOKS', hook],
-      ['LOGGY_URL', 'http://127.0.0.1:5341/'],
+      ['LOGINU_URL', 'http://127.0.0.1:5341/'],
     ];
     const text = {
       powershell: vars.map(([k, v]) => `$env:${k} = "${v}"`).join('\n'),
@@ -1369,12 +1370,12 @@ export const demoBackend: Backend = {
     const bin = target.endsWith('.config') ? target.replace(/[^\\/]+$/, '') : `${target}\\bin`;
     return later(
       action === 'uninstall'
-        ? `Intercepteur retiré de ${target}\\web.config.\nLoggy.EntityFramework6.dll et Loggy.Sql.dll retirés de ${bin}.`
+        ? `Intercepteur retiré de ${target}\\web.config.\nLoginu.EntityFramework6.dll et Loginu.Sql.dll retirés de ${bin}.`
         : [
             `Intercepteur déclaré dans ${target}\\web.config → http://127.0.0.1:5341/.`,
             dryRun
-              ? `Simulation : rien n'est modifié (Loggy.EntityFramework6.dll, Loggy.Sql.dll seraient copiés dans ${bin}).`
-              : `Loggy.EntityFramework6.dll et Loggy.Sql.dll copiés dans ${bin}.\nSauvegarde : ${target}\\web.config.loggy.bak.\nLe site redémarre de lui-même (web.config modifié).`,
+              ? `Simulation : rien n'est modifié (Loginu.EntityFramework6.dll, Loginu.Sql.dll seraient copiés dans ${bin}).`
+              : `Loginu.EntityFramework6.dll et Loginu.Sql.dll copiés dans ${bin}.\nSauvegarde : ${target}\\web.config.loginu.bak.\nLe site redémarre de lui-même (web.config modifié).`,
           ].join('\n'),
     );
   },
@@ -1798,6 +1799,9 @@ export const demoBackend: Backend = {
   async onFileDrop() {
     return () => {};
   },
+
+  openUrl: async (url) => void window.open(url, '_blank', 'noopener'),
+  ...demoAi,
 };
 
 /** Plan d'exécution fictif (Explain) : une jointure dont un parcours complet coûte cher. */

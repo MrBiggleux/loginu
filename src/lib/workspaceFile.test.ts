@@ -8,6 +8,7 @@ import {
   resolvePath,
   shortenPath,
   snapshot,
+  workspaceName,
   type TabLike,
 } from './workspaceFile';
 
@@ -72,13 +73,20 @@ describe('espaces de travail', () => {
 
   it('raccourcit un chemin par le début', () => {
     expect(shortenPath('/var/log')).toBe('/var/log');
-    expect(shortenPath('/Users/jane.doe/Repositories/loggy/samples', 30)).toBe(
-      '…/Repositories/loggy/samples',
+    expect(shortenPath('/Users/jane.doe/Repositories/loginu/samples', 30)).toBe(
+      '…/Repositories/loginu/samples',
     );
     expect(shortenPath('C:\\Users\\moi\\Documents\\Projets\\api\\logs', 24)).toBe(
       '…\\Projets\\api\\logs',
     );
     expect(shortenPath('/x/un-nom-de-dossier-vraiment-tres-long', 12)).toBe('…t-tres-long');
+  });
+
+  it('relit les espaces de travail de Loggy (versions ≤ 0.2)', () => {
+    const old = { app: 'loggy', version: 1, tabs: [], tabGroups: [], active: 0 };
+    expect(parseWorkspace(JSON.stringify(old)).app).toBe('loginu');
+    expect(workspaceName('/ws/équipe.loggy.json')).toBe('équipe');
+    expect(workspaceName('C:\\ws\\Équipe.LOGINU.json')).toBe('Équipe');
   });
 
   it('refuse un fichier qui n’est pas un espace de travail', () => {
@@ -99,9 +107,9 @@ describe('espaces de travail', () => {
     expect(resolvePath('\\\\srv\\partage\\ws', 'a.log')).toBe('\\\\srv\\partage\\ws\\a.log');
     expect(resolvePath('/home', 'D:\\x.log')).toBe('D:\\x.log');
 
-    expect(dirName('/home/me/ws/projet.loggy.json')).toBe('/home/me/ws');
-    expect(dirName('C:\\ws\\projet.loggy.json')).toBe('C:\\ws');
-    expect(dirName('/projet.loggy.json')).toBe('/');
+    expect(dirName('/home/me/ws/projet.loginu.json')).toBe('/home/me/ws');
+    expect(dirName('C:\\ws\\projet.loginu.json')).toBe('C:\\ws');
+    expect(dirName('/projet.loginu.json')).toBe('/');
 
     const file = snapshot([tab()], [], 1);
     const base = '/var/log';

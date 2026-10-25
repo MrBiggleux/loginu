@@ -33,8 +33,10 @@ import { exportView, LEVELS_GROUP, markedCount, toggleLevel } from '../store/act
 import { useSettings } from '../store/settings';
 import { useViews, type ViewTab } from '../store/views';
 import { Popover } from './Popover';
+import { Select } from './Select';
 import { Segmented } from './ui';
 import { useLiveVersion } from '../hooks/useLiveVersion';
+import { AiMenu } from './ai/AiMenu';
 
 export function Toolbar({ tab }: { tab: ViewTab }) {
   const { toggleLive, setFollow, reload } = useViews.getState();
@@ -46,6 +48,7 @@ export function Toolbar({ tab }: { tab: ViewTab }) {
   return (
     <div className="toolbar">
       <SearchBox tab={tab} />
+      <AiMenu tab={tab} />
       <LevelChips tab={tab} />
       <div className="spacer" />
       <span className="counter">
@@ -281,20 +284,15 @@ function GroupControl({ tab }: { tab: ViewTab }) {
           <h4>{t('grouping.title')}</h4>
           <div className="form-row">
             <label>{t('grouping.column')}</label>
-            <select
-              className="select"
+            <Select
+              aria-label={t('grouping.column')}
               value={grouping?.column ?? ''}
-              onChange={(e) =>
-                void setGrouping(tab.id, e.target.value ? { column: e.target.value, order } : null)
-              }
-            >
-              <option value="">{t('grouping.none')}</option>
-              {columns.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {columnLabel(c.name, t)}
-                </option>
-              ))}
-            </select>
+              onChange={(column) => void setGrouping(tab.id, column ? { column, order } : null)}
+              options={[
+                { value: '', label: t('grouping.none') },
+                ...columns.map((c) => ({ value: c.name, label: columnLabel(c.name, t) })),
+              ]}
+            />
           </div>
           {grouping && (
             <>

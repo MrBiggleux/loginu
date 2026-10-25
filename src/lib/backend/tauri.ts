@@ -2,9 +2,10 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { engineCommands } from './commands';
 import type { Backend } from './index';
-import type { UpdateEvent } from '../types';
+import type { AiChunk, UpdateEvent } from '../types';
 
 export const tauriBackend: Backend = {
   kind: 'tauri',
@@ -33,7 +34,7 @@ export const tauriBackend: Backend = {
     const filters = {
       csv: [{ name: 'CSV', extensions: ['csv'] }],
       text: [{ name: 'Logs', extensions: ['log', 'txt'] }],
-      workspace: [{ name: 'Loginu', extensions: ['loggy.json', 'json'] }],
+      workspace: [{ name: 'Loginu', extensions: ['loginu.json', 'json'] }],
     }[kind];
     return save({ defaultPath: defaultName, filters });
   },
@@ -42,7 +43,8 @@ export const tauriBackend: Backend = {
     const selected = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: 'Loginu', extensions: ['loggy.json', 'json'] }],
+      // Espaces de travail des versions ≤ 0.2 (`.loggy.json`) compris : extension `json`.
+      filters: [{ name: 'Loginu', extensions: ['loginu.json', 'loggy.json', 'json'] }],
     });
     return typeof selected === 'string' ? selected : null;
   },
@@ -76,6 +78,23 @@ export const tauriBackend: Backend = {
   ...engineCommands(invoke),
 
   onUpdate: (handler) => listen<UpdateEvent>('view-updated', (e) => handler(e.payload)),
+
+  openUrl: (url) => openUrl(url),
+  aiPolicy: () => invoke('ai_policy'),
+  aiStatus: () => invoke('ai_status'),
+  setAiKey: (provider, key) => invoke('set_ai_key', { provider, key }),
+  aiCheck: (provider, key) => invoke('ai_check', { provider, key }),
+  aiLocalModels: (endpoint) => invoke('ai_local_models', { endpoint }),
+  copilotStatus: () => invoke('copilot_status'),
+  copilotLogin: () => invoke('copilot_login'),
+  aiExplain: (request, opId) => invoke('ai_explain', { request, opId }),
+  aiFilters: (request, opId) => invoke('ai_filters', { request, opId }),
+  aiSummary: (request, opId) => invoke('ai_summary', { request, opId }),
+  aiCancel: (opId) => invoke('ai_cancel', { opId }),
+  onAiChunk(handler) {
+    const unlisten = listen<AiChunk>('loginu://ai', (e) => handler(e.payload));
+    return () => void unlisten.then((stop) => stop());
+  },
 
   onFileDrop: (handler) =>
     getCurrentWebview().onDragDropEvent((event) => {

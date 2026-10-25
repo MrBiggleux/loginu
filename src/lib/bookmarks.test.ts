@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addBookmark,
+  bookmarkTooltip,
   bookmarkAt,
   bookmarkTitle,
   nearest,
   nextRank,
   sortBookmarks,
-  toggleBookmark,
   type Bookmark,
 } from './bookmarks';
 
@@ -24,12 +25,19 @@ const mark = (path: string, line: number, ts: number | null = null): Bookmark =>
 });
 
 describe('signets', () => {
-  it('ajoute ou retire le signet d’une ligne', () => {
-    let list = toggleBookmark([], mark('a.log', 3));
+  it('ajoute un signet sans jamais retirer celui d’une ligne', () => {
+    let list = addBookmark([], mark('a.log', 3));
     expect(bookmarkAt(list, 'a.log', 3)).toBeTruthy();
-    list = toggleBookmark(list, mark('b.log', 3));
-    list = toggleBookmark(list, mark('a.log', 3));
-    expect(list.map((b) => b.path)).toEqual(['b.log']);
+    list = addBookmark(list, mark('b.log', 3));
+    const before = list;
+    list = addBookmark(list, mark('a.log', 3));
+    expect(list).toBe(before);
+    expect(list.map((b) => b.path)).toEqual(['a.log', 'b.log']);
+  });
+
+  it('montre la note dans l’infobulle', () => {
+    expect(bookmarkTooltip({ ...mark('a', 4), label: 'Début' })).toBe('Début');
+    expect(bookmarkTooltip({ ...mark('a', 4), note: ' à revoir ' })).toBe('ligne 4\n\nà revoir');
   });
 
   it('trie par heure et nomme d’après le message', () => {

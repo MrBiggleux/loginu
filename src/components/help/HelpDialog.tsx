@@ -57,6 +57,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   shortcuts: Keyboard,
   server: Server,
   sql: Database,
+  ai: Sparkles,
   releases: ScrollText,
   overview: Network,
   serilog: FileCode2,

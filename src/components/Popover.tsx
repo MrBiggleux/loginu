@@ -34,10 +34,15 @@ export function Popover({ anchor, onClose, children, width }: Props) {
   }, [anchor]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      // Échap déjà traité (une liste `Select` ouverte dans ce popover se ferme seule).
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
+    };
     const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
+      const target = e.target as Element;
       const inAnchor = anchor instanceof HTMLElement && anchor.contains(target);
+      // Clic dans la liste ouverte d'un `Select` de ce popover (rendue hors de lui) : dedans.
+      if (target.closest?.('.select-popover')) return;
       if (!ref.current?.contains(target) && !inAnchor) onClose();
     };
     window.addEventListener('keydown', onKey);

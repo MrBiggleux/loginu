@@ -111,19 +111,23 @@ export function styleToCss(style: RuleStyle | undefined): CSSProperties | undefi
   if (style.accent) css['--row-accent'] = style.accent;
   if (style.bold) css.fontWeight = 600;
   if (style.italic) css.fontStyle = 'italic';
-  if (style.dim) css.opacity = 0.55;
+  // Atténué : moins en contraste élevé (`--dim-opacity`, styles/themes.css).
+  if (style.dim) css.opacity = 'var(--dim-opacity, 0.55)';
   if (style.strike) css.textDecoration = 'line-through';
   return css;
 }
 
 export type LevelTone = 'error' | 'warn' | 'info' | 'debug' | 'trace';
 
+/** Groupe des filtres de niveau (puces de la barre d'outils, panneau Statistiques, IA). */
+export const LEVELS_GROUP = 'levels';
+
 /** Niveaux communs, du plus détaillé au plus grave. */
 export type Level = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL';
 
 /**
  * Noms de niveau de chaque format → niveau commun. Même table que le moteur
- * (`crates/loggy-core/src/level.rs`), qui harmonise les niveaux à la lecture.
+ * (`crates/loginu-core/src/level.rs`), qui harmonise les niveaux à la lecture.
  * TRCE, DBUG, FAIL, CRIT : console .NET ; VRB, DBG, INF, WRN, ERR, FTL : Serilog ;
  * FINE, FINER, FINEST, SEVERE : java.util.logging ; LOG, DEBUG1 à 5 : PostgreSQL ;
  * NOTE, SYSTEM : MySQL ; TRACE1 à 8 : Apache ; une lettre : Android, glog…

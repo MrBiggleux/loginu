@@ -2,8 +2,12 @@
 # 1. release-please lit les commits de `main` (Conventional Commits) et tient à jour une
 #    PR « chore(main): release x.y.z » (CHANGELOG + numéros de version) ;
 # 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
-# 3. les installateurs Windows, macOS et Linux sont alors construits et attachés, ainsi que
-#    le serveur Loginu (archives par système et image Docker sur GHCR).
+# 3. l'installateur et le serveur Windows sont alors construits et attachés.
+#
+# macOS, Linux et l'image Docker du serveur se lancent à la main (minutes Actions comptées :
+# Windows ×2, macOS ×10) : Actions → Release → Run workflow, cocher les systèmes et indiquer
+# le tag de la release à compléter (`v0.3.0`) ; sans tag, rien n'est publié et les fichiers
+# construits restent dans les artefacts du workflow.
 name: Release
 
 on:
@@ -11,10 +15,26 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      build-only:
-        description: 'Construire les installateurs sans publier (artefacts du workflow)'
+      tag:
+        description: 'Tag de la release à compléter (ex. v0.3.0) ; vide : construire sans publier'
+        type: string
+        default: ''
+      windows:
+        description: 'Windows (installateur et serveur)'
         type: boolean
-        default: true
+        default: false
+      macos:
+        description: 'macOS Apple Silicon (installateur et serveur)'
+        type: boolean
+        default: false
+      linux:
+        description: 'Linux (installateur et serveur)'
+        type: boolean
+        default: false
+      docker:
+        description: 'Image Docker du serveur'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,27 +57,83 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  build:
+  # Systèmes à construire, tag à publier : Windows seul pour une nouvelle version, ce qui est
+  # coché pour un lancement manuel.
+  plan:
     needs: release-please
-    if: always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch')
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+      installers: ${{ steps.plan.outputs.installers }}
+      servers: ${{ steps.plan.outputs.servers }}
+      docker: ${{ steps.plan.outputs.docker }}
+    steps:
+      - id: plan
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          WINDOWS: ${{ inputs.windows }}
+          MACOS: ${{ inputs.macos }}
+          LINUX: ${{ inputs.linux }}
+          DOCKER: ${{ inputs.docker }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            tag=$RELEASE_TAG WINDOWS=true MACOS=false LINUX=false DOCKER=false
+          else
+            tag=$(echo "$INPUT_TAG" | xargs)
+            if [ -n "$tag" ] && ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null; then
+              echo "::error::Aucune release pour le tag « $tag »."
+              exit 1
+            fi
+          fi
+          publish=false
+          [ -n "$tag" ] && publish=true
+
+          installers='[]'
+          servers='[]'
+          add() { jq -c --argjson item "$2" '. + [$item]' <<< "$1"; }
+          if [ "$WINDOWS" = true ]; then
+            installers=$(add "$installers" '{"name":"Windows","platform":"windows-latest","args":""}')
+            servers=$(add "$servers" '{"name":"Windows x64","platform":"windows-latest","target":"x86_64-pc-windows-msvc"}')
+          fi
+          if [ "$MACOS" = true ]; then
+            installers=$(add "$installers" '{"name":"macOS (Apple Silicon)","platform":"macos-latest","args":"--target aarch64-apple-darwin"}')
+            servers=$(add "$servers" '{"name":"macOS (Apple Silicon)","platform":"macos-latest","target":"aarch64-apple-darwin"}')
+          fi
+          if [ "$LINUX" = true ]; then
+            installers=$(add "$installers" '{"name":"Linux","platform":"ubuntu-22.04","args":""}')
+            servers=$(add "$servers" '{"name":"Linux x64","platform":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"}')
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "publish=$publish"
+            echo "installers=$installers"
+            echo "servers=$servers"
+            echo "docker=$DOCKER"
+          } >> "$GITHUB_OUTPUT"
+          echo "Tag : ${tag:-aucun (artefacts seulement)} — installateurs : $installers — Docker : $DOCKER"
+
+  build:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.installers != '[]' }}
     name: Installateur ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows
-            platform: windows-latest
-            args: ''
-          - name: macOS (Apple Silicon)
-            platform: macos-latest
-            args: --target aarch64-apple-darwin
-          - name: Linux
-            platform: ubuntu-22.04
-            args: ''
+        include: ${{ fromJSON(needs.plan.outputs.installers) }}
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
 
       - name: Dépendances système (Linux)
         if: matrix.platform == 'ubuntu-22.04'
@@ -89,25 +165,25 @@ jobs:
         run: npm run dotnet:bundle
 
       - name: Construire et publier
-        if: github.event_name == 'push'
+        if: needs.plan.outputs.publish == 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ needs.release-please.outputs.tag_name }}
-          releaseName: 'Loginu ${{ needs.release-please.outputs.tag_name }}'
+          tagName: ${{ needs.plan.outputs.tag }}
+          releaseName: 'Loginu ${{ needs.plan.outputs.tag }}'
           releaseDraft: false
           args: ${{ matrix.args }}
 
       - name: Construire seulement
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.plan.outputs.publish != 'true'
         run: npx tauri build ${{ matrix.args }}
 
       - name: Artefacts
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.plan.outputs.publish != 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: loggy-${{ matrix.platform }}-${{ strategy.job-index }}
+          name: loginu-${{ matrix.platform }}-${{ strategy.job-index }}
           path: |
             target/**/release/bundle/**/*.msi
             target/**/release/bundle/**/*.exe
@@ -118,26 +194,19 @@ jobs:
           if-no-files-found: ignore
 
   server:
-    needs: release-please
-    if: always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch')
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.servers != '[]' }}
     name: Serveur ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux x64
-            platform: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-          - name: Windows x64
-            platform: windows-latest
-            target: x86_64-pc-windows-msvc
-          - name: macOS (Apple Silicon)
-            platform: macos-latest
-            target: aarch64-apple-darwin
+        include: ${{ fromJSON(needs.plan.outputs.servers) }}
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -148,50 +217,53 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - run: npm run build
-      - run: cargo build --release --locked -p loggy-server --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p loginu-server --target ${{ matrix.target }}
 
       # Archive : l'exécutable et l'interface (dossier `web`, trouvé automatiquement).
       - name: Archive
         shell: bash
         run: |
-          name=loggy-server-${{ matrix.target }}
+          name=loginu-server-${{ matrix.target }}
           mkdir -p "$name"
           cp -r dist "$name/web"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp target/${{ matrix.target }}/release/loggy-server.exe "$name/"
+            cp target/${{ matrix.target }}/release/loginu-server.exe "$name/"
             7z a "$name.zip" "$name" > /dev/null
             echo "ASSET=$name.zip" >> "$GITHUB_ENV"
           else
-            cp target/${{ matrix.target }}/release/loggy-server "$name/"
+            cp target/${{ matrix.target }}/release/loginu-server "$name/"
             tar czf "$name.tar.gz" "$name"
             echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
           fi
 
       - name: Publier
-        if: github.event_name == 'push'
+        if: needs.plan.outputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" "$ASSET" --clobber
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: gh release upload "$TAG" "$ASSET" --clobber
 
       - name: Artefact
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.plan.outputs.publish != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ASSET }}
           path: ${{ env.ASSET }}
 
   docker:
-    needs: release-please
-    if: always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch')
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.docker == 'true' }}
     name: Image Docker du serveur
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
-        if: github.event_name == 'push'
+        if: needs.plan.outputs.publish == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -199,14 +271,19 @@ jobs:
       - name: Étiquettes
         id: meta
         shell: bash
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          image=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/loggy-server
-          version="${{ needs.release-please.outputs.tag_name }}"
-          echo "tags=$image:${version#v},$image:latest" >> "$GITHUB_OUTPUT"
+          image=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/loginu-server
+          if [ -n "$TAG" ]; then
+            echo "tags=$image:${TAG#v},$image:latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "tags=$image:dev" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/build-push-action@v7
         with:
           context: .
-          push: ${{ github.event_name == 'push' }}
+          push: ${{ needs.plan.outputs.publish == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

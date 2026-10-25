@@ -43,10 +43,19 @@ export interface Bookmark {
 export const bookmarkAt = (bookmarks: Bookmark[], path: string, line: number) =>
   bookmarks.find((b) => b.path === path && b.line === line);
 
-/** Ajoute le signet, ou retire celui de la même ligne. */
-export function toggleBookmark(bookmarks: Bookmark[], bookmark: Bookmark): Bookmark[] {
-  const existing = bookmarkAt(bookmarks, bookmark.path, bookmark.line);
-  return existing ? bookmarks.filter((b) => b !== existing) : [...bookmarks, bookmark];
+/**
+ * Ajoute le signet, sauf si la ligne en a déjà un (liste inchangée). La grille ne fait que
+ * poser des signets : on ne les retire que du panneau Signets, pour ne pas en perdre un
+ * (et sa note) d'un clic malheureux dans la marge.
+ */
+export function addBookmark(bookmarks: Bookmark[], bookmark: Bookmark): Bookmark[] {
+  return bookmarkAt(bookmarks, bookmark.path, bookmark.line) ? bookmarks : [...bookmarks, bookmark];
+}
+
+/** Infobulle d'un signet : son nom, puis sa note s'il y en a une. */
+export function bookmarkTooltip(bookmark: Bookmark) {
+  const note = bookmark.note.trim();
+  return note ? `${bookmarkTitle(bookmark)}\n\n${note}` : bookmarkTitle(bookmark);
 }
 
 /** Ordre de la liste : par heure de l'évènement, puis par fichier et ligne. */

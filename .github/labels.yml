@@ -21,7 +21,7 @@
 # Zone
 - name: 'zone: moteur'
   color: 'f97316'
-  description: 'crates/loggy-core : lecture, parsing, filtres'
+  description: 'crates/loginu-core : lecture, parsing, filtres'
 - name: 'zone: interface'
   color: '14b8a6'
   description: 'Interface React'

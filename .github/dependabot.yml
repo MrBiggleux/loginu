@@ -1,9 +1,11 @@
 version: 2
+# Mises à jour mensuelles : chaque PR Dependabot, et chacun de ses rebases, relance la CI.
+# Les mises à jour de sécurité (si activées dans les paramètres du dépôt) n'attendent pas.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
     groups:
@@ -17,7 +19,7 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
     groups:
@@ -26,14 +28,14 @@ updates:
   - package-ecosystem: nuget
     directory: /dotnet
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
     groups:
       nuget:
         patterns: ['*']
     ignore:
-      # Les bibliothèques publiées (Loggy.Sql, Loggy.EntityFrameworkCore) référencent la plus
+      # Les bibliothèques publiées (Loginu.Sql, Loginu.EntityFrameworkCore) référencent la plus
       # petite version prise en charge : l'imposer plus haute mettrait à niveau EF Core ou
       # System.* chez l'utilisateur (un fournisseur EF Core 8, Npgsql par exemple, casse avec
       # EF Core 9). Les correctifs restent proposés ; le test Sqlite suit la même version.

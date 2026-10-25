@@ -11,6 +11,7 @@
  *   --text, --text-muted, --text-faint        texte principal, secondaire, discret
  *   --highlight, --highlight-text             résultat de recherche
  *   --accent                                  accent par défaut (un réglage le remplace)
+ *   --on-accent                               texte posé sur l'accent (boutons, pastilles)
  *   --syn-*                                   coloration syntaxique (Détail, piles, SQL)
  */
 
@@ -76,7 +77,9 @@
   --text-faint: #646b80;
   --highlight: #facc15;
   --highlight-text: #1a1a1a;
-  --accent: #7c5cff;
+  /* Sarcelle du fond de l'icône (public/loginu.svg), claire : texte sombre posé dessus. */
+  --accent: #22b3c9;
+  --on-accent: #04262e;
   --error: #ef4444;
   --warn: #f59e0b;
   --info: #3b82f6;
@@ -238,6 +241,37 @@
   --syn-path: #a5d6ff;
 }
 
+/* Contraste élevé sombre : noir et blanc, bordures marquées, couleurs vives (WCAG AAA). */
+[data-palette='contrast-dark'] {
+  --bg: #000000;
+  --bg-elev: #000000;
+  --bg-elev-2: #121212;
+  --bg-hover: #2a2a2a;
+  --border: #8a8a8a;
+  --border-strong: #ffffff;
+  --text: #ffffff;
+  --text-muted: #e6e6e6;
+  --text-faint: #c4c4c4;
+  --highlight: #ffff00;
+  --highlight-text: #000000;
+  --accent: #3ff0ff;
+  --on-accent: #000000;
+  --row-alt: rgba(255, 255, 255, 0.06);
+  --error: #ff7070;
+  --warn: #ffd23f;
+  --info: #7cc0ff;
+  --ok: #5ef08a;
+  --syn-keyword: #ffa8f8;
+  --syn-string: #8dff9c;
+  --syn-number: #8fd3ff;
+  --syn-comment: #cccccc;
+  --syn-type: #ffe066;
+  --syn-method: #8ff0ff;
+  --syn-key: #ffb8d9;
+  --syn-constant: #ffb86b;
+  --syn-path: #b6e0ff;
+}
+
 /* ── Thèmes clairs ──────────────────────────────────────────────────────────── */
 
 [data-palette='loggy-light'] {
@@ -252,7 +286,8 @@
   --text-faint: #8990a4;
   --highlight: #fde047;
   --highlight-text: #1a1a1a;
-  --accent: #7c5cff;
+  /* Même sarcelle, assombrie vers le bas du dégradé de l'icône : lisible sur fond blanc. */
+  --accent: #0f7a8f;
   --error: #ef4444;
   --warn: #f59e0b;
   --info: #3b82f6;
@@ -355,6 +390,36 @@
   --syn-path: #4f6a70;
 }
 
+/* Contraste élevé clair : blanc et noir, bordures marquées, couleurs foncées (WCAG AAA). */
+[data-palette='contrast-light'] {
+  --bg: #ffffff;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f0f0f0;
+  --bg-hover: #dcdcdc;
+  --border: #6b6b6b;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-muted: #1f1f1f;
+  --text-faint: #3d3d3d;
+  --highlight: #ffe600;
+  --highlight-text: #000000;
+  --accent: #0040b0;
+  --row-alt: rgba(0, 0, 0, 0.05);
+  --error: #b00000;
+  --warn: #8a4a00;
+  --info: #0040b0;
+  --ok: #00661f;
+  --syn-keyword: #6a00a8;
+  --syn-string: #005c15;
+  --syn-number: #0033b3;
+  --syn-comment: #4a4a4a;
+  --syn-type: #6b4000;
+  --syn-method: #00577a;
+  --syn-key: #8a005c;
+  --syn-constant: #a33000;
+  --syn-path: #003d66;
+}
+
 /*
  * Couleurs dérivées de l'accent, recalculées sur chaque élément qui porte une palette
  * (sinon un aperçu hériterait de celles du thème courant).
@@ -365,4 +430,19 @@
 }
 [data-kind='light'] {
   --accent-strong: color-mix(in srgb, var(--accent) 85%, black);
+}
+/* Contraste élevé : sélection plus marquée, accent pur pour le texte. */
+[data-palette^='contrast-'] {
+  --accent-soft: color-mix(in srgb, var(--accent) 32%, transparent);
+  --accent-strong: var(--accent);
+  /* Lignes atténuées (règles de mise en forme : DEBUG, TRACE) : à peine, le texte reste lisible. */
+  --dim-opacity: 0.85;
+}
+
+/*
+ * Texte posé sur l'accent : blanc par défaut, sombre pour un accent clair (palette ci-dessus,
+ * ou accent choisi : calculé par hooks/useTheme.ts). Déclaré sur <html> et les aperçus.
+ */
+[data-palette]:not([data-palette='loggy-dark']):not([data-palette='contrast-dark']) {
+  --on-accent: #ffffff;
 }

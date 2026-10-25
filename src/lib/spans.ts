@@ -1,7 +1,7 @@
 // Spans OpenTelemetry dans la grille : colonnes affichées d'emblée et durée lisible.
 
 /**
- * Propriétés des spans (voir `crates/loggy-ingest/src/otlp.rs`) affichées par défaut, juste
+ * Propriétés des spans (voir `crates/loginu-ingest/src/otlp.rs`) affichées par défaut, juste
  * avant le message : ce qu'on regarde en premier dans une trace. Le service (nom du flux) et
  * le statut (repris par le niveau) restent à afficher depuis le menu des colonnes.
  */

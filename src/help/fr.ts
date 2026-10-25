@@ -18,13 +18,14 @@ export const fr: HelpContent = {
     saveWorkspace: 'Enregistrer l’espace de travail',
     saveWorkspaceAs: 'Enregistrer l’espace de travail sous…',
     focus: 'Mode focus : la liste des évènements en plein écran (Échap pour revenir)',
+    aiSearch: 'Aides IA : recherche en langage naturel, analyses',
     help: 'Aide',
     extra: [
       ['Sélectionner plusieurs lignes', 'Maj + clic, {mod} + clic'],
       ['Fermer un menu, l’aide ou les réglages', 'Échap'],
       ['Annuler une ouverture longue (fichiers, espace de travail)', 'Échap'],
       ['Zoomer dans la cascade d’une trace', '{mod} + molette'],
-      ['Poser ou retirer un signet sur la ligne sélectionnée', '{mod} + F2'],
+      ['Poser un signet sur la ligne sélectionnée', '{mod} + F2'],
       ['Signet suivant / précédent', 'F2 / Maj + F2'],
       ['Déposer des fichiers dans la vue courante', 'Maj enfoncée pendant le dépôt'],
     ],
@@ -59,14 +60,14 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Les onglets, filtres et formats sont rouverts au démarrage.',
-            '**Espaces de travail** ({mod} + S) : un fichier `.loggy.json` avec les sources (chemins relatifs) et les filtres, à partager avec l’équipe.',
+            '**Espaces de travail** ({mod} + S) : un fichier `.loginu.json` avec les sources (chemins relatifs) et les filtres, à partager avec l’équipe.',
             'L’accueil liste les espaces de travail, les favoris (étoile) et les fichiers récents.',
           ],
         },
         { type: 'h', text: 'Les panneaux' },
         {
           type: 'p',
-          text: 'Sources, Détail, Statistiques et Trace se placent à gauche, à droite, sous la grille (même largeur qu’elle) ou en bas de la fenêtre (toute la largeur, comme dans Visual Studio) : glissez leur onglet vers une autre zone, ou sur le bord d’un autre panneau pour les superposer. Le menu « … » d’un panneau propose les mêmes déplacements.',
+          text: 'Sources, Détail, Statistiques, Trace, Profil, Signets et Analyses IA se placent à gauche, à droite, sous la grille (même largeur qu’elle) ou en bas de la fenêtre (toute la largeur), comme dans Visual Studio : glissez leur onglet, des guides apparaissent. Les flèches au bord et la boussole du centre l’ancrent dans une zone ; celles d’un panneau l’ajoutent à ses onglets ou le placent à côté (au-dessus, en dessous, à gauche, à droite). Déposé dans une barre d’onglets, il s’y range à l’endroit marqué. Clic droit sur un onglet : l’ancrer ailleurs, le fermer, replier sa zone ou revenir à la disposition d’origine. La croix d’un groupe le ferme, ou replie la zone s’il y est seul ; la barre d’activité, à gauche, rouvre chaque panneau à sa place.',
         },
       ],
     },
@@ -88,7 +89,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Signets' },
         {
           type: 'p',
-          text: 'Comme des points d’arrêt : **clic dans la marge des numéros de ligne** (ou {mod} + F2, ou clic droit → « Poser un signet ») marque une ligne. Le panneau **Signets** les liste par heure : clic pour y aller, double-clic pour les renommer, une note pour chacun ; un clic sur l’icône du signet (ou le clic droit sur la ligne) ouvre le choix de sa couleur. **F2** et **Maj + F2** passent au signet suivant ou précédent dans la grille. Les signets sont gardés avec l’onglet et dans les espaces de travail. Le réglage **Erreurs dans les signets** (bouton d’alerte du panneau, ou Paramètres › Apparence) y ajoute les erreurs de la vue, marquées en creux dans la marge : F2 passe d’une erreur à l’autre sans filtrer la grille, leur contexte reste visible.',
+          text: 'Comme des points d’arrêt : **clic dans la marge des numéros de ligne** (ou {mod} + F2, ou clic droit → « Poser un signet ») marque une ligne ; la grille ne fait que poser des signets, on les retire depuis le panneau **Signets** (pas de perte d’un clic malheureux). Ce panneau les liste par heure : clic pour y aller, double-clic pour les renommer, une note pour chacun, montrée en infobulle au survol du signet dans la marge ; un clic sur l’icône du signet (ou le clic droit sur la ligne) ouvre le choix de sa couleur. **F2** et **Maj + F2** passent au signet suivant ou précédent dans la grille. Les signets sont gardés avec l’onglet et dans les espaces de travail. Le réglage **Erreurs dans les signets** (bouton d’alerte du panneau, ou Paramètres › Apparence) y ajoute les erreurs de la vue, marquées en creux dans la marge : F2 passe d’une erreur à l’autre sans filtrer la grille, leur contexte reste visible.',
         },
         { type: 'h', text: 'Trier' },
         {
@@ -205,26 +206,26 @@ export const fr: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: '`loggy-server` est Loginu sans fenêtre : il sert la même interface dans un navigateur, lit les dossiers autorisés du serveur et reçoit les logs envoyés par le réseau (HTTP, UDP, syslog, OpenTelemetry).',
+          text: '`loginu-server` est Loginu sans fenêtre : il sert la même interface dans un navigateur, lit les dossiers autorisés du serveur et reçoit les logs envoyés par le réseau (HTTP, UDP, syslog, OpenTelemetry).',
         },
         {
           type: 'code',
           title: 'Ligne de commande',
-          code: `loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \\
-  --root /var/log --token "$LOGGY_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514`,
+          code: `loginu-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \\
+  --root /var/log --token "$LOGINU_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514`,
         },
         {
           type: 'code',
           title: 'Docker',
           code: `docker run -d -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp \\
-  -v /var/log:/logs:ro -e LOGGY_TOKEN=changez-moi ghcr.io/mrbiggleux/loggy-server`,
+  -v /var/log:/logs:ro -e LOGINU_TOKEN=changez-moi ghcr.io/mrbiggleux/loginu-server`,
         },
         {
           type: 'list',
           items: [
             '**Accès** : seuls les dossiers `--root` sont lisibles ; avec `--token`, l’interface, l’API et la réception HTTP exigent le jeton (`Authorization: Bearer`).',
             '**Réception** : les applications envoient leurs logs et leurs traces au serveur au lieu d’écrire des fichiers (voir les guides d’intégration).',
-            'Chaque option a sa variable d’environnement (`LOGGY_LISTEN`, `LOGGY_ROOTS`…) : `loggy-server --help`.',
+            'Chaque option a sa variable d’environnement (`LOGINU_LISTEN`, `LOGINU_ROOTS`…) : `loginu-server --help`.',
           ],
         },
       ],
@@ -276,12 +277,62 @@ export const fr: HelpContent = {
         },
         {
           type: 'p',
-          text: 'L’exécution passe par le compagnon .NET de Loginu (`loggy-dotnet sql`, livré avec l’application ; il demande le runtime .NET 8 ou plus récent). Les pilotes sont ceux de Microsoft (SqlClient), Npgsql et Oracle (Managed Data Access) : aucun client à installer. Les mots de passe ne sont enregistrés que si vous le demandez, en clair dans les réglages de ce poste ; sinon ils sont oubliés à la fermeture.',
+          text: 'L’exécution passe par le compagnon .NET de Loginu (`loginu-dotnet sql`, livré avec l’application ; il demande le runtime .NET 8 ou plus récent). Les pilotes sont ceux de Microsoft (SqlClient), Npgsql et Oracle (Managed Data Access) : aucun client à installer. Les mots de passe ne sont enregistrés que si vous le demandez, en clair dans les réglages de ce poste ; sinon ils sont oubliés à la fermeture.',
         },
         { type: 'h', text: 'Connexions de Datanuki' },
         {
           type: 'p',
           text: 'Si **Datanuki** est installé sur le poste, ses connexions SQL Server, PostgreSQL et Oracle sont proposées dans le choix de la connexion (groupe « Connexions de Datanuki ») et listées dans **Réglages → Bases de données**, sans rien ressaisir. Elles sont lues, jamais modifiées : on les gère dans Datanuki. Leurs mots de passe restent dans le **trousseau du système**, lus seulement au moment d’exécuter (macOS peut demander l’autorisation). Les connexions de Loginu restent disponibles pour les bases que Datanuki ne connaît pas ; un interrupteur des réglages masque celles de Datanuki.',
+        },
+      ],
+    },
+    ai: {
+      title: 'Aides IA',
+      summary:
+        'Expliquer un évènement, chercher en langage naturel et analyser une sélection ou les erreurs d’une vue.',
+      keywords:
+        'ia ai intelligence artificielle claude chatgpt openai gemini copilot modèle local lm studio ollama expliquer analyser résumer incident cause recherche langage naturel clé api trousseau secrets masqués',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les aides IA sont **facultatives et désactivées par défaut** : tant que l’interrupteur de Réglages → **IA** est éteint, aucun bouton lié à l’IA n’apparaît et rien n’est envoyé. Elles utilisent le fournisseur de votre choix : **Claude**, **ChatGPT** ou **Gemini** (votre clé d’API, rangée dans le trousseau du système), **GitHub Copilot** (votre abonnement, par sa CLI) ou un **modèle local** (LM Studio, Ollama, Jan, llama.cpp : rien ne quitte la machine).',
+        },
+        { type: 'h', text: 'Expliquer un évènement' },
+        {
+          type: 'p',
+          text: 'Dans le panneau **Détail**, le bouton **Expliquer** envoie l’évènement, ses colonnes et les 10 évènements qui le précèdent. La réponse arrive au fil de l’eau sous le message : ce que l’évènement signifie, sa cause probable et quoi vérifier. Elle reste là pendant la session.',
+        },
+        { type: 'h', text: 'Chercher en langage naturel' },
+        {
+          type: 'steps',
+          items: [
+            'Bouton ✨ de la barre d’outils (ou {mod} + K) : décrivez ce que vous cherchez, par exemple « les erreurs de PaymentService depuis 9 h, sauf les timeouts ».',
+            'Le modèle reçoit les noms des colonnes et quelques valeurs fréquentes, et propose des **filtres** : niveaux, colonnes, texte, période. Ils sont vérifiés (colonnes existantes, expressions régulières valides) avant d’être affichés.',
+            '**Appliquer** : les filtres rejoignent la barre des filtres, où chacun se désactive ou se retire comme les autres. Ils remplacent les niveaux et la période déjà choisis.',
+          ],
+        },
+        { type: 'h', text: 'Analyser une sélection ou les erreurs' },
+        {
+          type: 'list',
+          items: [
+            '**Analyser** (barre de sélection, sous la grille) : les lignes sélectionnées (Maj + clic, {mod} + clic).',
+            '**Analyser les erreurs de la vue** (bouton ✨) : les erreurs et avertissements de la vue filtrée.',
+            'Le panneau **Analyses IA** donne un résumé, la chronologie, la cause probable et des pistes ; posez ensuite vos questions sur ces mêmes évènements. Au-delà de 400 évènements, le début et la fin sont envoyés.',
+            'Les analyses sont **gardées** d’une session à l’autre : la liste du haut du panneau rouvre les précédentes (les 30 dernières ; les questions restent possibles sur les 5 plus récentes). La corbeille en supprime une.',
+          ],
+        },
+        { type: 'h', text: 'Confidentialité' },
+        {
+          type: 'list',
+          items: [
+            'Rien n’est envoyé sans une action de votre part, et seulement ce que la demande utilise : jamais un fichier entier.',
+            '**Masquer les secrets** (activé par défaut) : mots de passe, jetons, clés d’API, chaînes de connexion, clés privées et adresses e-mail deviennent `••••••` avant l’envoi.',
+            'Les clés d’API sont dans le trousseau du système (Windows, macOS, Linux), jamais dans un fichier ni dans l’interface.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Poste géré : la variable d’environnement `LOGINU_AI=off` désactive les aides IA, `LOGINU_AI=local` n’autorise que le modèle local. Le serveur Loginu n’en propose pas : elles appartiennent à l’application de bureau.',
         },
       ],
     },
@@ -359,7 +410,7 @@ export const fr: HelpContent = {
           type: 'code',
           title: 'Paquet Serilog.Sinks.Seq',
           code: `.WriteTo.Seq("{http}")
-// Serveur Loginu protégé : .WriteTo.Seq("https://serveur-loggy", apiKey: "<jeton>")`,
+// Serveur Loginu protégé : .WriteTo.Seq("https://serveur-loginu", apiKey: "<jeton>")`,
         },
         {
           type: 'tip',
@@ -467,15 +518,15 @@ activity?.SetTag("commande.id", id);`,
       summary:
         'Où une application .NET passe son temps processeur, sans modifier son code ni la redémarrer.',
       keywords:
-        'profileur profiler cpu eventpipe dotnet-trace flame graph échantillonnage loggy-dotnet speedscope',
+        'profileur profiler cpu eventpipe dotnet-trace flame graph échantillonnage loginu-dotnet speedscope',
       blocks: [
         {
           type: 'p',
-          text: 'Le compagnon **loggy-dotnet** s’attache à un processus .NET (Core 3 et plus) par son port de diagnostic — même utilisateur, sans droits d’administrateur — et relève la pile de chaque thread environ toutes les millisecondes. Les piles arrivent dans Loginu par la réception HTTP, et le panneau **Profil** en montre le flame graph, à côté des logs et des traces de la même période.',
+          text: 'Le compagnon **loginu-dotnet** s’attache à un processus .NET (Core 3 et plus) par son port de diagnostic — même utilisateur, sans droits d’administrateur — et relève la pile de chaque thread environ toutes les millisecondes. Les piles arrivent dans Loginu par la réception HTTP, et le panneau **Profil** en montre le flame graph, à côté des logs et des traces de la même période.',
         },
         {
           type: 'tip',
-          text: 'Le compagnon est livré avec Loginu : il suffit du runtime .NET 8 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loggy.Profiler -c Release`, puis `dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg`.',
+          text: 'Le compagnon est livré avec Loginu : il suffit du runtime .NET 8 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loginu.Profiler -c Release`, puis `dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg`.',
         },
         { type: 'h', text: 'Profiler depuis Loginu' },
         {
@@ -488,15 +539,15 @@ activity?.SetTag("commande.id", id);`,
         { type: 'h', text: 'En ligne de commande (serveur)' },
         {
           type: 'code',
-          title: 'Vers l’application de bureau ou un loggy-server',
-          code: 'loggy-dotnet ps\nloggy-dotnet profile --pid 1234 --loggy {http}\nloggy-dotnet profile --pid 1234 --output profil.jsonl --duration 30',
+          title: 'Vers l’application de bureau ou un loginu-server',
+          code: 'loginu-dotnet ps\nloginu-dotnet profile --pid 1234 --loginu {http}\nloginu-dotnet profile --pid 1234 --output profil.jsonl --duration 30',
         },
         {
           type: 'list',
           items: [
             '`--window 2` : durée d’une fenêtre (les piles partent à sa fin) ; `--duration 60` : arrêt automatique.',
             '`--waits` : garde les threads en attente (verrous, E/S, pool inoccupé) — utile pour le temps d’une requête, trompeur pour le CPU.',
-            '`--token` (ou `LOGGY_TOKEN`) : jeton d’un loggy-server protégé.',
+            '`--token` (ou `LOGINU_TOKEN`) : jeton d’un loginu-server protégé.',
           ],
         },
         {
@@ -533,7 +584,7 @@ activity?.SetTag("commande.id", id);`,
         {
           type: 'code',
           title: 'Les mêmes commandes, en ligne de commande',
-          code: 'loggy-dotnet run src/Acme.Api --console\nloggy-dotnet run bin/Release/net8.0/Acme.Api.dll --profile -- --urls http://localhost:5000',
+          code: 'loginu-dotnet run src/Acme.Api --console\nloginu-dotnet run bin/Release/net8.0/Acme.Api.dll --profile -- --urls http://localhost:5000',
         },
         { type: 'h', text: 'Application lancée ailleurs (Visual Studio, IIS, service)' },
         {
@@ -542,34 +593,34 @@ activity?.SetTag("commande.id", id);`,
         },
         {
           type: 'code',
-          title: 'loggy-dotnet env --shell powershell',
-          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loginu\\dotnet\\hook\\Loggy.StartupHook.dll"\n$env:LOGGY_URL = "{http}"',
+          title: 'loginu-dotnet env --shell powershell',
+          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loginu\\dotnet\\hook\\Loginu.StartupHook.dll"\n$env:LOGINU_URL = "{http}"',
         },
         { type: 'h', text: '.NET Framework (EF6, 4.6.2 et plus)' },
         { type: 'action', label: 'Installer dans un site ou une application', tab: 'ef6' },
         {
           type: 'p',
-          text: 'Choisissez le dossier du site (avec son `web.config`) ou de l’application (`.exe`). Loginu copie `Loggy.EntityFramework6.dll` et `Loggy.Sql.dll` — sans autre dépendance, ni redirection de liaison — dans son dossier `bin`, et déclare l’intercepteur dans le `.config`, après une sauvegarde (`.loggy.bak`). **Simuler** montre les changements sans rien modifier ; **Retirer** les annule.',
+          text: 'Choisissez le dossier du site (avec son `web.config`) ou de l’application (`.exe`). Loginu copie `Loginu.EntityFramework6.dll` et `Loginu.Sql.dll` — sans autre dépendance, ni redirection de liaison — dans son dossier `bin`, et déclare l’intercepteur dans le `.config`, après une sauvegarde (`.loginu.bak`). **Simuler** montre les changements sans rien modifier ; **Retirer** les annule.',
         },
         {
           type: 'code',
           title: 'web.config, section entityFramework (écrite par Loginu)',
-          code: '<interceptors>\n  <interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6">\n    <parameters><parameter value="{http}" /></parameters>\n  </interceptor>\n</interceptors>',
+          code: '<interceptors>\n  <interceptor type="Loginu.EntityFramework6.LoginuEf6Interceptor, Loginu.EntityFramework6">\n    <parameters><parameter value="{http}" /></parameters>\n  </interceptor>\n</interceptors>',
         },
         { type: 'h', text: 'Dans le code (bibliothèques)' },
         {
           type: 'p',
-          text: 'Pour garder l’envoi dans le code, référencez **Loggy.EntityFrameworkCore** ou **Loggy.EntityFramework6** (dossier `dotnet/` du projet).',
+          text: 'Pour garder l’envoi dans le code, référencez **Loginu.EntityFrameworkCore** ou **Loginu.EntityFramework6** (dossier `dotnet/` du projet).',
         },
         {
           type: 'code',
           title: 'EF Core (.NET 8 et plus) — Program.cs',
-          code: 'builder.Services.AddDbContext<CommandesContext>(o => o\n    .UseSqlServer(connectionString)\n    .AddLoggy(new Uri("{http}")));',
+          code: 'builder.Services.AddDbContext<CommandesContext>(o => o\n    .UseSqlServer(connectionString)\n    .AddLoginu(new Uri("{http}")));',
         },
         {
           type: 'code',
           title: 'EF6 — Global.asax.cs ou Main',
-          code: 'LoggyEntityFramework6.Install(new LoggySqlOptions\n{\n    LoggyUrl = new Uri("{http}"),\n    SlowQueryThreshold = TimeSpan.FromMilliseconds(300),\n});',
+          code: 'LoginuEntityFramework6.Install(new LoginuSqlOptions\n{\n    LoginuUrl = new Uri("{http}"),\n    SlowQueryThreshold = TimeSpan.FromMilliseconds(300),\n});',
         },
         {
           type: 'list',
@@ -578,7 +629,7 @@ activity?.SetTag("commande.id", id);`,
             '`SensitiveParameters` : noms des paramètres masqués (`password`, `token`, `key`… par défaut) ; `IncludeParameterValues = false` les masque tous.',
             '`SlowQueryThreshold` : au-delà (500 ms par défaut), la requête arrive en avertissement ; la règle « Spans et requêtes SQL lents » colore sa durée.',
             '`Filter` : ignore des requêtes (santé, migrations…).',
-            'Sans code (startup hook, intercepteur du `.config`) : variables `LOGGY_URL`, `LOGGY_TOKEN`, `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`, `LOGGY_SQL_VALUES=false`.',
+            'Sans code (startup hook, intercepteur du `.config`) : variables `LOGINU_URL`, `LOGINU_TOKEN`, `LOGINU_SOURCE`, `LOGINU_FILE`, `LOGINU_SLOW_MS`, `LOGINU_SQL_VALUES=false`.',
           ],
         },
         {
@@ -615,7 +666,7 @@ activity?.SetTag("commande.id", id);`,
         {
           type: 'code',
           title: 'nlog.config — NLog 6 : paquet NLog.Targets.Network',
-          code: `<target xsi:type="Network" name="loggy" address="udp://127.0.0.1:{udpPort}"
+          code: `<target xsi:type="Network" name="loginu" address="udp://127.0.0.1:{udpPort}"
         layout="\${log4jxmlevent:includeEventProperties=true}" />`,
         },
         {
@@ -727,14 +778,14 @@ logging.getLogger().addHandler(handler)`,
         },
         {
           type: 'code',
-          title: '/etc/rsyslog.d/loggy.conf — @@ en TCP, @ en UDP',
+          title: '/etc/rsyslog.d/loginu.conf — @@ en TCP, @ en UDP',
           code: `*.* @@{host}:{syslogPort};RSYSLOG_SyslogProtocol23Format`,
         },
         {
           type: 'code',
           title: 'syslog-ng',
-          code: `destination d_loggy { network("{host}" port({syslogPort}) transport("tcp") flags(syslog-protocol)); };
-log { source(s_src); destination(d_loggy); };`,
+          code: `destination d_loginu { network("{host}" port({syslogPort}) transport("tcp") flags(syslog-protocol)); };
+log { source(s_src); destination(d_loginu); };`,
         },
         {
           type: 'code',
@@ -791,7 +842,7 @@ log { source(s_src); destination(d_loggy); };`,
         },
         {
           type: 'p',
-          text: 'Suivez le dossier (motif `*.log`, récursif) pour que les nouveaux conteneurs s’ajoutent seuls. Sur un serveur, lancez `loggy-server` avec `--root /var/lib/docker/containers` ou `--root /var/log/pods`.',
+          text: 'Suivez le dossier (motif `*.log`, récursif) pour que les nouveaux conteneurs s’ajoutent seuls. Sur un serveur, lancez `loginu-server` avec `--root /var/lib/docker/containers` ou `--root /var/log/pods`.',
         },
         {
           type: 'tip',
@@ -825,7 +876,7 @@ log { source(s_src); destination(d_loggy); };`,
         },
         {
           type: 'tip',
-          text: 'Pour suivre un serveur Windows sans s’y connecter, installez-y `loggy-server` avec `--root` sur les dossiers de logs, puis ouvrez son interface web.',
+          text: 'Pour suivre un serveur Windows sans s’y connecter, installez-y `loginu-server` avec `--root` sur les dossiers de logs, puis ouvrez son interface web.',
         },
       ],
     },
@@ -894,7 +945,7 @@ log { source(s_src); destination(d_loggy); };`,
       {
         icon: 'panels',
         title: 'Des panneaux à votre main',
-        text: 'Détail, Sources, Statistiques, Trace et Profil se rangent à gauche, à droite, sous la grille ou en bas de la fenêtre : glissez leur onglet. Leur taille n’a pas de limite, la grille garde juste de quoi rester lisible.',
+        text: 'Détail, Sources, Statistiques, Trace et Profil se rangent à gauche, à droite, sous la grille ou en bas de la fenêtre : glissez leur onglet, des guides montrent où il ira. Leur taille n’a pas de limite, la grille garde juste de quoi rester lisible.',
       },
       {
         icon: 'sql',

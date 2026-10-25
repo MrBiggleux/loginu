@@ -1,22 +1,35 @@
-//! Couche Tauri : expose le moteur `loggy-core` à l'interface via des commandes,
+//! Couche Tauri : expose le moteur `loginu-core` à l'interface via des commandes,
 //! et surveille les vues ouvertes pour le rafraîchissement automatique.
 
+/// Erreur structurée d'après son code : `err!(AiBusy).subject(…)` (déclarée avant les
+/// modules qui s'en servent).
+macro_rules! err {
+    ($code:ident) => {
+        loginu_core::Error::new(loginu_core::ErrorCode::$code)
+    };
+}
+
+mod ai;
+mod assist;
+mod copilot;
 mod datanuki;
+mod keystore;
 mod profiler;
 
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use loggy_core::engine;
-use loggy_core::stream::{self, StreamInfo};
-use loggy_core::{
+use loginu_core::engine;
+use loginu_core::stream::{self, StreamInfo};
+use loginu_core::{
     Engine, EntryDetail, Error, ErrorCode, ErrorMarks, ExportFormat, FlameMode, FlameProfile,
     FolderSpec, GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig, Profile, Query,
     Related, Row, SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
 };
-use loggy_ingest::{IngestConfig, IngestStatus};
+use loginu_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_window_state::StateFlags;
 
 const UPDATE_EVENT: &str = "view-updated";
 
@@ -29,10 +42,10 @@ struct AppState {
     /// Réception de logs par le réseau (HTTP, UDP…). Verrou asynchrone tenu pendant toute
     /// une reconfiguration : deux changements rapprochés s'appliquent l'un après l'autre,
     /// sans se disputer les ports.
-    ingest: tauri::async_runtime::Mutex<loggy_ingest::Listener>,
+    ingest: tauri::async_runtime::Mutex<loginu_ingest::Listener>,
     /// Dernier état de l'écoute (adresse HTTP pour le compagnon .NET), lu sans attendre.
     ingest_status: Mutex<IngestStatus>,
-    /// Profileurs .NET lancés (compagnon `loggy-dotnet`).
+    /// Profileurs .NET lancés (compagnon `loginu-dotnet`).
     profilers: profiler::Profilers,
 }
 
@@ -44,14 +57,14 @@ fn classify_paths(paths: Vec<String>) -> Vec<bool> {
 
 /// Avancement des lectures en cours (barre de progression des ouvertures).
 #[tauri::command]
-fn progress() -> loggy_core::progress::Progress {
-    loggy_core::progress::snapshot()
+fn progress() -> loginu_core::progress::Progress {
+    loginu_core::progress::snapshot()
 }
 
 /// Annule les ouvertures en cours (bouton « Annuler » de la carte d'avancement).
 #[tauri::command]
 fn cancel_progress() {
-    loggy_core::progress::cancel();
+    loginu_core::progress::cancel();
 }
 
 /// Pour chaque chemin, `true` s'il existe encore (éléments récents de l'accueil).
@@ -125,8 +138,8 @@ fn profiler_start(
     pid: u32,
     name: String,
 ) -> CmdResult<profiler::ProfilerSession> {
-    let loggy = local_ingest_url(&state)?;
-    state.profilers.start(&path, pid, &name, &loggy)
+    let loginu = local_ingest_url(&state)?;
+    state.profilers.start(&path, pid, &name, &loginu)
 }
 
 #[tauri::command]
@@ -148,8 +161,8 @@ fn dotnet_launch(
     path: String,
     request: profiler::LaunchRequest,
 ) -> CmdResult<profiler::LaunchSession> {
-    let loggy = local_ingest_url(&state)?;
-    state.profilers.launch(&path, &request, &loggy)
+    let loginu = local_ingest_url(&state)?;
+    state.profilers.launch(&path, &request, &loginu)
 }
 
 #[tauri::command]
@@ -167,11 +180,11 @@ fn dotnet_launches(state: State<'_, AppState>) -> Vec<profiler::LaunchSession> {
 /// IIS, service) : `shell` = powershell, cmd, bash, json ou launchSettings.
 #[tauri::command]
 async fn dotnet_env(app: tauri::AppHandle, path: String, shell: String) -> CmdResult<String> {
-    let loggy = local_ingest_url(&app.state::<AppState>())?;
+    let loginu = local_ingest_url(&app.state::<AppState>())?;
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<AppState>()
             .profilers
-            .output(&path, &["env", "--shell", &shell, "--loggy", &loggy])
+            .output(&path, &["env", "--shell", &shell, "--loginu", &loginu])
     })
     .await
     .map_err(|e| Error::new(ErrorCode::ProfilerFailed).detail(e))?
@@ -187,14 +200,14 @@ async fn dotnet_ef6(
     target: String,
     dry_run: bool,
 ) -> CmdResult<String> {
-    let loggy = local_ingest_url(&app.state::<AppState>())?;
+    let loginu = local_ingest_url(&app.state::<AppState>())?;
     if action != "install" && action != "uninstall" {
         return Err(ErrorCode::InvalidArguments.into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let mut args = vec!["ef6", action.as_str(), target.as_str()];
         if action == "install" {
-            args.extend(["--loggy", loggy.as_str()]);
+            args.extend(["--loginu", loginu.as_str()]);
             if dry_run {
                 args.push("--dry-run");
             }
@@ -206,7 +219,7 @@ async fn dotnet_ef6(
 }
 
 /// Requête sur une base SQL Server, PostgreSQL ou Oracle, exécutée par le compagnon
-/// (`loggy-dotnet sql`) : la demande et le résultat sont en JSON (lignes, colonnes, lignes
+/// (`loginu-dotnet sql`) : la demande et le résultat sont en JSON (lignes, colonnes, lignes
 /// modifiées, durée, ou erreur du serveur), sans passer par la ligne de commande.
 #[tauri::command]
 async fn sql_execute(
@@ -269,7 +282,7 @@ fn remove_stream(name: String) -> bool {
     stream::remove(&name)
 }
 
-/// Contenu d'un espace de travail (`.loggy.json`), interprété par l'interface.
+/// Contenu d'un espace de travail (`.loginu.json`), interprété par l'interface.
 #[tauri::command]
 async fn read_workspace(path: String) -> CmdResult<String> {
     engine::read_workspace(&path)
@@ -568,14 +581,32 @@ fn spawn_watcher(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Fenêtre telle qu'on l'a laissée : taille, position, agrandie ou plein écran
+        // (enregistrées à la fermeture, rétablies à la création de la fenêtre). Elle est
+        // créée cachée (tauri.conf.json) et montrée dans `setup`, une fois replacée : sinon
+        // elle apparaît d'abord à sa taille par défaut puis saute. La visibilité n'est pas
+        // mémorisée : un état « cachée » enregistré ne doit jamais la laisser invisible.
+        // Même réglage que Gitsune.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState {
             engine: Engine::default(),
             ingest: tauri::async_runtime::Mutex::default(),
             ingest_status: Mutex::default(),
             profilers: profiler::Profilers::default(),
         })
+        .manage(assist::AiState::new())
         .setup(|app| {
+            // Fenêtre créée (et replacée par window-state) avant `setup` : on la montre.
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
             // Compagnon .NET livré dans les ressources (dossier `dotnet/`).
             if let Ok(resources) = app.path().resource_dir() {
                 app.state::<AppState>()
@@ -638,6 +669,17 @@ pub fn run() {
             next_error,
             set_live,
             set_poll_interval,
+            assist::ai_policy,
+            assist::ai_status,
+            assist::set_ai_key,
+            assist::ai_check,
+            assist::ai_local_models,
+            assist::ai_explain,
+            assist::ai_filters,
+            assist::ai_summary,
+            assist::copilot_status,
+            assist::copilot_login,
+            assist::ai_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au démarrage de Loginu");

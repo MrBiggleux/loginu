@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '../../i18n';
+import { useT, type Translate } from '../../i18n';
 import { describeError, isEngineError } from '../../i18n/errors';
 import { isModKey, modLabel } from '../../lib/shortcuts';
 import { tokenizeSql } from '../../lib/sql';
@@ -19,9 +19,10 @@ import { formatCount } from '../../lib/text';
 import type { SqlParameter, SqlResult } from '../../lib/types';
 import { notify } from '../../store/notifications';
 import { useSettings, type SqlConnection } from '../../store/settings';
-import { useSettingsDrawer } from '../../store/settingsDrawer';
+import { useSettingsDialog } from '../../store/settingsDialog';
 import { passwordOf, resultsAsTsv, runSql, useSql, useSqlConnections } from '../../store/sql';
 import { SQL_PROVIDERS } from '../../lib/sqlProviders';
+import { Select } from '../Select';
 import { PlanView } from './PlanView';
 
 const MAX_ROWS = [100, 500, 1000, 5000];
@@ -157,7 +158,7 @@ export function SqlRunDialog() {
                 className="btn primary"
                 onClick={() => {
                   close();
-                  useSettingsDrawer.getState().show('sql');
+                  useSettingsDialog.getState().show('sql');
                 }}
               >
                 <Settings2 size={14} /> {t('sql.addConnection')}
@@ -167,30 +168,27 @@ export function SqlRunDialog() {
             <div className="sql-target">
               <label className="field">
                 <span>{t('sql.connection')}</span>
-                <select
-                  className="select"
+                <Select
+                  aria-label={t('sql.connection')}
                   value={connectionId}
-                  onChange={(e) => setConnectionId(e.target.value)}
-                >
-                  {fromDatanuki.length === 0 ? (
-                    own.map((c) => <ConnectionOption key={c.id} connection={c} />)
-                  ) : (
-                    <>
-                      {own.length > 0 && (
-                        <optgroup label={t('sql.ownConnections')}>
-                          {own.map((c) => (
-                            <ConnectionOption key={c.id} connection={c} />
-                          ))}
-                        </optgroup>
-                      )}
-                      <optgroup label={t('sql.datanuki.group')}>
-                        {fromDatanuki.map((c) => (
-                          <ConnectionOption key={c.id} connection={c} />
-                        ))}
-                      </optgroup>
-                    </>
-                  )}
-                </select>
+                  onChange={setConnectionId}
+                  options={[
+                    // Connexions de Datanuki : un groupe à part, titré ; les siennes avant.
+                    ...(fromDatanuki.length && own.length
+                      ? [`#${t('sql.ownConnections')}` as const]
+                      : []),
+                    ...own.map((c) => ({ value: c.id, label: connectionLabel(c, t) })),
+                    ...(fromDatanuki.length
+                      ? [
+                          `#${t('sql.datanuki.group')}` as const,
+                          ...fromDatanuki.map((c) => ({
+                            value: c.id,
+                            label: connectionLabel(c, t),
+                          })),
+                        ]
+                      : []),
+                  ]}
+                />
               </label>
               {connection && (!connection.remember || keyringFailed) && (
                 <label className="field">
@@ -208,7 +206,7 @@ export function SqlRunDialog() {
               <button
                 className="icon-btn"
                 title={t('sql.manage')}
-                onClick={() => useSettingsDrawer.getState().show('sql')}
+                onClick={() => useSettingsDialog.getState().show('sql')}
               >
                 <Settings2 size={15} />
               </button>
@@ -259,17 +257,14 @@ export function SqlRunDialog() {
             </label>
             <label className="sql-check">
               {t('sql.maxRows')}
-              <select
-                className="select small"
-                value={maxRows}
-                onChange={(e) => setMaxRows(Number(e.target.value))}
-              >
-                {MAX_ROWS.map((n) => (
-                  <option key={n} value={n}>
-                    {formatCount(n)}
-                  </option>
-                ))}
-              </select>
+              <Select
+                aria-label={t('sql.maxRows')}
+                value={String(maxRows)}
+                style={{ width: 90 }}
+                className="small"
+                onChange={(n) => setMaxRows(Number(n))}
+                options={MAX_ROWS.map((n) => ({ value: String(n), label: formatCount(n) }))}
+              />
             </label>
             <div className="spacer" />
             <button
@@ -387,14 +382,9 @@ export function SqlRunDialog() {
 }
 
 /** Connexion du sélecteur : nom, dossier (Datanuki) et base. */
-function ConnectionOption({ connection: c }: { connection: SqlConnection }) {
-  const t = useT();
+/** Libellé d'une connexion : dossier (connexions de Datanuki), nom, base. */
+function connectionLabel(c: SqlConnection, t: Translate) {
   const provider = SQL_PROVIDERS.find((p) => p.value === c.provider)?.label;
   const folder = c.datanuki?.folder;
-  return (
-    <option value={c.id}>
-      {folder ? `${folder} / ` : ''}
-      {c.name || t('sql.unnamed')} — {provider}
-    </option>
-  );
+  return `${folder ? `${folder} / ` : ''}${c.name || t('sql.unnamed')} — ${provider}`;
 }

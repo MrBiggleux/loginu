@@ -2,6 +2,9 @@
 
 export const fr = {
   common: {
+    maximize: 'Agrandir',
+    restoreSize: 'Taille précédente',
+    resizeHint: 'Glisser pour redimensionner ; double-clic : taille par défaut',
     add: 'Ajouter',
     cancel: 'Annuler',
     close: 'Fermer',
@@ -98,7 +101,7 @@ export const fr = {
     demo: 'Mode démonstration (navigateur) : des logs fictifs sont générés. Lancez {command} pour ouvrir vos vrais fichiers.',
   },
 
-  /** Espaces de travail (`.loggy.json`) et éléments récents. */
+  /** Espaces de travail (`.loginu.json`) et éléments récents. */
   workspace: {
     button: 'Espace de travail',
     title: 'Espace de travail',
@@ -521,7 +524,13 @@ export const fr = {
     dockRight: 'Ancrer à droite',
     dockBottom: 'Ancrer sous la grille',
     dockFooter: 'Ancrer en bas de la fenêtre',
-    hidePanel: 'Masquer le panneau',
+    close: 'Fermer le panneau',
+    closeGroup: 'Fermer ce groupe d’onglets',
+    collapse: 'Replier la zone',
+    reset: 'Disposition d’origine',
+    dockHere: 'Ancrer ici',
+    tabHint: 'Clic : afficher. Glisser : ancrer ailleurs. Clic droit : menu.',
+    resizeZone: 'Glisser pour redimensionner (double-clic : taille d’origine)',
     splitStacked: 'Afficher séparément, en dessous',
     splitBeside: 'Afficher séparément, à droite',
     resizeGroups: 'Glisser pour répartir la place (double-clic : moitié-moitié)',
@@ -530,8 +539,6 @@ export const fr = {
     dropBelow: 'En dessous',
     dropLeft: 'À gauche',
     dropRight: 'À droite',
-    move: 'Déplacer le panneau',
-    dragHint: 'Glisser pour déplacer le panneau',
   },
 
   panels: {
@@ -541,6 +548,7 @@ export const fr = {
     trace: 'Trace',
     profile: 'Profil',
     bookmarks: 'Signets',
+    analysis: 'Analyses IA',
   },
 
   bookmarks: {
@@ -548,10 +556,9 @@ export const fr = {
     empty:
       'Aucun signet. Cliquez dans la marge des numéros de ligne, ou {mod}+F2 sur la ligne sélectionnée, pour en poser un.',
     add: 'Signet sur la ligne sélectionnée ({mod}+F2)',
-    toggle: 'Poser ou retirer un signet ({mod}+F2)',
-    gutter: 'Clic : poser ou retirer un signet',
+    gutter: 'Clic : poser un signet (on le retire depuis le panneau Signets)',
     addHere: 'Poser un signet sur cette ligne',
-    removeHere: 'Retirer le signet de cette ligne',
+    showHere: 'Voir le signet dans le panneau Signets',
     next: 'Signet suivant (F2)',
     previous: 'Signet précédent (Maj+F2)',
     clear: 'Retirer tous les signets',
@@ -576,7 +583,7 @@ export const fr = {
 
   profiler: {
     button: 'Profiler .NET',
-    hint: 'Profiler en direct une application .NET de cette machine (compagnon loggy-dotnet)',
+    hint: 'Profiler en direct une application .NET de cette machine (compagnon loginu-dotnet)',
     title: 'Profileur .NET en direct',
     refresh: 'Actualiser',
     none: 'Aucun processus .NET de cet utilisateur.',
@@ -805,6 +812,7 @@ export const fr = {
       formats: 'Formats et colonnes regex',
       columns: 'Colonnes affichées',
       sql: 'Bases de données',
+      ai: 'IA',
     },
     language: {
       title: 'Langue',
@@ -817,6 +825,11 @@ export const fr = {
       light: 'Clair',
       dark: 'Sombre',
       accent: 'Couleur d’accent',
+      systemContrast: 'Contraste élevé du système',
+      systemContrastHint:
+        'Quand Windows ou macOS demande plus de contraste, utiliser le thème à contraste élevé (clair ou sombre). Les thèmes à contraste élevé gardent leur propre accent.',
+      systemContrastActive:
+        'Le système demande plus de contraste : le thème à contraste élevé est affiché à la place de celui choisi.',
       accentTheme: 'Celle du thème',
       darkThemes: 'Thèmes sombres',
       lightThemes: 'Thèmes clairs',
@@ -834,6 +847,8 @@ export const fr = {
         'intellij-light': 'IntelliJ clair',
         'github-light': 'GitHub clair',
         'solarized-light': 'Solarized clair',
+        'contrast-dark': 'Contraste élevé sombre',
+        'contrast-light': 'Contraste élevé clair',
       },
     },
     lines: {
@@ -1011,6 +1026,192 @@ export const fr = {
     'http-errors': 'Erreurs HTTP (4xx, 5xx)',
   },
 
+  assist: {
+    title: 'Aides IA',
+    intro:
+      'Loginu peut expliquer un évènement, transformer une recherche décrite en français en filtres, et analyser une sélection ou les erreurs d’une vue, avec le modèle de votre choix. Rien n’est envoyé tant que vous ne le demandez pas, et seulement ce qui sert à la demande, secrets masqués.',
+    enabled: 'Fonctions IA',
+    enabledDesc:
+      'Désactivées, rien de ce qui touche à l’IA n’apparaît dans Loginu et rien n’est envoyé (réglage par défaut).',
+    policyOff:
+      'Les fonctions IA sont désactivées sur ce poste par son administrateur (variable LOGINU_AI).',
+    serverOff:
+      'Les fonctions IA sont celles de l’application de bureau : le serveur Loginu n’en propose pas (les clés d’API restent sur le poste de chacun).',
+    policyLocal:
+      'Sur ce poste, seul un modèle local est permis (variable LOGINU_AI) : rien ne quitte la machine.',
+    provider: 'Fournisseur',
+    providerDesc: 'Le fournisseur reçoit seulement ce que vous lui demandez de traiter.',
+    providers: {
+      anthropic: 'Claude',
+      openai: 'ChatGPT',
+      gemini: 'Gemini',
+      copilot: 'GitHub Copilot',
+      local: 'Modèle local',
+    },
+    providerHints: {
+      anthropic: 'Anthropic, clé d’API',
+      openai: 'OpenAI, clé d’API',
+      gemini: 'Google, clé d’API',
+      copilot: 'Votre abonnement, par sa CLI',
+      local: 'LM Studio, Ollama…',
+    },
+    model: 'Modèle',
+    modelDesc:
+      'Prix par million de jetons (entrée / sortie), facturés par le fournisseur sur votre compte. Une explication en utilise quelques milliers, une analyse quelques dizaines de milliers.',
+    modelHints: {
+      fast: 'Le plus rapide et le moins cher',
+      balanced: 'Rapide et plus fin',
+      capable: 'Le plus capable',
+    },
+    key: 'Clé d’API',
+    keyDesc: 'Rangée dans le trousseau du système, jamais dans un fichier.',
+    keyNotes: {
+      anthropic: 'Clé de l’API Claude, créée dans la console d’Anthropic et facturée à l’usage.',
+      openai:
+        'Clé de l’API d’OpenAI, facturée à l’usage : un abonnement ChatGPT ne la fournit pas.',
+      gemini:
+        'Clé de l’API Gemini, créée dans Google AI Studio. Prix de lancement : Google les relève fin 2026 (Flash et Argon).',
+    },
+    keySaved: 'Clé enregistrée dans le trousseau',
+    createKey: 'Créer une clé',
+    save: 'Enregistrer',
+    verify: 'Vérifier',
+    remove: 'Supprimer la clé',
+    verified: 'Clé valide',
+    saved: 'Clé enregistrée',
+    removed: 'Clé supprimée',
+    local: {
+      server: 'Serveur',
+      serverDesc:
+        'Logiciel qui fait tourner le modèle sur votre machine. Démarrez son serveur local (LM Studio : onglet Developer › Start Server ; Ollama : lancé avec l’application).',
+      custom: 'Autre (adresse à saisir)',
+      url: 'Adresse de l’API',
+      checking: 'Connexion au serveur…',
+      reachable: {
+        one: 'Serveur joignable : {count} modèle disponible',
+        other: 'Serveur joignable : {count} modèles disponibles',
+      },
+      connected: {
+        one: 'Serveur local joignable : {count} modèle',
+        other: 'Serveur local joignable : {count} modèles',
+      },
+      test: 'Tester',
+      download: 'Télécharger {name}',
+      modelDesc: 'Modèle téléchargé sur le serveur, à choisir dans la liste ou à saisir.',
+      modelPlaceholder: 'Choisissez un modèle',
+      noModels:
+        'Aucun modèle sur ce serveur : téléchargez-en un (par exemple Qwen3 ou Gemma 3), puis cliquez sur « Tester ».',
+      unknownModel:
+        'Ce modèle n’est pas proposé par le serveur : choisissez-en un dans la liste (ou chargez-le dans le serveur).',
+      note: 'Rien ne quitte votre machine et aucune clé n’est nécessaire. Un modèle local est plus lent et moins précis qu’un modèle en ligne : Loginu lui envoie moins d’évènements, et une fenêtre de contexte d’au moins 8 000 jetons (réglage du serveur) est conseillée.',
+    },
+    copilot: {
+      cli: 'GitHub Copilot CLI',
+      detecting: 'Recherche de la CLI…',
+      installed: 'Version {version} installée : Loginu la lance pour chaque demande.',
+      missing: 'Introuvable : installez-la, puis cliquez sur « Rechercher ».',
+      install: 'Installer',
+      detect: 'Rechercher',
+      login: 'Connexion',
+      loginDesc:
+        'Avec votre compte GitHub et son abonnement Copilot (personnel ou d’entreprise) : Loginu ne voit aucun jeton. Une session de GitHub CLI (gh) convient aussi.',
+      loginButton: 'Se connecter',
+      loggingIn: 'Autorisez l’accès dans le navigateur…',
+      loggedIn: 'GitHub Copilot CLI connectée',
+      modelDesc:
+        '« auto » laisse Copilot choisir ; sinon, un modèle de votre abonnement (la commande /model de la CLI les liste).',
+      note: 'Chaque demande compte dans l’usage de votre abonnement Copilot. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur votre machine.',
+    },
+    privacy: {
+      title: 'Ce qui est envoyé',
+      hint: 'Seulement ce que la demande utilise : l’évènement et les 10 qui le précèdent (explication), les noms des colonnes et quelques valeurs fréquentes (recherche), les lignes choisies ou les erreurs de la vue, 400 au plus (analyse). Jamais un fichier entier.',
+      redact: 'Masquer les secrets',
+      redactDesc:
+        'Mots de passe, jetons, clés d’API, chaînes de connexion, clés privées et adresses e-mail sont remplacés par « •••••• » avant l’envoi.',
+    },
+    demo: {
+      explain:
+        'Évènement de démonstration : `{line}`. Dans l’application, le modèle choisi explique ce qu’il signifie, d’après ses colonnes et les {count} évènements qui le précèdent dans {source}.\n\n- Les pistes proposées sont à vérifier dans vos logs.\n- Rien n’a été envoyé : cette démonstration fonctionne sans fournisseur.',
+      explainError:
+        'L’erreur `{line}` indique qu’une opération a échoué dans {source}. Explication de démonstration : la vraie est rédigée par le modèle choisi d’après l’évènement et les {count} qui le précèdent.\n\n- Cherchez la première occurrence de ce message (filtre « Message contient »).\n- Regardez les avertissements juste avant : ils annoncent souvent la cause.\n- Vérifiez la dépendance citée (base, service, fichier) et sa configuration.',
+      filters: 'Filtres de démonstration, déduits de quelques mots de votre description',
+      noFilters:
+        'Démonstration : essayez par exemple « les erreurs contenant timeout depuis 30 min »',
+      summary:
+        '### Résumé\n{count} évènements analysés (démonstration : la vraie analyse est rédigée par le modèle choisi).\n\n### Chronologie\n- Premier : `{first}`\n- Dernier : `{last}`\n\n### Cause probable\nLes évènements se répètent sur une courte période : une dépendance (base, service distant) ne répond plus.\n\n### Pistes\n- Filtrez sur le message le plus fréquent pour mesurer l’ampleur.\n- Comparez avec les avertissements des minutes précédentes.',
+      answer:
+        'Réponse de démonstration à « {question} » : dans l’application, le modèle choisi répond d’après les évènements analysés.',
+    },
+  },
+
+  ai: {
+    stop: 'Arrêter',
+    again: 'Recommencer',
+    setup:
+      'Les aides IA ne sont pas encore configurées (fournisseur et clé d’API, ou modèle local).',
+    openSettings: 'Ouvrir Réglages › IA',
+    explain: {
+      button: 'Expliquer',
+      hint: 'Expliquer cet évènement avec l’IA : ce qu’il signifie, sa cause probable, quoi vérifier',
+      title: 'Explication de l’IA',
+      writing: 'Lecture de l’évènement…',
+      note: 'L’évènement, ses colonnes et les 10 évènements qui le précèdent (secrets masqués) ont été envoyés au modèle choisi. Ses pistes sont à vérifier.',
+    },
+    menu: {
+      title: 'Aides IA ({shortcut})',
+      heading: 'Aides IA',
+      errors: 'Analyser les erreurs de la vue',
+      selection: {
+        one: 'Analyser la ligne sélectionnée',
+        other: 'Analyser les {count} lignes sélectionnées',
+      },
+      noSelection: 'Analyser la sélection (sélectionnez des lignes)',
+      settings: 'Réglages de l’IA',
+    },
+    search: {
+      label: 'Que cherchez-vous ?',
+      placeholder:
+        'Ex. : les erreurs de PaymentService depuis 9 h, sauf les timeouts — ou : les requêtes de plus de 2 s',
+      submit: 'Proposer des filtres',
+      running: 'Traduction en filtres…',
+      note: 'Entrée pour envoyer',
+      replaces: 'Remplace les niveaux et la période choisis',
+      apply: 'Appliquer',
+      discard: 'Annuler',
+      none: 'Aucun filtre ne correspond à cette recherche : reformulez-la.',
+      invalid: 'Filtres proposés invalides, même après une seconde demande : {error}',
+    },
+    selection: {
+      analyze: 'Analyser',
+    },
+    analysis: {
+      title: 'Analyses IA',
+      none: 'Aucune analyse. Sélectionnez des lignes, puis menu IA › « Analyser la sélection » (ou « Analyser les erreurs ») : les analyses sont gardées ici.',
+      history: 'Analyses précédentes',
+      short: { selection: 'Sélection', errors: 'Erreurs' },
+      count: '{count} évènements',
+      remove: 'Supprimer cette analyse',
+      archived:
+        'Analyse ancienne : ses lignes ne sont plus gardées. Relancez une analyse pour poser de nouvelles questions.',
+      heading: {
+        selection: 'Analyse de la sélection',
+        errors: 'Analyse des erreurs de la vue',
+      },
+      subtitle: '{view} · {count} évènements, {sent} envoyés au modèle',
+      reading: 'Lecture de {sent} évènements…',
+      ask: 'Demander',
+      askPlaceholder: 'Une question sur ces évènements ? Ex. : quel service a lâché en premier ?',
+      again: 'Refaire l’analyse',
+      copy: 'Copier l’analyse',
+      copied: 'Analyse copiée',
+      note: 'Une ligne par évènement (heure, niveau, source, message), secrets masqués, envoyée au modèle choisi. Ses conclusions sont à vérifier.',
+      empty: {
+        selection: 'Aucune ligne sélectionnée',
+        errors: 'Aucune erreur ni aucun avertissement dans la vue filtrée',
+      },
+    },
+  },
+
   errors: {
     sqlUnavailable:
       'L’exécution des requêtes SQL se fait depuis l’application de bureau (compagnon .NET du poste).',
@@ -1045,6 +1246,25 @@ export const fr = {
       'Activez la réception HTTP (Réglages → Réception réseau) : les données .NET y arrivent',
     profilerUnavailable:
       'Le profileur .NET se lance depuis l’application de bureau, ou en ligne de commande sur le serveur',
+    aiDisabled: 'Fonctions IA désactivées sur ce poste ({subject})',
+    aiKeyMissing: 'Aucune clé d’API enregistrée pour {subject} : ajoutez-la dans Réglages › IA',
+    aiKeystore:
+      'Trousseau du système inaccessible : la clé d’API ne peut être ni lue ni enregistrée',
+    aiKeyRejected: 'Clé d’API refusée par {subject} : vérifiez-la dans Réglages › IA',
+    aiBusy:
+      '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant',
+    aiRefused: 'Le modèle a refusé de répondre ({subject})',
+    aiProvider: 'Réponse inattendue de {subject}',
+    aiNetwork: '{subject} injoignable : vérifiez la connexion à Internet ou le proxy',
+    aiTimeout: 'Pas de réponse de {subject} dans le délai',
+    aiServerUnreachable:
+      'Serveur de modèles local injoignable ({subject}) : est-il démarré ? (Réglages › IA)',
+    aiModelMissing: 'Modèle « {subject} » absent du serveur local : téléchargez-le ou chargez-le',
+    aiContextExceeded:
+      'Demande trop longue pour le modèle local ({subject}) : augmentez sa fenêtre de contexte, ou sélectionnez moins de lignes',
+    copilotMissing: 'GitHub Copilot CLI introuvable : installez-la (Réglages › IA)',
+    copilotLogin:
+      'GitHub Copilot CLI n’est pas connectée : cliquez sur « Se connecter » (Réglages › IA)',
     unknown: 'Erreur inattendue',
     withDetail: '{message} : {detail}',
   },

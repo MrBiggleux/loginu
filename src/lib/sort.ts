@@ -1,6 +1,6 @@
 // Tri de la grille : sens, colonne affichée, rangs des lignes ajoutées en mode suivi.
 // Fonctions pures, testées à part (`sort.test.ts`). Le tri lui-même est fait par le moteur
-// (`crates/loggy-core/src/sort.rs`).
+// (`crates/loginu-core/src/sort.rs`).
 
 import type { SortSpec } from './types';
 

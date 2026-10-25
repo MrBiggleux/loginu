@@ -11,6 +11,7 @@ import {
   resolvePath,
   snapshot,
   WORKSPACE_EXTENSION,
+  workspaceExtensionOf,
   type WorkspaceFile,
 } from '../lib/workspaceFile';
 import { useRecent } from './recent';
@@ -32,7 +33,7 @@ export const useWorkspace = create<WorkspaceState>()(
   }),
 );
 
-export const isWorkspacePath = (path: string) => path.toLowerCase().endsWith(WORKSPACE_EXTENSION);
+export const isWorkspacePath = (path: string) => workspaceExtensionOf(path) !== undefined;
 
 const current = () => {
   const { tabs, tabGroups, activeId } = useViews.getState();

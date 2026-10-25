@@ -1,18 +1,12 @@
 import { Filter, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useLocale, useT, type Translate } from '../i18n';
+import { useLocale, useT } from '../i18n';
 import { backend } from '../lib/backend';
 import { formatCount } from '../lib/text';
-import { columnLabel, opLabel } from '../lib/labels';
-import { describeTimeWindow, TIME_GROUP } from '../lib/timeWindow';
-import {
-  LINE_COLUMN,
-  RAW_COLUMN,
-  type ColumnFilter,
-  type FilterOp,
-  type ValueCount,
-} from '../lib/types';
+import { columnLabel, describeFilter, opLabel } from '../lib/labels';
+import { LINE_COLUMN, RAW_COLUMN, type FilterOp, type ValueCount } from '../lib/types';
 import { useViews, type ViewTab } from '../store/views';
+import { Select } from './Select';
 import { Popover } from './Popover';
 
 /** Les puces de niveau de la barre d'outils représentent déjà leur filtre. */
@@ -32,49 +26,6 @@ const FILTER_OPS: FilterOp[] = [
   'empty',
   'notEmpty',
 ];
-
-/** Valeurs listées en entier dans un chip ; au-delà, « a, b, c +12 » (liste complète au survol). */
-const SHOWN_VALUES = 3;
-
-/**
- * Libellé d'un filtre, calculé à l'affichage (il suit la langue choisie). Les filtres
- * créés par l'interface (fenêtre de temps, sources ou formats masqués) ont un libellé
- * dédié, déduit de leur groupe. Le libellé reste court : la liste complète des valeurs
- * est dans l'info-bulle du chip.
- */
-function describe(filter: ColumnFilter, all: ColumnFilter[], t: Translate, locale: string) {
-  const count = filter.values.length;
-  const values =
-    count > SHOWN_VALUES
-      ? t('filters.moreValues', {
-          values: filter.values.slice(0, SHOWN_VALUES).join(', '),
-          count: count - SHOWN_VALUES,
-        })
-      : filter.values.join(', ');
-  switch (filter.group) {
-    case TIME_GROUP:
-      return describeTimeWindow(
-        all.filter((f) => f.group === TIME_GROUP),
-        t,
-        locale,
-      );
-    case 'levels':
-      return t('filters.levels', { values });
-    // Les noms de fichiers sont longs : au-delà d'un, seul leur nombre est affiché.
-    case 'sources':
-      return t('filters.hiddenSources', { values, count });
-    case 'parsers':
-      return t('filters.hiddenParsers', { values, count });
-    case 'correlation':
-      return t('filters.correlation', { value: filter.value });
-  }
-  const value = ['in', 'notIn'].includes(filter.op)
-    ? values
-    : ['empty', 'notEmpty'].includes(filter.op)
-      ? ''
-      : `« ${filter.value} »`;
-  return `${columnLabel(filter.column, t)} ${opLabel(filter.op, t)} ${value}`.trim();
-}
 
 export function FilterBar({ tab }: { tab: ViewTab }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -104,7 +55,7 @@ export function FilterBar({ tab }: { tab: ViewTab }) {
             onClick={() => toggleFilter(tab.id, f.id)}
             title={[...(f.values.length > 1 ? f.values : []), t('filters.toggle')].join('\n')}
           >
-            {describe(f, tab.query.filters, t, locale)}
+            {describeFilter(f, tab.query.filters, t, locale)}
           </span>
           <button
             className="remove"
@@ -198,33 +149,28 @@ export function FilterEditor({ tab, anchor, column: initialColumn, onClose }: Ed
       <h4>{t('filters.newFilter')}</h4>
       <div className="form-row">
         <label>{t('common.column')}</label>
-        <select
-          className="select"
+        <Select
+          aria-label={t('common.column')}
           value={column}
-          onChange={(e) => {
-            setColumn(e.target.value);
+          onChange={(name) => {
+            setColumn(name);
             setSearch('');
             setValues(new Set());
           }}
-        >
-          {tab.columns.map((c) => (
-            <option key={c.name} value={c.name}>
-              {columnLabel(c.name, t)}
-            </option>
-          ))}
-          <option value={RAW_COLUMN}>{columnLabel(RAW_COLUMN, t)}</option>
-          <option value={LINE_COLUMN}>{columnLabel(LINE_COLUMN, t)}</option>
-        </select>
+          options={[...tab.columns.map((c) => c.name), RAW_COLUMN, LINE_COLUMN].map((name) => ({
+            value: name,
+            label: columnLabel(name, t),
+          }))}
+        />
       </div>
       <div className="form-row">
         <label>{t('common.condition')}</label>
-        <select className="select" value={op} onChange={(e) => setOp(e.target.value as FilterOp)}>
-          {FILTER_OPS.map((key) => (
-            <option key={key} value={key}>
-              {opLabel(key, t)}
-            </option>
-          ))}
-        </select>
+        <Select<FilterOp>
+          aria-label={t('common.condition')}
+          value={op}
+          onChange={setOp}
+          options={FILTER_OPS.map((key) => ({ value: key, label: opLabel(key, t) }))}
+        />
       </div>
       {needsList && !listable ? (
         <p className="field-label">{t('filters.noList')}</p>

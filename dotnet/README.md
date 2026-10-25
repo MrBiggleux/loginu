@@ -2,23 +2,23 @@
 
 Outils et bibliothèques .NET qui envoient à Loginu ce que les fichiers de log ne disent pas.
 
-| Projet                                                           | Rôle                                                                         |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [`src/Loggy.Profiler`](src/Loggy.Profiler)                       | `loggy-dotnet` : profileur en direct (EventPipe), `run`, `env`, `ef6`, `sql` |
-| [`src/Loggy.StartupHook`](src/Loggy.StartupHook)                 | Startup hook : requêtes EF Core et EF6 d'une application, sans son code      |
-| [`src/Loggy.EntityFrameworkCore`](src/Loggy.EntityFrameworkCore) | Requêtes SQL d'EF Core envoyées à Loginu (intercepteur)                      |
-| [`src/Loggy.EntityFramework6`](src/Loggy.EntityFramework6)       | Requêtes SQL d'EF6 (.NET Framework 4.6.2 et plus, et .NET)                   |
-| [`src/Loggy.Sql`](src/Loggy.Sql)                                 | Cœur commun (sans dépendance) : évènement SQL, masquage, envoi               |
+| Projet                                                             | Rôle                                                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| [`src/Loginu.Profiler`](src/Loginu.Profiler)                       | `loginu-dotnet` : profileur en direct (EventPipe), `run`, `env`, `ef6`, `sql` |
+| [`src/Loginu.StartupHook`](src/Loginu.StartupHook)                 | Startup hook : requêtes EF Core et EF6 d'une application, sans son code       |
+| [`src/Loginu.EntityFrameworkCore`](src/Loginu.EntityFrameworkCore) | Requêtes SQL d'EF Core envoyées à Loginu (intercepteur)                       |
+| [`src/Loginu.EntityFramework6`](src/Loginu.EntityFramework6)       | Requêtes SQL d'EF6 (.NET Framework 4.6.2 et plus, et .NET)                    |
+| [`src/Loginu.Sql`](src/Loginu.Sql)                                 | Cœur commun (sans dépendance) : évènement SQL, masquage, envoi                |
 
 Le compagnon est livré avec l'application de bureau (ressources `dotnet/`) : la machine n'a
 besoin que du runtime .NET 8 ou plus, et Loginu exécute lui-même ses commandes (assistant
 **Application .NET**, profileur). Pour le développement : SDK .NET 8. Vérifications :
 
 ```bash
-dotnet test dotnet/Loggy.sln
+dotnet test dotnet/Loginu.sln
 ```
 
-## `loggy-dotnet` : profileur CPU en direct
+## `loginu-dotnet` : profileur CPU en direct
 
 S'attache à un processus .NET Core 3 et plus par son port de diagnostic (même utilisateur, sans
 droits d'administrateur), active l'échantillonnage (`Microsoft-DotNETCore-SampleProfiler` :
@@ -26,13 +26,13 @@ la pile de chaque thread environ toutes les millisecondes) et envoie les piles �
 HTTP de Loginu (`POST /ingest/{source}`), où le panneau **Profil** en montre le flame graph.
 
 ```bash
-dotnet pack dotnet/src/Loggy.Profiler -c Release
-dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg
+dotnet pack dotnet/src/Loginu.Profiler -c Release
+dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg
 
-loggy-dotnet ps                                   # processus .NET de l'utilisateur
-loggy-dotnet profile --pid 1234                   # vers Loginu (http://localhost:5341)
-loggy-dotnet profile --pid 1234 --loggy http://srv-logs:5341 --token …
-loggy-dotnet profile --pid 1234 --output profil.jsonl --duration 30
+loginu-dotnet ps                                   # processus .NET de l'utilisateur
+loginu-dotnet profile --pid 1234                   # vers Loginu (http://localhost:5341)
+loginu-dotnet profile --pid 1234 --loginu http://srv-logs:5341 --token …
+loginu-dotnet profile --pid 1234 --output profil.jsonl --duration 30
 ```
 
 Dans l'application de bureau : panneau **Profil** (ou « Flux reçus ») → **Profiler .NET**, avec
@@ -62,48 +62,48 @@ Successeur moderne d'[EFlogger](https://github.com/Diaver/EFlogger) : chaque com
 origine (requête LINQ, `SaveChanges`…) et activité en cours (`traceId`, `spanId`) — envoyé à
 Loginu en arrière-plan. Trois façons de le brancher, de la plus simple à la plus explicite.
 
-### 1. Sans code : `loggy-dotnet run` (.NET 6 et plus)
+### 1. Sans code : `loginu-dotnet run` (.NET 6 et plus)
 
 ```bash
-loggy-dotnet run src/Acme.Api                      # projet (dotnet run) : requêtes → sql-Acme.Api
-loggy-dotnet run bin/Release/net8.0/Acme.Api.dll --console --profile -- --urls http://localhost:5000
+loginu-dotnet run src/Acme.Api                      # projet (dotnet run) : requêtes → sql-Acme.Api
+loginu-dotnet run bin/Release/net8.0/Acme.Api.dll --console --profile -- --urls http://localhost:5000
 ```
 
 L'application démarre avec le startup hook de Loginu (`DOTNET_STARTUP_HOOKS`) : il écoute le
 DiagnosticListener d'EF Core (toutes versions, sans référence à EF Core) et installe
 l'intercepteur d'EF6 au chargement d'EF6. `--console` envoie aussi la sortie console
 (`console-<application>`, messages multi-lignes de la console ASP.NET Core regroupés, niveau
-de `info:`/`warn:`/`fail:`) ; `--profile` le profil CPU. Arrêter loggy-dotnet arrête
+de `info:`/`warn:`/`fail:`) ; `--profile` le profil CPU. Arrêter loginu-dotnet arrête
 l'application. Dans l'application de bureau : **Application .NET** → **Lancer**.
 
-### 2. Application lancée ailleurs : `loggy-dotnet env`
+### 2. Application lancée ailleurs : `loginu-dotnet env`
 
 ```bash
-loggy-dotnet env --shell powershell        # ou cmd, bash, json, launchSettings
+loginu-dotnet env --shell powershell        # ou cmd, bash, json, launchSettings
 ```
 
 Les variables à poser (Visual Studio, IIS, service Windows, conteneur) : `DOTNET_STARTUP_HOOKS`
-(chemin du hook livré) et `LOGGY_URL` ; `launchSettings` donne l'extrait
+(chemin du hook livré) et `LOGINU_URL` ; `launchSettings` donne l'extrait
 `"environmentVariables"` d'un profil de lancement de Visual Studio.
 
-### 3. .NET Framework (EF6) : `loggy-dotnet ef6 install`
+### 3. .NET Framework (EF6) : `loginu-dotnet ef6 install`
 
 ```bash
-loggy-dotnet ef6 install C:\inetpub\Acme.Legacy --dry-run   # montre les changements
-loggy-dotnet ef6 install C:\inetpub\Acme.Legacy             # site (web.config, bin\)
-loggy-dotnet ef6 install C:\Apps\Acme.Desktop.exe            # application (Acme.Desktop.exe.config)
-loggy-dotnet ef6 uninstall C:\inetpub\Acme.Legacy
+loginu-dotnet ef6 install C:\inetpub\Acme.Legacy --dry-run   # montre les changements
+loginu-dotnet ef6 install C:\inetpub\Acme.Legacy             # site (web.config, bin\)
+loginu-dotnet ef6 install C:\Apps\Acme.Desktop.exe            # application (Acme.Desktop.exe.config)
+loginu-dotnet ef6 uninstall C:\inetpub\Acme.Legacy
 ```
 
-Copie `Loggy.EntityFramework6.dll` et `Loggy.Sql.dll` — sans autre dépendance, donc sans
+Copie `Loginu.EntityFramework6.dll` et `Loginu.Sql.dll` — sans autre dépendance, donc sans
 redirection de liaison — dans le dossier des assemblies, et déclare l'intercepteur dans le
 `.config` (section `entityFramework` ajoutée si EF6 est configuré par code), après une
-sauvegarde `.loggy.bak`. `uninstall` retire l'intercepteur et les seuls fichiers copiés.
+sauvegarde `.loginu.bak`. `uninstall` retire l'intercepteur et les seuls fichiers copiés.
 
 ```xml
 <entityFramework>
   <interceptors>
-    <interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6">
+    <interceptor type="Loginu.EntityFramework6.LoginuEf6Interceptor, Loginu.EntityFramework6">
       <parameters><parameter value="http://localhost:5341" /></parameters>
     </interceptor>
   </interceptors>
@@ -116,19 +116,19 @@ sauvegarde `.loggy.bak`. `uninstall` retire l'intercepteur et les seuls fichiers
 // EF Core (.NET 8 et plus)
 builder.Services.AddDbContext<CommandesContext>(o => o
     .UseSqlServer(connectionString)
-    .AddLoggy(new Uri("http://localhost:5341")));
+    .AddLoginu(new Uri("http://localhost:5341")));
 
 // EF6 (.NET Framework 4.6.2 et plus), une fois au démarrage
-LoggyEntityFramework6.Install(new LoggySqlOptions { LoggyUrl = new Uri("http://localhost:5341") });
+LoginuEntityFramework6.Install(new LoginuSqlOptions { LoginuUrl = new Uri("http://localhost:5341") });
 ```
 
-Options (`LoggySqlOptions`, ou variables d'environnement pour les branchements sans code :
-`LOGGY_URL`, `LOGGY_TOKEN`, `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`,
-`LOGGY_SQL_VALUES=false`) :
+Options (`LoginuSqlOptions`, ou variables d'environnement pour les branchements sans code :
+`LOGINU_URL`, `LOGINU_TOKEN`, `LOGINU_SOURCE`, `LOGINU_FILE`, `LOGINU_SLOW_MS`,
+`LOGINU_SQL_VALUES=false` ; les noms `LOGGY_*` des versions ≤ 0.2 restent lus) :
 
 | Option                                          | Rôle                                                                                                   |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `LoggyUrl`, `Token`, `Source`                   | Réception HTTP de Loginu (bureau ou `loggy-server`), jeton, nom du flux (`sql-<programme>`)            |
+| `LoginuUrl`, `Token`, `Source`                  | Réception HTTP de Loginu (bureau ou `loginu-server`), jeton, nom du flux (`sql-<programme>`)           |
 | `FilePath`                                      | Fichier JSON lignes, en plus ou à la place du HTTP                                                     |
 | `SlowQueryThreshold`                            | Au-delà (500 ms), la requête est en avertissement                                                      |
 | `IncludeParameterValues`, `SensitiveParameters` | Valeurs des paramètres ; noms masqués (`password`, `token`, `key`…)                                    |
@@ -145,7 +145,7 @@ les logs). Dans le panneau Détail, la requête est mise en forme et colorée. E
 lues et la durée totale (exécution et lecture). **EF6** ne signale pas cette fermeture : la
 durée s'arrête au début du résultat, sans le nombre de lignes lues.
 
-## `loggy-dotnet sql` : exécuter une requête des logs
+## `loginu-dotnet sql` : exécuter une requête des logs
 
 Utilisé par le panneau Détail de Loginu (**Exécuter…**) : la demande arrive en JSON sur l'entrée
 standard (jamais sur la ligne de commande, mot de passe compris), le résultat sort en JSON.

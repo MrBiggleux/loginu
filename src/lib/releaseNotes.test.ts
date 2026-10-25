@@ -10,17 +10,17 @@ import {
 
 const sample = `# Changelog
 
-## [0.3.0](https://github.com/MrBiggleux/loggy/compare/v0.2.0...v0.3.0) (2026-11-02)
+## [0.3.0](https://github.com/MrBiggleux/loginu/compare/v0.2.0...v0.3.0) (2026-11-02)
 
 
 ### ✨ Nouveautés
 
-* tri des colonnes de la grille ([#60](https://github.com/MrBiggleux/loggy/issues/60)) ([abc1234](https://github.com/MrBiggleux/loggy/commit/abc1234))
-* **sql:** exécution d'une requête ([def5678](https://github.com/MrBiggleux/loggy/commit/def5678))
+* tri des colonnes de la grille ([#60](https://github.com/MrBiggleux/loginu/issues/60)) ([abc1234](https://github.com/MrBiggleux/loginu/commit/abc1234))
+* **sql:** exécution d'une requête ([def5678](https://github.com/MrBiggleux/loginu/commit/def5678))
 
 ### 🐛 Corrections
 
-* détection SQL ([0123abc](https://github.com/MrBiggleux/loggy/commit/0123abc))
+* détection SQL ([0123abc](https://github.com/MrBiggleux/loginu/commit/0123abc))
 
 ## 0.1.0 (2026-09-01)
 

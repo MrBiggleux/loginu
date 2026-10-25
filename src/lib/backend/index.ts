@@ -1,4 +1,13 @@
 import type {
+  AiChunk,
+  AiExplainRequest,
+  AiFilterRequest,
+  AiKeyedService,
+  AiPolicy,
+  AiStatus,
+  AiSummaryRequest,
+  AiText,
+  CopilotStatus,
   EntryDetail,
   ErrorMarks,
   ExportFormat,
@@ -39,7 +48,7 @@ import type {
 /**
  * Contrat entre l'interface et le moteur. Trois implémentations :
  * - `tauri`  : le vrai moteur Rust, dans l'application de bureau ;
- * - `server` : le moteur Rust du serveur Loginu (`loggy-server`), depuis un navigateur ;
+ * - `server` : le moteur Rust du serveur Loginu (`loginu-server`), depuis un navigateur ;
  * - `demo`   : une simulation en mémoire, pour développer l'interface dans un navigateur.
  */
 export interface Backend {
@@ -48,7 +57,7 @@ export interface Backend {
   pickFolder(): Promise<string | null>;
   /** Chemin d'enregistrement choisi par l'utilisateur (`null` : annulé). */
   pickSavePath(defaultName: string, kind: SaveKind): Promise<string | null>;
-  /** Espace de travail à ouvrir (`.loggy.json`), ou `null`. */
+  /** Espace de travail à ouvrir (`.loginu.json`), ou `null`. */
   pickWorkspace(): Promise<string | null>;
   readWorkspace(path: string): Promise<string>;
   writeWorkspace(path: string, content: string): Promise<void>;
@@ -72,7 +81,7 @@ export interface Backend {
   listStreams(): Promise<StreamInfo[]>;
   removeStream(name: string): Promise<boolean>;
   /**
-   * Profileur .NET en direct (application de bureau) : le compagnon `loggy-dotnet` (chemin
+   * Profileur .NET en direct (application de bureau) : le compagnon `loginu-dotnet` (chemin
    * `path`, vide : celui du PATH) liste les processus .NET et s'attache à l'un d'eux ; ses
    * piles arrivent par la réception HTTP dans le flux de la session.
    */
@@ -81,7 +90,7 @@ export interface Backend {
   profilerStop(pid: number): Promise<void>;
   profilerSessions(): Promise<ProfilerSession[]>;
   /**
-   * Application .NET lancée par Loginu avec son startup hook (`loggy-dotnet run`) : ses
+   * Application .NET lancée par Loginu avec son startup hook (`loginu-dotnet run`) : ses
    * requêtes SQL d'EF Core et d'EF6 (et sa sortie console, son profil CPU si demandés)
    * arrivent par la réception HTTP, sans modifier son code.
    */
@@ -102,7 +111,7 @@ export interface Backend {
   ): Promise<string>;
   /**
    * Requête sur une base SQL Server, PostgreSQL ou Oracle, par le compagnon
-   * (`loggy-dotnet sql`) : lignes renvoyées, lignes modifiées, durée, ou erreur du serveur.
+   * (`loginu-dotnet sql`) : lignes renvoyées, lignes modifiées, durée, ou erreur du serveur.
    */
   sqlExecute(path: string, request: SqlRequest): Promise<SqlResult>;
   /** Connexions enregistrées dans Datanuki sur ce poste (application de bureau seulement). */
@@ -180,12 +189,38 @@ export interface Backend {
   setLive(id: number, live: boolean): Promise<void>;
   setPollInterval(ms: number): Promise<void>;
   onUpdate(handler: (event: UpdateEvent) => void): Promise<() => void>;
+  /** Ouvre une page dans le navigateur (créer une clé d'API, installer un serveur local). */
+  openUrl(url: string): Promise<void>;
+
+  /* Aides IA (src-tauri/src/ai.rs) : clés dans le trousseau, jamais renvoyées ici. */
+  /** Règle du poste (`LOGINU_AI`) ; le serveur Loginu n'en propose pas (désactivées). */
+  aiPolicy(): Promise<AiPolicy>;
+  /** Clés d'API enregistrées (présence seulement). */
+  aiStatus(): Promise<AiStatus>;
+  /** Enregistre (ou, avec `null`, supprime) la clé d'API d'un fournisseur. */
+  setAiKey(provider: AiKeyedService, key: string | null): Promise<void>;
+  /** Vérifie la clé saisie, sinon celle enregistrée (liste des modèles : gratuit). */
+  aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
+  /** Modèles d'un serveur local (sert aussi de test de connexion). */
+  aiLocalModels(endpoint: string): Promise<string[]>;
+  copilotStatus(): Promise<CopilotStatus>;
+  /** Connecte GitHub Copilot CLI (autorisation dans le navigateur). */
+  copilotLogin(): Promise<void>;
+  /** Explique un évènement ; le texte arrive aussi par `onAiChunk`. */
+  aiExplain(request: AiExplainRequest, opId: string): Promise<AiText>;
+  /** Filtres (JSON) d'après une recherche décrite en langage naturel. */
+  aiFilters(request: AiFilterRequest, opId: string): Promise<AiText>;
+  /** Analyse des évènements sélectionnés, ou des erreurs de la vue. */
+  aiSummary(request: AiSummaryRequest, opId: string): Promise<AiText>;
+  /** Interrompt une demande (le texte reçu est gardé). */
+  aiCancel(opId: string): Promise<void>;
+  onAiChunk(handler: (chunk: AiChunk) => void): () => void;
   onFileDrop(handler: (paths: string[]) => void): Promise<() => void>;
 }
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-/** Interface servie par `loggy-server` : il répond à `/api/info` (le serveur de Vite non). */
+/** Interface servie par `loginu-server` : il répond à `/api/info` (le serveur de Vite non). */
 async function serverInfo() {
   if (isTauri || typeof window === 'undefined') return null;
   try {

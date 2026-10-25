@@ -115,10 +115,10 @@ se place sur la chronologie, à côté des logs de la même période ; la plupar
 
 ## Profileur .NET en direct
 
-Plutôt qu'un profil capturé puis converti, le compagnon `loggy-dotnet` profile une application
+Plutôt qu'un profil capturé puis converti, le compagnon `loginu-dotnet` profile une application
 .NET en continu : panneau **Profil** → **Profiler .NET** (réception HTTP active), ou
-`loggy-dotnet profile --pid …` en ligne de commande, vers l'application de bureau ou un
-`loggy-server`. Les piles arrivent dans un flux `profile-<processus>-<pid>`, horodatées : la
+`loginu-dotnet profile --pid …` en ligne de commande, vers l'application de bureau ou un
+`loginu-server`. Les piles arrivent dans un flux `profile-<processus>-<pid>`, horodatées : la
 chronologie et ses filtres choisissent la période du flame graph, à côté des logs et des traces
 de la même période. Voir [dotnet/README.md](../dotnet/README.md).
 

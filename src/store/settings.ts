@@ -10,6 +10,8 @@ import type { FormatRule } from '../lib/rules';
 import { SPAN_COLUMNS } from '../lib/spans';
 import { systemLanguage, type Language } from '../i18n/languages';
 import { fr } from '../i18n/locales/fr';
+import { DEFAULT_LOCAL_URL, DEFAULT_MODELS } from '../lib/assist';
+import type { AiService } from '../lib/types';
 import { orderColumns } from '../lib/columnOrder';
 import { DEFAULT_THEMES } from '../lib/themes';
 import type { SqlProvider } from '../lib/types';
@@ -112,6 +114,12 @@ export interface SettingsState {
   darkTheme: string;
   /** Couleur d'accent ; vide : celle du thème. */
   accent: string;
+  /**
+   * Contraste élevé quand le système le demande (`prefers-contrast: more`, contraste élevé de
+   * Windows, « Augmenter le contraste » de macOS) : le thème à contraste élevé de la famille
+   * affichée remplace celui choisi.
+   */
+  followSystemContrast: boolean;
   /** Coloration syntaxique du panneau Détail (JSON, piles d'appels, mots-clés). */
   syntaxHighlight: boolean;
   density: Density;
@@ -135,7 +143,7 @@ export interface SettingsState {
    */
   correlationColumns: string[];
   ingest: IngestSettings;
-  /** Compagnon `loggy-dotnet` du profileur .NET (vide : celui du PATH). */
+  /** Compagnon `loginu-dotnet` du profileur .NET (vide : celui du PATH). */
   profilerPath: string;
   /** Connexions aux bases où exécuter les requêtes SQL des logs. */
   sqlConnections: SqlConnection[];
@@ -143,6 +151,23 @@ export interface SettingsState {
   sqlConnectionId: string;
   /** Proposer aussi les connexions enregistrées dans Datanuki (lues, jamais modifiées). */
   datanukiConnections: boolean;
+  /**
+   * Fonctions IA affichées (explication d'un évènement, recherche en langage naturel,
+   * analyse d'une sélection), désactivées par défaut : rien de ce qui touche à l'IA
+   * n'apparaît tant qu'elles ne sont pas activées dans Réglages › IA.
+   */
+  aiEnabled: boolean;
+  /** Fournisseur des aides IA. */
+  aiProvider: AiService;
+  /** Modèle choisi pour chaque fournisseur (garde le choix en passant de l'un à l'autre). */
+  aiModels: Partial<Record<AiService, string>>;
+  /** Adresse de l'API du serveur de modèles local (LM Studio, Ollama…). */
+  aiLocalUrl: string;
+  /**
+   * Masquer les secrets (mots de passe, jetons, clés, chaînes de connexion, adresses
+   * e-mail) avant tout envoi au modèle (`lib/redact.ts`). Activé par défaut.
+   */
+  aiRedact: boolean;
   /** Rouvrir les onglets de la dernière session au démarrage. */
   restoreSession: boolean;
   /** Intervalle de vérification des fichiers, en millisecondes. */
@@ -236,6 +261,7 @@ export const useSettings = create<SettingsState>()(
       lightTheme: DEFAULT_THEMES.light,
       darkTheme: DEFAULT_THEMES.dark,
       accent: '',
+      followSystemContrast: true,
       syntaxHighlight: true,
       density: 'normal',
       fontSize: 13,
@@ -253,6 +279,11 @@ export const useSettings = create<SettingsState>()(
       sqlConnections: [],
       sqlConnectionId: '',
       datanukiConnections: true,
+      aiEnabled: false,
+      aiProvider: 'anthropic',
+      aiModels: { ...DEFAULT_MODELS },
+      aiLocalUrl: DEFAULT_LOCAL_URL,
+      aiRedact: true,
       correlationColumns: DEFAULT_CORRELATION_COLUMNS,
       profiles: BUILTIN_PROFILES,
       rules: DEFAULT_RULES,

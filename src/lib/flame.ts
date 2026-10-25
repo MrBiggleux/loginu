@@ -1,5 +1,5 @@
 // Profil de la vue (flame graph) : construction (moteur de démonstration, même règle que
-// `crates/loggy-core/src/flame.rs`) et mise en page du flame graph. Fonctions pures.
+// `crates/loginu-core/src/flame.rs`) et mise en page du flame graph. Fonctions pures.
 
 import type { EndpointStats, FlameNode } from './types';
 

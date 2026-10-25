@@ -18,13 +18,14 @@ export const en: HelpContent = {
     saveWorkspace: 'Save the workspace',
     saveWorkspaceAs: 'Save the workspace as…',
     focus: 'Focus mode: the event list full screen (Esc to go back)',
+    aiSearch: 'AI helpers: natural language search, analyses',
     help: 'Help',
     extra: [
       ['Select several rows', 'Shift + click, {mod} + click'],
       ['Close a menu, the help or the settings', 'Esc'],
       ['Cancel a long opening (files, workspace)', 'Esc'],
       ['Zoom in a trace waterfall', '{mod} + wheel'],
-      ['Set or remove a bookmark on the selected row', '{mod} + F2'],
+      ['Set a bookmark on the selected row', '{mod} + F2'],
       ['Next / previous bookmark', 'F2 / Shift + F2'],
       ['Drop files into the current view', 'Hold Shift while dropping'],
     ],
@@ -58,14 +59,14 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'Tabs, filters and formats are reopened at startup.',
-            '**Workspaces** ({mod} + S): a `.loggy.json` file with the sources (relative paths) and filters, to share with your team.',
+            '**Workspaces** ({mod} + S): a `.loginu.json` file with the sources (relative paths) and filters, to share with your team.',
             'The home screen lists workspaces, favorites (star) and recent files.',
           ],
         },
         { type: 'h', text: 'Panels' },
         {
           type: 'p',
-          text: 'Sources, Detail, Statistics and Trace go to the left, the right, below the grid (same width as the grid) or at the bottom of the window (full width, like in Visual Studio): drag their tab to another area, or onto the edge of another panel to stack them. A panel’s “…” menu offers the same moves.',
+          text: 'Sources, Detail, Statistics, Trace, Profile, Bookmarks and AI analyses go to the left, the right, below the grid (same width as the grid) or at the bottom of the window (full width), like in Visual Studio: drag their tab and guides appear. The arrows at the edges and the compass in the middle dock it in an area; those of a panel add it to its tabs or put it beside (above, below, left, right). Dropped in a tab strip, it goes where the marker shows. Right-click a tab to dock it elsewhere, close it, collapse its area or go back to the default layout. The cross of a group closes it, or collapses the area when it is alone there; the activity bar, on the left, reopens each panel in its place.',
         },
       ],
     },
@@ -87,7 +88,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Bookmarks' },
         {
           type: 'p',
-          text: 'Like breakpoints: **click in the line number margin** (or {mod} + F2, or right-click → “Bookmark this row”) marks a row. The **Bookmarks** panel lists them by time: click to go there, double-click to rename, a note for each; clicking the bookmark icon (or right-clicking the row) opens its color picker. **F2** and **Shift + F2** go to the next or previous bookmark in the grid. Bookmarks are kept with the tab and in workspaces. The **Errors as bookmarks** setting (alert button of the panel, or Settings › Appearance) adds the view’s errors, outlined in the margin: F2 goes from one error to the next without filtering the grid, so their context stays visible.',
+          text: 'Like breakpoints: **click in the line number margin** (or {mod} + F2, or right-click → “Bookmark this row”) marks a row; the grid only sets bookmarks, they are removed from the **Bookmarks** panel (no loss from a stray click). That panel lists them by time: click to go there, double-click to rename, a note for each, shown as a tooltip when hovering the bookmark in the margin; clicking the bookmark icon (or right-clicking the row) opens its color picker. **F2** and **Shift + F2** go to the next or previous bookmark in the grid. Bookmarks are kept with the tab and in workspaces. The **Errors as bookmarks** setting (alert button of the panel, or Settings › Appearance) adds the view’s errors, outlined in the margin: F2 goes from one error to the next without filtering the grid, so their context stays visible.',
         },
         { type: 'h', text: 'Sort' },
         {
@@ -204,26 +205,26 @@ export const en: HelpContent = {
       blocks: [
         {
           type: 'p',
-          text: '`loggy-server` is Loginu without a window: it serves the same interface in a browser, reads the server’s allowed folders and receives logs sent over the network (HTTP, UDP, syslog, OpenTelemetry).',
+          text: '`loginu-server` is Loginu without a window: it serves the same interface in a browser, reads the server’s allowed folders and receives logs sent over the network (HTTP, UDP, syslog, OpenTelemetry).',
         },
         {
           type: 'code',
           title: 'Command line',
-          code: `loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \\
-  --root /var/log --token "$LOGGY_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514`,
+          code: `loginu-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \\
+  --root /var/log --token "$LOGINU_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514`,
         },
         {
           type: 'code',
           title: 'Docker',
           code: `docker run -d -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp \\
-  -v /var/log:/logs:ro -e LOGGY_TOKEN=change-me ghcr.io/mrbiggleux/loggy-server`,
+  -v /var/log:/logs:ro -e LOGINU_TOKEN=change-me ghcr.io/mrbiggleux/loginu-server`,
         },
         {
           type: 'list',
           items: [
             '**Access**: only `--root` folders are readable; with `--token`, the interface, the API and HTTP reception require the token (`Authorization: Bearer`).',
             '**Reception**: applications send their logs and traces to the server instead of writing files (see the integration guides).',
-            'Every option has its environment variable (`LOGGY_LISTEN`, `LOGGY_ROOTS`…): `loggy-server --help`.',
+            'Every option has its environment variable (`LOGINU_LISTEN`, `LOGINU_ROOTS`…): `loginu-server --help`.',
           ],
         },
       ],
@@ -275,12 +276,62 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: 'Queries run through the Loginu .NET companion (`loggy-dotnet sql`, shipped with the application; it needs the .NET 8 runtime or later). The drivers are Microsoft’s (SqlClient), Npgsql and Oracle’s (Managed Data Access): no client to install. Passwords are saved only if you ask, in plain text in the settings of this machine; otherwise they are forgotten on exit.',
+          text: 'Queries run through the Loginu .NET companion (`loginu-dotnet sql`, shipped with the application; it needs the .NET 8 runtime or later). The drivers are Microsoft’s (SqlClient), Npgsql and Oracle’s (Managed Data Access): no client to install. Passwords are saved only if you ask, in plain text in the settings of this machine; otherwise they are forgotten on exit.',
         },
         { type: 'h', text: 'Datanuki connections' },
         {
           type: 'p',
           text: 'When **Datanuki** is installed on the computer, its SQL Server, PostgreSQL and Oracle connections are offered in the connection choice (“Datanuki connections” group) and listed in **Settings → Databases**, without typing anything again. They are read, never changed: manage them in Datanuki. Their passwords stay in the **system keyring**, only read when a query runs (macOS may ask for permission). Loginu’s own connections remain available for databases Datanuki does not know; a settings switch hides Datanuki’s.',
+        },
+      ],
+    },
+    ai: {
+      title: 'AI helpers',
+      summary:
+        'Explain an event, search in plain words and analyse a selection or the errors of a view.',
+      keywords:
+        'ai artificial intelligence claude chatgpt openai gemini copilot local model lm studio ollama explain analyse analyze summarize incident cause natural language search api key keychain masked secrets',
+      blocks: [
+        {
+          type: 'p',
+          text: 'AI helpers are **optional and off by default**: while the switch in Settings → **AI** is off, no AI button appears and nothing is sent. They use the provider of your choice: **Claude**, **ChatGPT** or **Gemini** (your API key, stored in the system keychain), **GitHub Copilot** (your subscription, through its CLI) or a **local model** (LM Studio, Ollama, Jan, llama.cpp: nothing leaves the machine).',
+        },
+        { type: 'h', text: 'Explain an event' },
+        {
+          type: 'p',
+          text: 'In the **Detail** panel, the **Explain** button sends the event, its columns and the 10 events before it. The answer streams in below the message: what the event means, its likely cause and what to check. It stays there for the session.',
+        },
+        { type: 'h', text: 'Search in plain words' },
+        {
+          type: 'steps',
+          items: [
+            'The ✨ toolbar button (or {mod} + K): describe what you are looking for, for example “PaymentService errors since 9am, except timeouts”.',
+            'The model receives the column names and a few frequent values, and suggests **filters**: levels, columns, text, time range. They are checked (existing columns, valid regular expressions) before being shown.',
+            '**Apply**: the filters join the filter bar, where each one can be turned off or removed like the others. They replace the levels and time range already chosen.',
+          ],
+        },
+        { type: 'h', text: 'Analyse a selection or the errors' },
+        {
+          type: 'list',
+          items: [
+            '**Analyse** (selection bar, below the grid): the selected lines (Shift + click, {mod} + click).',
+            '**Analyse the errors of the view** (✨ button): the errors and warnings of the filtered view.',
+            'The **AI analyses** panel gives a summary, the timeline, the likely cause and next steps; then ask your questions about the same events. Beyond 400 events, the beginning and the end are sent.',
+            'Analyses are **kept** from one session to the next: the list at the top of the panel reopens the previous ones (the last 30; questions remain possible on the 5 most recent). The bin deletes one.',
+          ],
+        },
+        { type: 'h', text: 'Privacy' },
+        {
+          type: 'list',
+          items: [
+            'Nothing is sent without an action of yours, and only what the request uses: never a whole file.',
+            '**Mask secrets** (on by default): passwords, tokens, API keys, connection strings, private keys and email addresses become `••••••` before sending.',
+            'API keys are in the system keychain (Windows, macOS, Linux), never in a file nor in the interface.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Managed computer: the `LOGINU_AI=off` environment variable disables AI helpers, `LOGINU_AI=local` only allows the local model. The Loginu server does not offer them: they belong to the desktop application.',
         },
       ],
     },
@@ -358,7 +409,7 @@ export const en: HelpContent = {
           type: 'code',
           title: 'Package Serilog.Sinks.Seq',
           code: `.WriteTo.Seq("{http}")
-// Protected Loginu server: .WriteTo.Seq("https://loggy-server", apiKey: "<token>")`,
+// Protected Loginu server: .WriteTo.Seq("https://loginu-server", apiKey: "<token>")`,
         },
         {
           type: 'tip',
@@ -465,15 +516,15 @@ activity?.SetTag("order.id", id);`,
       title: 'Live .NET profiler',
       summary:
         'Where a .NET application spends its CPU time, without changing its code or restarting it.',
-      keywords: 'profiler cpu eventpipe dotnet-trace flame graph sampling loggy-dotnet speedscope',
+      keywords: 'profiler cpu eventpipe dotnet-trace flame graph sampling loginu-dotnet speedscope',
       blocks: [
         {
           type: 'p',
-          text: 'The **loggy-dotnet** companion attaches to a .NET process (Core 3 and later) through its diagnostic port — same user, no administrator rights — and samples every thread’s stack about every millisecond. The stacks reach Loginu through HTTP reception, and the **Profile** panel shows their flame graph, next to the logs and traces of the same period.',
+          text: 'The **loginu-dotnet** companion attaches to a .NET process (Core 3 and later) through its diagnostic port — same user, no administrator rights — and samples every thread’s stack about every millisecond. The stacks reach Loginu through HTTP reception, and the **Profile** panel shows their flame graph, next to the logs and traces of the same period.',
         },
         {
           type: 'tip',
-          text: 'The companion ships with Loginu: the machine only needs the .NET 8 runtime or later. To use it elsewhere (server): `dotnet pack dotnet/src/Loggy.Profiler -c Release`, then `dotnet tool install --global loggy-dotnet --add-source dotnet/nupkg`.',
+          text: 'The companion ships with Loginu: the machine only needs the .NET 8 runtime or later. To use it elsewhere (server): `dotnet pack dotnet/src/Loginu.Profiler -c Release`, then `dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg`.',
         },
         { type: 'h', text: 'Profiling from Loginu' },
         {
@@ -486,15 +537,15 @@ activity?.SetTag("order.id", id);`,
         { type: 'h', text: 'From the command line (server)' },
         {
           type: 'code',
-          title: 'To the desktop application or a loggy-server',
-          code: 'loggy-dotnet ps\nloggy-dotnet profile --pid 1234 --loggy {http}\nloggy-dotnet profile --pid 1234 --output profile.jsonl --duration 30',
+          title: 'To the desktop application or a loginu-server',
+          code: 'loginu-dotnet ps\nloginu-dotnet profile --pid 1234 --loginu {http}\nloginu-dotnet profile --pid 1234 --output profile.jsonl --duration 30',
         },
         {
           type: 'list',
           items: [
             '`--window 2`: window length (stacks are sent at its end); `--duration 60`: automatic stop.',
             '`--waits`: also keeps waiting threads (locks, I/O, idle pool) — useful for a request’s time, misleading for CPU.',
-            '`--token` (or `LOGGY_TOKEN`): token of a protected loggy-server.',
+            '`--token` (or `LOGINU_TOKEN`): token of a protected loginu-server.',
           ],
         },
         {
@@ -531,7 +582,7 @@ activity?.SetTag("order.id", id);`,
         {
           type: 'code',
           title: 'The same commands, from the command line',
-          code: 'loggy-dotnet run src/Acme.Api --console\nloggy-dotnet run bin/Release/net8.0/Acme.Api.dll --profile -- --urls http://localhost:5000',
+          code: 'loginu-dotnet run src/Acme.Api --console\nloginu-dotnet run bin/Release/net8.0/Acme.Api.dll --profile -- --urls http://localhost:5000',
         },
         { type: 'h', text: 'Application launched elsewhere (Visual Studio, IIS, service)' },
         {
@@ -540,34 +591,34 @@ activity?.SetTag("order.id", id);`,
         },
         {
           type: 'code',
-          title: 'loggy-dotnet env --shell powershell',
-          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loginu\\dotnet\\hook\\Loggy.StartupHook.dll"\n$env:LOGGY_URL = "{http}"',
+          title: 'loginu-dotnet env --shell powershell',
+          code: '$env:DOTNET_STARTUP_HOOKS = "C:\\Program Files\\Loginu\\dotnet\\hook\\Loginu.StartupHook.dll"\n$env:LOGINU_URL = "{http}"',
         },
         { type: 'h', text: '.NET Framework (EF6, 4.6.2 and later)' },
         { type: 'action', label: 'Install in a site or application', tab: 'ef6' },
         {
           type: 'p',
-          text: 'Pick the site folder (with its `web.config`) or the application folder (`.exe`). Loginu copies `Loggy.EntityFramework6.dll` and `Loggy.Sql.dll` — no other dependency, no binding redirect — into its `bin` folder, and declares the interceptor in the `.config`, after a backup (`.loggy.bak`). **Simulate** shows the changes without modifying anything; **Remove** undoes them.',
+          text: 'Pick the site folder (with its `web.config`) or the application folder (`.exe`). Loginu copies `Loginu.EntityFramework6.dll` and `Loginu.Sql.dll` — no other dependency, no binding redirect — into its `bin` folder, and declares the interceptor in the `.config`, after a backup (`.loginu.bak`). **Simulate** shows the changes without modifying anything; **Remove** undoes them.',
         },
         {
           type: 'code',
           title: 'web.config, entityFramework section (written by Loginu)',
-          code: '<interceptors>\n  <interceptor type="Loggy.EntityFramework6.LoggyEf6Interceptor, Loggy.EntityFramework6">\n    <parameters><parameter value="{http}" /></parameters>\n  </interceptor>\n</interceptors>',
+          code: '<interceptors>\n  <interceptor type="Loginu.EntityFramework6.LoginuEf6Interceptor, Loginu.EntityFramework6">\n    <parameters><parameter value="{http}" /></parameters>\n  </interceptor>\n</interceptors>',
         },
         { type: 'h', text: 'In code (libraries)' },
         {
           type: 'p',
-          text: 'To keep the sending in code, reference **Loggy.EntityFrameworkCore** or **Loggy.EntityFramework6** (`dotnet/` folder of the project).',
+          text: 'To keep the sending in code, reference **Loginu.EntityFrameworkCore** or **Loginu.EntityFramework6** (`dotnet/` folder of the project).',
         },
         {
           type: 'code',
           title: 'EF Core (.NET 8 and later) — Program.cs',
-          code: 'builder.Services.AddDbContext<OrdersContext>(o => o\n    .UseSqlServer(connectionString)\n    .AddLoggy(new Uri("{http}")));',
+          code: 'builder.Services.AddDbContext<OrdersContext>(o => o\n    .UseSqlServer(connectionString)\n    .AddLoginu(new Uri("{http}")));',
         },
         {
           type: 'code',
           title: 'EF6 — Global.asax.cs or Main',
-          code: 'LoggyEntityFramework6.Install(new LoggySqlOptions\n{\n    LoggyUrl = new Uri("{http}"),\n    SlowQueryThreshold = TimeSpan.FromMilliseconds(300),\n});',
+          code: 'LoginuEntityFramework6.Install(new LoginuSqlOptions\n{\n    LoginuUrl = new Uri("{http}"),\n    SlowQueryThreshold = TimeSpan.FromMilliseconds(300),\n});',
         },
         {
           type: 'list',
@@ -576,7 +627,7 @@ activity?.SetTag("order.id", id);`,
             '`SensitiveParameters`: names of masked parameters (`password`, `token`, `key`… by default); `IncludeParameterValues = false` masks them all.',
             '`SlowQueryThreshold`: beyond it (500 ms by default), the query arrives as a warning; the “Slow spans and SQL queries” rule colors its duration.',
             '`Filter`: ignores queries (health checks, migrations…).',
-            'Without code (startup hook, `.config` interceptor): variables `LOGGY_URL`, `LOGGY_TOKEN`, `LOGGY_SOURCE`, `LOGGY_FILE`, `LOGGY_SLOW_MS`, `LOGGY_SQL_VALUES=false`.',
+            'Without code (startup hook, `.config` interceptor): variables `LOGINU_URL`, `LOGINU_TOKEN`, `LOGINU_SOURCE`, `LOGINU_FILE`, `LOGINU_SLOW_MS`, `LOGINU_SQL_VALUES=false`.',
           ],
         },
         {
@@ -613,7 +664,7 @@ activity?.SetTag("order.id", id);`,
         {
           type: 'code',
           title: 'nlog.config — NLog 6: NLog.Targets.Network package',
-          code: `<target xsi:type="Network" name="loggy" address="udp://127.0.0.1:{udpPort}"
+          code: `<target xsi:type="Network" name="loginu" address="udp://127.0.0.1:{udpPort}"
         layout="\${log4jxmlevent:includeEventProperties=true}" />`,
         },
         {
@@ -724,14 +775,14 @@ logging.getLogger().addHandler(handler)`,
         },
         {
           type: 'code',
-          title: '/etc/rsyslog.d/loggy.conf — @@ for TCP, @ for UDP',
+          title: '/etc/rsyslog.d/loginu.conf — @@ for TCP, @ for UDP',
           code: `*.* @@{host}:{syslogPort};RSYSLOG_SyslogProtocol23Format`,
         },
         {
           type: 'code',
           title: 'syslog-ng',
-          code: `destination d_loggy { network("{host}" port({syslogPort}) transport("tcp") flags(syslog-protocol)); };
-log { source(s_src); destination(d_loggy); };`,
+          code: `destination d_loginu { network("{host}" port({syslogPort}) transport("tcp") flags(syslog-protocol)); };
+log { source(s_src); destination(d_loginu); };`,
         },
         {
           type: 'code',
@@ -788,7 +839,7 @@ log { source(s_src); destination(d_loggy); };`,
         },
         {
           type: 'p',
-          text: 'Follow the folder (pattern `*.log`, recursive) so new containers are added on their own. On a server, run `loggy-server` with `--root /var/lib/docker/containers` or `--root /var/log/pods`.',
+          text: 'Follow the folder (pattern `*.log`, recursive) so new containers are added on their own. On a server, run `loginu-server` with `--root /var/lib/docker/containers` or `--root /var/log/pods`.',
         },
         {
           type: 'tip',
@@ -822,7 +873,7 @@ log { source(s_src); destination(d_loggy); };`,
         },
         {
           type: 'tip',
-          text: 'To follow a Windows server without logging into it, install `loggy-server` there with `--root` on the log folders, then open its web interface.',
+          text: 'To follow a Windows server without logging into it, install `loginu-server` there with `--root` on the log folders, then open its web interface.',
         },
       ],
     },
@@ -891,7 +942,7 @@ log { source(s_src); destination(d_loggy); };`,
       {
         icon: 'panels',
         title: 'Panels your way',
-        text: 'Detail, Sources, Statistics, Trace and Profile go left, right, under the grid or at the bottom of the window: drag their tab. Their size has no limit, the grid just keeps enough room to stay readable.',
+        text: 'Detail, Sources, Statistics, Trace and Profile go left, right, under the grid or at the bottom of the window: drag their tab, guides show where it will go. Their size has no limit, the grid just keeps enough room to stay readable.',
       },
       {
         icon: 'sql',

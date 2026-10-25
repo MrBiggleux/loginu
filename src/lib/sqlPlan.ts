@@ -1,6 +1,6 @@
 // Plans d'exécution SQL (Explain) : arbre, part propre de chaque nœud, nœud le plus coûteux,
 // estimations très éloignées de la réalité. Fonctions pures, testées à part
-// (`sqlPlan.test.ts`). Les plans sont lus par le compagnon (`loggy-dotnet sql`).
+// (`sqlPlan.test.ts`). Les plans sont lus par le compagnon (`loginu-dotnet sql`).
 
 import type { ExecutionPlan, PlanNode } from './types';
 

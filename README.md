@@ -15,8 +15,8 @@
 </sub></p>
 
 <p align="center">
-  <a href="https://github.com/MrBiggleux/loggy/actions/workflows/ci.yml"><img src="https://github.com/MrBiggleux/loggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/MrBiggleux/loggy/releases"><img src="https://img.shields.io/github/v/release/MrBiggleux/loggy?include_prereleases&label=version" alt="Version" /></a>
+  <a href="https://github.com/MrBiggleux/loginu/actions/workflows/ci.yml"><img src="https://github.com/MrBiggleux/loginu/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/MrBiggleux/loginu/releases"><img src="https://img.shields.io/github/v/release/MrBiggleux/loginu?include_prereleases&label=version" alt="Version" /></a>
 </p>
 
 ---
@@ -123,19 +123,19 @@
   filtres de la vue : flame graph (zoom, recherche, couleurs par type ou par service), arbre
   d'appels (temps total, temps propre, p95) et statistiques par endpoint (moyenne, p50, p95,
   erreurs, requêtes les plus lentes). Voir [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
-- **Profileur .NET en direct** : le compagnon `loggy-dotnet` ([dotnet/](dotnet/README.md))
+- **Profileur .NET en direct** : le compagnon `loginu-dotnet` ([dotnet/](dotnet/README.md))
   s'attache à une application .NET sans la redémarrer (EventPipe, sans droits
   d'administrateur) et envoie ses piles d'appels à Loginu ; le panneau Profil en montre le flame
   graph, à côté des logs et des traces de la même période. Lancé depuis Loginu (**Profiler
-  .NET**) ou en ligne de commande vers un `loggy-server`.
+  .NET**) ou en ligne de commande vers un `loginu-server`.
 - **Requêtes SQL d'Entity Framework, sans modifier l'application** : l'assistant
   **Application .NET** lance une application .NET 6+ (projet, DLL ou exécutable) avec le
   startup hook livré avec Loginu — ses requêtes EF Core et EF6, sa sortie console et, au besoin,
   son profil CPU arrivent dans des flux —, donne les variables d'environnement à poser pour
   Visual Studio, IIS ou un service, et installe l'intercepteur EF6 d'une application .NET
   Framework (deux DLL sans dépendance, déclarées dans son `web.config`, avec sauvegarde). Loginu
-  exécute lui-même les commandes du compagnon `loggy-dotnet`, livré avec l'application. Dans le
-  code, les bibliothèques `Loggy.EntityFrameworkCore` et `Loggy.EntityFramework6`
+  exécute lui-même les commandes du compagnon `loginu-dotnet`, livré avec l'application. Dans le
+  code, les bibliothèques `Loginu.EntityFrameworkCore` et `Loginu.EntityFramework6`
   ([dotnet/](dotnet/README.md)) font de même. Chaque requête porte son SQL, ses paramètres
   (masquables), sa durée, ses lignes, son erreur et son `traceId` ; requêtes lentes mises en
   évidence, SQL mis en forme et coloré dans le panneau Détail.
@@ -143,11 +143,17 @@
   messages ordinaires (`Executing command: SELECT …`, paramètres d'EF Core puis requête,
   Hibernate) ; le panneau Détail la met en forme, la copie avec ou sans les valeurs de ses
   paramètres, et l'**exécute** sur SQL Server, PostgreSQL ou Oracle (connexions dans Réglages →
-  Bases de données, `loggy-dotnet sql`, pilotes managés) : paramètres préremplis, transaction
+  Bases de données, `loginu-dotnet sql`, pilotes managés) : paramètres préremplis, transaction
   annulée par défaut, résultats copiables pour un tableur.
+- **Aides IA, facultatives** (désactivées par défaut, Réglages → IA) : **expliquer** un
+  évènement (panneau Détail), **chercher en langage naturel** (« les erreurs de PaymentService
+  depuis 9 h, sauf les timeouts » → filtres vérifiés, à appliquer), **analyser** une sélection
+  ou les erreurs de la vue (résumé, chronologie, cause probable, pistes, puis questions). Avec
+  Claude, ChatGPT, Gemini (clé d'API au trousseau), GitHub Copilot (sa CLI) ou un modèle local
+  (LM Studio, Ollama) ; secrets masqués avant l'envoi. Voir [docs/AI.md](docs/AI.md).
 - **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
   groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
-  `.loggy.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
+  `.loginu.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
   espace de travail a été enregistré, l'accueil s'affiche au démarrage : d'un côté, l'ouverture
   de fichiers ou d'un dossier ; de l'autre, les espaces de travail et la dernière session, les
   favoris, puis les fichiers récents (ceux qui n'existent plus sont signalés). Une étoile met un
@@ -167,8 +173,11 @@
   atténué ; sur la ligne ou la cellule, selon une condition sur une colonne.
 - **Thèmes complets** : Loginu, Darcula et IntelliJ (JetBrains), One Dark, Nord, Solarized et
   GitHub, en clair et en sombre (surfaces, texte, niveaux, coloration syntaxique) ; mode
-  système, clair ou sombre, avec un thème de chaque famille au choix ; couleur d'accent,
-  densité, police, taille.
+  système, clair ou sombre, avec un thème de chaque famille au choix ; couleur d'accent
+  (par défaut la sarcelle de l'icône), densité, police, taille.
+- **Contraste élevé** (accessibilité) : un thème clair et un thème sombre aux contrastes
+  WCAG AAA (texte, niveaux, coloration syntaxique), bordures et focus clavier marqués ; choisis
+  aussi d'eux-mêmes quand Windows ou macOS demande plus de contraste (réglage désactivable).
 - **Coloration syntaxique** du panneau Détail : JSON, piles d'appels .NET, Java, JavaScript et
   Python (cadres des bibliothèques atténués, méthodes de l'application en évidence),
   exceptions, niveaux, dates, GUID, nombres, chemins et URL — une passe linéaire, bornée, sans
@@ -185,32 +194,32 @@
 ## Installation
 
 Téléchargez l'installateur de votre système dans les
-[releases](https://github.com/MrBiggleux/loggy/releases) (`.msi`/`.exe`, `.dmg`, `.deb`/`.rpm`/`.AppImage`).
+[releases](https://github.com/MrBiggleux/loginu/releases) (`.msi`/`.exe`, `.dmg`, `.deb`/`.rpm`/`.AppImage`).
 
 > Les binaires ne sont pas encore signés : Windows SmartScreen et macOS Gatekeeper afficheront
 > un avertissement à la première ouverture.
 
 ## Serveur Loginu (interface web)
 
-`loggy-server` publie Loginu sur un serveur (VM, conteneur) : l'équipe le consulte depuis un
+`loginu-server` publie Loginu sur un serveur (VM, conteneur) : l'équipe le consulte depuis un
 navigateur, sans installer l'application. Il lit les fichiers des dossiers autorisés, reçoit
 les logs envoyés par les applications (mêmes points d'entrée que l'application de bureau) et
 pousse les nouvelles lignes en direct.
 
 ```bash
 # HTTP sur un port choisi, fichiers de /var/log, accès protégé par un jeton
-loggy-server --listen 0.0.0.0:8080 --root /var/log --token "$LOGGY_TOKEN"
+loginu-server --listen 0.0.0.0:8080 --root /var/log --token "$LOGINU_TOKEN"
 
 # HTTPS (certificat et clé PEM), réception UDP log4j XML et syslog (UDP et TCP) en plus
-loggy-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \
-  --root /var/log --token "$LOGGY_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514
+loginu-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \
+  --root /var/log --token "$LOGINU_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514
 
 # Docker : les logs à lire sont montés dans /logs ; syslog reçu sur 5514, publié sur 514
 docker run -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp -v /var/log:/logs:ro \
-  -e LOGGY_TOKEN=… ghcr.io/mrbiggleux/loggy-server
+  -e LOGINU_TOKEN=… ghcr.io/mrbiggleux/loginu-server
 
-# Côté serveurs Linux (rsyslog, /etc/rsyslog.d/loggy.conf) : @@ en TCP, @ en UDP
-*.* @@serveur-loggy:514
+# Côté serveurs Linux (rsyslog, /etc/rsyslog.d/loginu.conf) : @@ en TCP, @ en UDP
+*.* @@serveur-loginu:514
 ```
 
 - **Écoute** : `--listen adresse:port` (`127.0.0.1:8080` par défaut) ; HTTPS avec
@@ -225,9 +234,15 @@ docker run -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp -v /var/log:/logs:ro \
 - **Syslog** : `--syslog adresse:port` écoute en UDP et en TCP (découpage RFC 6587 :
   comptage d'octets ou fin de ligne). Un port inférieur à 1024 (514) demande des droits
   d'administrateur hors conteneur.
-- Chaque option a sa variable d'environnement (`LOGGY_LISTEN`, `LOGGY_ROOTS`, `LOGGY_TOKEN`…) :
-  `loggy-server --help`. Les archives par système (exécutable + interface) sont attachées aux
+- Chaque option a sa variable d'environnement (`LOGINU_LISTEN`, `LOGINU_ROOTS`, `LOGINU_TOKEN`…) :
+  `loginu-server --help`. Les archives par système (exécutable + interface) sont attachées aux
   releases.
+- **Venant de Loggy (≤ 0.2)** : tout porte désormais le nom Loginu (`loginu-server`,
+  `loginu-dotnet`, `LOGINU_*`, `.loginu.json`, `Loginu.*` en .NET). Les anciens noms restent
+  compris : variables `LOGGY_*` (le serveur signale celles à renommer), option `--loggy`,
+  espaces de travail `.loggy.json`, intercepteur EF6 installé par Loggy (remplacé par
+  `loginu-dotnet ef6 install`, retiré par `uninstall`). Réglages et données de l'application
+  sont gardés.
 
 ## Développement
 
@@ -254,13 +269,13 @@ Vérifications (exécutées aussi par la CI) :
 ```bash
 npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-dotnet test dotnet/Loggy.sln   # compagnons .NET (SDK .NET 8)
+dotnet test dotnet/Loginu.sln   # compagnons .NET (SDK .NET 8)
 ```
 
 Mesurer le moteur sur vos propres fichiers, sans interface :
 
 ```bash
-cargo run --release -p loggy-core --example inspect -- app.log iis.log events.xml
+cargo run --release -p loginu-core --example inspect -- app.log iis.log events.xml
 ```
 
 Le dossier [`samples/`](samples) contient un exemple de chaque format.
@@ -270,6 +285,7 @@ Le dossier [`samples/`](samples) contient un exemple de chaque format.
 - [Architecture](docs/ARCHITECTURE.md) : moteur Rust, couche Tauri, serveur, interface React.
 - [Organisation GitHub](docs/GITHUB.md) : issues, Projects, versions et releases.
 - [OpenTelemetry](docs/OPENTELEMETRY.md) : traces et logs des applications .NET.
+- [Aides IA](docs/AI.md) : fournisseurs, ce qui est envoyé, secrets masqués, poste géré.
 - [Astuces React](docs/REACT.md) : les notions React utilisées dans le code, pour progresser.
 - [Contribuer](CONTRIBUTING.md)
 

@@ -1,11 +1,11 @@
 # Architecture
 
 ```
-loggy/
-├── crates/loggy-core/   Moteur (Rust pur, sans Tauri) : testable et réutilisable
+loginu/
+├── crates/loginu-core/   Moteur (Rust pur, sans Tauri) : testable et réutilisable
 ├── src-tauri/           Application de bureau : commandes et surveillance des fichiers
 ├── src/                 Interface React + TypeScript (Vite)
-├── dotnet/              Compagnons .NET : loggy-dotnet (profileur EventPipe, run, env, ef6), intégrations
+├── dotnet/              Compagnons .NET : loginu-dotnet (profileur EventPipe, run, env, ef6), intégrations
 ├── samples/             Un exemple par format
 └── .github/             CI, releases, modèles d'issues
 ```
@@ -25,7 +25,7 @@ taille du fichier ne change donc rien au coût de l'affichage.
               ◀──────── "view-updated"   boucle de surveillance (polling)
 ```
 
-## Moteur (`crates/loggy-core`)
+## Moteur (`crates/loginu-core`)
 
 | Module                  | Rôle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,7 +62,7 @@ Choix techniques :
 - **Fusion** : les nouveaux évènements sont ajoutés en fin de vue s'ils sont plus récents ;
   sinon (source en retard), l'ordre est recalculé et l'interface recharge l'écran.
 
-## Réception réseau (`crates/loggy-ingest`)
+## Réception réseau (`crates/loginu-ingest`)
 
 Serveur axum + tokio, sans dépendance à Tauri (réutilisable par un serveur Loginu) :
 `POST /ingest[/{source}]` et `POST /api/events/raw` (API d'ingestion de Seq) normalisent les
@@ -82,12 +82,12 @@ devient une ligne JSON dans le flux `otel-<service.name>`, lu par le décodeur J
 `duration`, `kind`, `status`, `traceId`, `spanId`, `parentSpanId`, attributs. Voir
 [OPENTELEMETRY.md](OPENTELEMETRY.md).
 
-## Serveur Loginu (`crates/loggy-server`)
+## Serveur Loginu (`crates/loginu-server`)
 
 Binaire axum sans fenêtre : sert le build de l'interface (`dist/`), l'API `POST /api/{commande}`
-(les commandes de l'application de bureau, via `Engine::dispatch` de `loggy-core`), les mises à
+(les commandes de l'application de bureau, via `Engine::dispatch` de `loginu-core`), les mises à
 jour en Server-Sent Events (`GET /api/updates`), un navigateur de fichiers (`/api/list_dir`),
-l'export téléchargé (`/api/export`) et la réception de `loggy-ingest`. Les chemins des
+l'export téléchargé (`/api/export`) et la réception de `loginu-ingest`. Les chemins des
 arguments sont vérifiés (dossiers `--root`), un jeton protège tout sauf `/api/info`, et une
 vue que plus aucun navigateur ne maintient (`/api/keepalive`) est fermée après 3 minutes.
 HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente le contrat
@@ -96,7 +96,7 @@ HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente
 
 ## Couche Tauri (`src-tauri`)
 
-`lib.rs` expose les commandes (implémentées par `Engine`, `crates/loggy-core/src/engine.rs`) (`open_view`, `set_query`, `get_rows`, `get_entry`,
+`lib.rs` expose les commandes (implémentées par `Engine`, `crates/loginu-core/src/engine.rs`) (`open_view`, `set_query`, `get_rows`, `get_entry`,
 `position_at`, `error_marks`, `next_error`, `distinct_values`, `histogram`, `set_grouping`, `get_group_rows`, `export_view`, `selection_text`, `read_workspace`, `set_correlation`, `related`…) et lance un thread de surveillance qui appelle `View::poll()` pour chaque vue
 active et émet l'évènement `view-updated`.
 
@@ -106,13 +106,18 @@ seule, et les mots de passe dans le trousseau du système (crate `keyring`, mêm
 Datanuki). `sql_execute` complète une requête qui désigne une connexion de Datanuki (champ
 `datanuki`) : chaîne de connexion ADO.NET et mot de passe ne passent jamais par l'interface.
 
-`profiler.rs` lance le compagnon `loggy-dotnet`, livré dans les ressources (`dotnet/`, lancé par
-`dotnet loggy-dotnet.dll` ; un chemin réglé ou le PATH le remplace) :
+`assist.rs` et `ai.rs` portent les aides IA (désactivées par défaut, voir [AI.md](AI.md)) :
+fournisseurs (Claude, OpenAI, Gemini, modèle local compatible OpenAI ; GitHub Copilot par sa
+CLI, `copilot.rs`), réponses en flux (évènement `loginu://ai`), clés au trousseau
+(`keystore.rs`), règle du poste `LOGINU_AI`. Couche reprise de Gitsune et Makeneko.
+
+`profiler.rs` lance le compagnon `loginu-dotnet`, livré dans les ressources (`dotnet/`, lancé par
+`dotnet loginu-dotnet.dll` ; un chemin réglé ou le PATH le remplace) :
 
 - profileur (`profiler_processes`, `profiler_start`, `profiler_stop`, `profiler_sessions`) : il
   liste les processus .NET, s'attache à l'un d'eux et envoie ses piles à la réception HTTP ;
 - applications lancées (`dotnet_launch`, `dotnet_launch_stop`, `dotnet_launches`) :
-  `loggy-dotnet run --attached` démarre l'application avec le startup hook ; fermer son entrée
+  `loginu-dotnet run --attached` démarre l'application avec le startup hook ; fermer son entrée
   standard l'arrête, avec l'application (sous Windows comme ailleurs) ;
 - commandes ponctuelles (`dotnet_env`, `dotnet_ef6`) : leur sortie est renvoyée à l'interface.
 
@@ -122,38 +127,38 @@ fermeture. `npm run dotnet:bundle` publie le compagnon dans `src-tauri/resources
 
 ## Compagnons .NET (`dotnet/`)
 
-`Loggy.Profiler` (outil `loggy-dotnet`, .NET 8) : profileur CPU en direct par EventPipe
+`Loginu.Profiler` (outil `loginu-dotnet`, .NET 8) : profileur CPU en direct par EventPipe
 (`Microsoft.Diagnostics.NETCore.Client`), enregistré par fenêtres de 2 s dont chacune finit par
 le rundown du runtime ; TraceEvent résout les piles du `SampleProfiler` en noms de méthodes,
 cumulées par 100 ms, thread et pile (`frames`) avant l'envoi. Voir [dotnet/README.md](../dotnet/README.md).
 
-`Loggy.EntityFrameworkCore` (net8.0) et `Loggy.EntityFramework6` (net462, netstandard2.1) :
-intercepteurs de commandes, sur un cœur commun `Loggy.Sql` (net462, netstandard2.0, sans
+`Loginu.EntityFrameworkCore` (net8.0) et `Loginu.EntityFramework6` (net462, netstandard2.1) :
+intercepteurs de commandes, sur un cœur commun `Loginu.Sql` (net462, netstandard2.0, sans
 dépendance NuGet) qui construit l'évènement (paramètres masqués, activité en cours lue par
 réflexion) et l'envoie en arrière-plan (file bornée, HTTP `POST /ingest/{source}` ou fichier
 JSON lignes).
 
-`Loggy.StartupHook` (netstandard2.0) : startup hook de `loggy-dotnet run` (`DOTNET_STARTUP_HOOKS`).
+`Loginu.StartupHook` (netstandard2.0) : startup hook de `loginu-dotnet run` (`DOTNET_STARTUP_HOOKS`).
 Il écoute le DiagnosticListener d'EF Core (données des évènements lues par réflexion : toutes
 versions, sans référence à EF Core) et installe l'intercepteur EF6 au chargement d'EF6. Le
 compagnon livre ces assemblies dans `hook/`, et la version .NET Framework de l'intercepteur
-dans `ef6/` (copiée par `loggy-dotnet ef6 install`, déclarée dans le `.config`).
+dans `ef6/` (copiée par `loginu-dotnet ef6 install`, déclarée dans le `.config`).
 
 ## Interface (`src`)
 
-| Dossier              | Rôle                                                                                                                                                                                                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/backend/`       | Contrat `Backend` ; implémentation Tauri, et moteur de démonstration TypeScript pour le navigateur.                                                                                                                                                                                                             |
-| `store/`             | État global (zustand) : réglages persistés (`settings.ts`) et vues ouvertes (`views.ts`).                                                                                                                                                                                                                       |
-| `hooks/useRows.ts`   | Chargement des lignes visibles par blocs, avec cache.                                                                                                                                                                                                                                                           |
-| `components/`        | Barre de titre, outils, sources, filtres, table virtualisée, détail, réglages.                                                                                                                                                                                                                                  |
-| `lib/rules.ts`       | Mise en forme conditionnelle, évaluée sur les seules lignes visibles.                                                                                                                                                                                                                                           |
-| `store/tabGroups.ts` | Groupes d'onglets (façon Chromium) : fonctions pures de déplacement et de regroupement, testées seules.                                                                                                                                                                                                         |
-| `store/workspace.ts` | Espaces de travail : session rouverte au démarrage, fichiers `.loggy.json` (format et chemins relatifs dans `lib/workspaceFile.ts`) ; éléments récents dans `store/recent.ts`.                                                                                                                                  |
-| `store/layout.ts`    | Disposition des panneaux : zones gauche, droite, sous la grille (`bottom`, largeur partagée avec elle) et bas de la fenêtre (`footer`, toute la largeur, sous les zones latérales), chacune avec des groupes superposés (onglets, panneau actif, part de la zone) ; déplacements purs (`movePanel`), persistée. |
-| `help/`              | Aide intégrée : sujets et blocs typés (`types.ts`), contenu par langue (`fr.ts`, `en.ts`), recherche et mise en forme (`index.ts`) ; affichée par `components/help/HelpDialog.tsx`.                                                                                                                             |
-| `components/dock/`   | Docking : barre d'activité, zones d'ancrage, glisser-déposer des panneaux, registre `panels.tsx`.                                                                                                                                                                                                               |
-| `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques, Trace (cascade d'une requête : `View::trace` côté moteur, arbre et chemin critique dans `lib/trace.ts`).                                                                                                             |
+| Dossier              | Rôle                                                                                                                                                                                                                                                                                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/backend/`       | Contrat `Backend` ; implémentation Tauri, et moteur de démonstration TypeScript pour le navigateur.                                                                                                                                                                                                                                                 |
+| `store/`             | État global (zustand) : réglages persistés (`settings.ts`) et vues ouvertes (`views.ts`).                                                                                                                                                                                                                                                           |
+| `hooks/useRows.ts`   | Chargement des lignes visibles par blocs, avec cache.                                                                                                                                                                                                                                                                                               |
+| `components/`        | Barre de titre, outils, sources, filtres, table virtualisée, détail, réglages.                                                                                                                                                                                                                                                                      |
+| `lib/rules.ts`       | Mise en forme conditionnelle, évaluée sur les seules lignes visibles.                                                                                                                                                                                                                                                                               |
+| `store/tabGroups.ts` | Groupes d'onglets (façon Chromium) : fonctions pures de déplacement et de regroupement, testées seules.                                                                                                                                                                                                                                             |
+| `store/workspace.ts` | Espaces de travail : session rouverte au démarrage, fichiers `.loginu.json` (format et chemins relatifs dans `lib/workspaceFile.ts`) ; éléments récents dans `store/recent.ts`.                                                                                                                                                                     |
+| `store/layout.ts`    | Disposition des panneaux (persistée) : tailles des zones, ancrage, part du Détail. Modèle d'ancrage repris de Makeneko dans `lib/docking.ts` (fonctions pures, testées) : zones gauche, droite, sous la grille (`bottom`) et bas de la fenêtre (`footer`), chacune en groupes d'onglets superposés ou côte à côte, panneaux fermés, zones repliées. |
+| `help/`              | Aide intégrée : sujets et blocs typés (`types.ts`), contenu par langue (`fr.ts`, `en.ts`), recherche et mise en forme (`index.ts`) ; affichée par `components/help/HelpDialog.tsx`.                                                                                                                                                                 |
+| `components/dock/`   | Docking : barre d'activité, zones et guides de dépôt façon Visual Studio (`Dock.tsx`), glisser-déposer des onglets (`store/drag.ts`), registre `panels.tsx`.                                                                                                                                                                                        |
+| `components/panels/` | Contenu des panneaux : Sources (groupées par format), Détail de l'évènement, Statistiques, Trace (cascade d'une requête : `View::trace` côté moteur, arbre et chemin critique dans `lib/trace.ts`), Profil, Signets, Analyses IA.                                                                                                                   |
 
 ### Thèmes et coloration syntaxique
 
@@ -163,9 +168,26 @@ Les couleurs ne sont que des variables CSS. `styles/themes.css` définit chaque 
 `hooks/useTheme.ts` pose les deux attributs sur `<html>`, et les cartes des réglages les posent
 sur leur aperçu. Ajouter un thème : un bloc dans `themes.css`, une ligne dans `lib/themes.ts`.
 
+Accent : la sarcelle du fond de l'icône pour les thèmes Loginu (`#22b3c9` en sombre, plus
+foncée en clair pour rester lisible sur blanc). `--on-accent` est la couleur du texte posé
+sur l'accent (boutons, pastilles) : fixée par la palette, calculée pour un accent choisi
+(`lib/color.ts`, contraste WCAG). Thèmes à contraste élevé (`highContrast` dans
+`lib/themes.ts`) : choisis aussi quand le système le demande (`prefers-contrast: more`,
+`forced-colors`), sauf réglage contraire ; ils gardent leur accent et marquent le focus.
+
 `lib/syntax.ts` colore le texte du panneau Détail (JSON, piles d'appels, exceptions, valeurs) en
 une passe linéaire par ligne, bornée à 100 000 caractères ; `components/SyntaxText.tsx` y
 superpose les résultats de recherche.
+
+### Aides IA
+
+`store/ai.ts` prépare ce qui part au modèle : lignes d'évènements (`lib/aiContext.ts`) passées
+par `lib/redact.ts` (secrets masqués), puis suit le flux (`store/assist.ts`, `streamAi`).
+Explication dans le panneau Détail (`components/ai/EventExplanation.tsx`), recherche en
+langage naturel et analyses depuis le bouton ✨ de la barre d'outils (`AiMenu.tsx`), panneau
+des analyses (`components/panels/AnalysisPanel.tsx`), dont l'historique est gardé d'une
+session à l'autre (`useAnalyses`, liste bornée par `lib/analyses.ts`). Les filtres proposés sont vérifiés par `lib/aiFilters.ts`
+avant d'être appliqués. Désactivées, aucun de ces composants n'affiche rien.
 
 ### Assistant « Application .NET »
 
@@ -181,8 +203,8 @@ s'en sert pour masquer une source ou tout un format (« filtre par parser »).
 
 ### Ajouter un panneau
 
-1. Ajouter son identifiant à `PanelId` et `PANEL_IDS` (`store/layout.ts`), et sa zone par
-   défaut dans `defaultAreas()`.
+1. Ajouter son identifiant à `PANEL_IDS` (`lib/docking.ts`) et sa place d'origine dans
+   `DEFAULT_DOCKING` (une disposition enregistrée le reçoit à cette place : `normalizeDocking`).
 2. L'enregistrer dans `components/dock/panels.tsx` (titre, icône, composant recevant l'onglet
    actif et sa zone d'ancrage). Le panneau peut être superposé à d'autres ou étroit : adapter
    sa disposition à la place disponible (voir `useDetailLayout` dans `DetailPanel.tsx`).

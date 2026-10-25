@@ -3,13 +3,13 @@ import { backend } from './lib/backend';
 import { isModKey, matches } from './lib/shortcuts';
 import { useTheme } from './hooks/useTheme';
 import { useSettings } from './store/settings';
-import { jumpToBookmark, openFiles, toggleSelectedBookmark } from './store/actions';
+import { jumpToBookmark, openFiles, addSelectedBookmark } from './store/actions';
 import { useActiveTab, useViews } from './store/views';
 import { isWorkspacePath, openWorkspace, saveWorkspace, startSession } from './store/workspace';
 import { TitleBar } from './components/TitleBar';
 import { EmptyState } from './components/EmptyState';
 import { Workspace } from './components/Workspace';
-import { SettingsDrawer } from './components/settings/SettingsDrawer';
+import { SettingsDialog } from './components/settings/SettingsDialog';
 import { Toasts } from './components/Toasts';
 import { TooltipLayer } from './components/TooltipLayer';
 import { ServerFileBrowser } from './components/ServerFileBrowser';
@@ -24,14 +24,14 @@ import { useDotnet } from './store/dotnet';
 import { useLayout } from './store/layout';
 import { watchCompanions } from './store/notifications';
 import { useOnboarding } from './store/onboarding';
-import { useSettingsDrawer } from './store/settingsDrawer';
+import { useSettingsDialog } from './store/settingsDialog';
 
 export function App() {
   const theme = useTheme();
   const tab = useActiveTab();
   const animate = useSettings((s) => s.animateNewLines);
   const pollInterval = useSettings((s) => s.pollInterval);
-  const settingsOpen = useSettingsDrawer((s) => s.open);
+  const settingsOpen = useSettingsDialog((s) => s.open);
   const helpOpen = useHelp((s) => s.open);
   const tourOpen = useOnboarding((s) => s.tourOpen);
   const sqlOpen = useSql((s) => s.draft !== null);
@@ -85,7 +85,7 @@ export function App() {
         void saveWorkspace(e.shiftKey);
       } else if (matches(e, 'settings')) {
         e.preventDefault();
-        useSettingsDrawer.getState().toggle();
+        useSettingsDialog.getState().toggle();
       } else if (matches(e, 'focus')) {
         e.preventDefault();
         const layout = useLayout.getState();
@@ -94,12 +94,12 @@ export function App() {
         e.preventDefault();
         useLayout.getState().setFocus(false);
       } else if (e.key === 'F2') {
-        // Signets : {mod}+F2 pose ou retire, F2 / Maj+F2 suivant ou précédent.
+        // Signets : {mod}+F2 en pose un, F2 / Maj+F2 suivant ou précédent.
         const { tabs, activeId } = useViews.getState();
         const tab = tabs.find((x) => x.id === activeId);
         if (!tab) return;
         e.preventDefault();
-        if (isModKey(e)) void toggleSelectedBookmark(tab);
+        if (isModKey(e)) void addSelectedBookmark(tab);
         else void jumpToBookmark(tab, e.shiftKey ? -1 : 1);
       } else if (e.key === 'F1') {
         e.preventDefault();
@@ -123,7 +123,7 @@ export function App() {
       {!focus && (
         <TitleBar
           isDark={theme === 'dark'}
-          onOpenSettings={() => useSettingsDrawer.getState().show()}
+          onOpenSettings={() => useSettingsDialog.getState().show()}
         />
       )}
       {tab ? (
@@ -133,7 +133,7 @@ export function App() {
       ) : (
         <EmptyState />
       )}
-      {settingsOpen && <SettingsDrawer onClose={() => useSettingsDrawer.getState().close()} />}
+      {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       {helpOpen && (
         <ErrorBoundary what="help" onDismiss={closeBrokenHelp}>
           <HelpDialog />
@@ -161,6 +161,8 @@ export function App() {
 }
 
 let dropIntoActive = false;
+
+const closeSettings = () => useSettingsDialog.getState().close();
 
 /** Aide en erreur : fermée, et rouverte ensuite sur l'accueil plutôt que sur le même sujet. */
 function closeBrokenHelp() {

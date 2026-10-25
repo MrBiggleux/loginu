@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { columnLabel } from '../lib/labels';
 import { spanCount, toSpans } from '../lib/groupLayout';
 import { nearest, nextRank, rowSummary, type Bookmark, type BookmarkColor } from '../lib/bookmarks';
+import { LEVELS_GROUP } from '../lib/rules';
 import { uid } from '../lib/text';
 import { TEXT_COLUMN, type EntryDetail, type ExportFormat, type LogRow } from '../lib/types';
 import { displayedColumns, useSettings } from './settings';
@@ -12,8 +13,7 @@ import { tabTitle, useViews, type Selection, type ViewTab } from './views';
 /** Groupe du filtre « Suivre cet identifiant » (un seul à la fois). */
 export const CORRELATION_GROUP = 'correlation';
 
-/** Groupe des filtres de niveau (puces de la barre d'outils, panneau Statistiques). */
-export const LEVELS_GROUP = 'levels';
+export { LEVELS_GROUP };
 
 /** Ouvre des fichiers dans une nouvelle vue, ou les ajoute à la vue courante. */
 export async function openFiles(addToActive = false) {
@@ -35,7 +35,7 @@ export function showTrace(tab: ViewTab, selection: Selection) {
   useViews.getState().select(tab.id, selection);
   // La trace demandée doit être visible : le mode focus masque les panneaux.
   useLayout.getState().setFocus(false);
-  useLayout.getState().reveal('trace');
+  useLayout.getState().show('trace');
 }
 
 /**
@@ -162,22 +162,29 @@ function newBookmark(
 }
 
 /**
- * Pose ou retire le signet d'une ligne de la grille (clic dans la marge), ou d'une erreur
- * du panneau Signets (en rouge).
+ * Pose un signet sur une ligne de la grille (clic dans la marge, menu) ou sur une erreur du
+ * panneau Signets (en rouge). Une ligne qui en a déjà un le garde : il ne se retire que du
+ * panneau Signets, que l'on affiche alors.
  */
-export function toggleRowBookmark(tab: ViewTab, row: LogRow, color?: BookmarkColor) {
+export function addRowBookmark(tab: ViewTab, row: LogRow, color?: BookmarkColor) {
   const bookmark = newBookmark(tab, row.source, row.index, row.line, row.ts, row.cells, color);
-  if (bookmark) useViews.getState().toggleBookmark(tab.id, bookmark);
+  if (bookmark) placeBookmark(tab, bookmark);
 }
 
-/** Pose ou retire le signet de l'évènement sélectionné (raccourci, menu). */
-export async function toggleSelectedBookmark(tab: ViewTab) {
+/** Pose un signet sur l'évènement sélectionné (raccourci, bouton du panneau). */
+export async function addSelectedBookmark(tab: ViewTab) {
   if (!tab.selected) return;
   const { source, index } = tab.selected;
   const entry = await backend.getEntry(tab.id, source, index).catch(() => null);
   if (!entry) return;
   const bookmark = newBookmark(tab, source, index, entry.line, entry.ts, entry.fields);
-  if (bookmark) useViews.getState().toggleBookmark(tab.id, bookmark);
+  if (bookmark) placeBookmark(tab, bookmark);
+}
+
+function placeBookmark(tab: ViewTab, bookmark: Bookmark) {
+  const exists = tab.bookmarks.some((b) => b.path === bookmark.path && b.line === bookmark.line);
+  if (exists) useLayout.getState().show('bookmarks');
+  else useViews.getState().addBookmark(tab.id, bookmark);
 }
 
 /** Évènement d'un signet dans la vue (`null` : source fermée ou fichier raccourci). */

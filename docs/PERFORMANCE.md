@@ -20,12 +20,12 @@ node scripts/generate-bench.mjs /tmp/bench/single --single 2000000   # un fichie
 
 ## Banc d'essai du moteur
 
-`crates/loggy-core/examples/bench.rs` ouvre les fichiers avec les profils de format de
+`crates/loginu-core/examples/bench.rs` ouvre les fichiers avec les profils de format de
 l'interface et chronomètre chaque opération demandée par l'interface, avec ses paramètres
 (blocs de 200 lignes, 240 intervalles de chronologie, 100 évènements liés…) :
 
 ```bash
-cargo run --release -p loggy-core --example bench -- profils.json /tmp/bench/multi
+cargo run --release -p loginu-core --example bench -- profils.json /tmp/bench/multi
 ```
 
 `profils.json` : les profils intégrés (`BUILTIN_PROFILES` de `src/lib/presets.ts`) en JSON,
@@ -56,7 +56,7 @@ taille de l'automate. Les autres moteurs essayés (PikeVM, sans Unicode) ne font
 
 ## Interface, de bout en bout
 
-L'interface de production servie par `loggy-server` (même moteur), pilotée par Playwright sur
+L'interface de production servie par `loginu-server` (même moteur), pilotée par Playwright sur
 **multi** : temps entre l'action et le retour au calme (plus aucun appel au moteur en cours),
 tâches longues du navigateur (> 50 ms) et durée de la plus longue image.
 

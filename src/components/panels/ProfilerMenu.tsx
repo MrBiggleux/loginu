@@ -12,7 +12,7 @@ import { Popover } from '../Popover';
 
 /**
  * Profileur .NET en direct : liste les processus .NET de la machine (compagnon
- * `loggy-dotnet`), lance ou arrête leur profilage. Les piles arrivent par la réception HTTP
+ * `loginu-dotnet`), lance ou arrête leur profilage. Les piles arrivent par la réception HTTP
  * dans un flux, ouvert dans une vue dès les premières piles.
  */
 export function ProfilerMenu() {
@@ -176,13 +176,13 @@ function CompanionSetup() {
   return (
     <div className="profiler-setup">
       <span>{t('profiler.install')}</span>
-      <code>dotnet tool install --global loggy-dotnet --add-source ./dotnet/nupkg</code>
+      <code>dotnet tool install --global loginu-dotnet --add-source ./dotnet/nupkg</code>
       <label>
         {t('profiler.path')}
         <input
           className="input"
           value={draft}
-          placeholder="loggy-dotnet"
+          placeholder="loginu-dotnet"
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => useSettings.getState().set({ profilerPath: draft.trim() })}
           onKeyDown={(e) =>
