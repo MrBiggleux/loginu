@@ -19,12 +19,18 @@
    publiée sous le tag `loginu-v0.1.0` : `bootstrap-sha` (commit de cette release) indique à
    release-please où reprendre tant qu'aucun tag `vX.Y.Z` n'existe. Il est sans effet ensuite.
 
-| Préfixe du titre                       | Effet sur la version (avant 1.0) | Section du CHANGELOG |
-| -------------------------------------- | -------------------------------- | -------------------- |
-| `feat: …`                              | 0.1.0 → 0.2.0                    | ✨ Nouveautés        |
-| `fix: …`, `perf: …`                    | 0.1.0 → 0.1.1                    | 🐛 / ⚡              |
-| `feat!: …` ou `BREAKING CHANGE:`       | 0.1.0 → 0.2.0 (1.0 ensuite)      |                      |
-| `docs:`, `refactor:`, `build:`, `ci:`… | aucune release à elles seules    | selon le type        |
+| Préfixe du titre                 | Effet sur la version (avant 1.0) | Section du CHANGELOG |
+| -------------------------------- | -------------------------------- | -------------------- |
+| `feat: …`                        | 0.1.0 → 0.2.0                    | ✨ Nouveautés        |
+| `fix: …`, `perf: …`              | 0.1.0 → 0.1.1                    | 🐛 / ⚡              |
+| `feat!: …` ou `BREAKING CHANGE:` | 0.1.0 → 0.2.0 (1.0 ensuite)      |                      |
+| `docs:`, `refactor:`, `build:`   | 0.1.0 → 0.1.1                    | 📚 / ♻️ / 📦         |
+| `ci:`, `test:`, `chore:`         | aucune release à elles seules    | masquées             |
+
+release-please propose une release dès qu'un commit apparaît dans le CHANGELOG : seules les
+sections masquées (`"hidden": true` dans `release-please-config.json`) n'en déclenchent pas.
+Une PR de release ouverte pour un simple `docs:` ou `build:` peut attendre : elle se met à jour
+à chaque commit sur `main`. Pour une PR qui ne doit pas figurer au CHANGELOG, préférer `chore:`.
 
 ## Mise en place (une seule fois)
 
