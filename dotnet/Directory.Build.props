@@ -10,7 +10,8 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/MrBiggleux/loginu</RepositoryUrl>
     <PackageProjectUrl>https://github.com/MrBiggleux/loginu</PackageProjectUrl>
-    <Version>0.1.0</Version>
+    <!-- Même version que l'application, tenue par release-please (release-please-config.json). -->
+    <Version>0.3.0</Version> <!-- x-release-please-version -->
     <PackageOutputPath>$(MSBuildThisFileDirectory)nupkg</PackageOutputPath>
     <!-- Messages des analyseurs en anglais, commentaires en français : pas d'avertissement
          sur la langue des chaînes. -->
