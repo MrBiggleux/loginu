@@ -1,6 +1,6 @@
 [package]
 name = "loginu-ingest"
-version = "0.2.0" # x-release-please-version
+version = "0.3.0" # x-release-please-version
 description = "Réception de logs et de traces par le réseau (HTTP, UDP, syslog, OTLP) pour Loginu"
 edition.workspace = true
 license.workspace = true

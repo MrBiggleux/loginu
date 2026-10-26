@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/MrBiggleux/loginu/compare/v0.2.0...v0.3.0) (2026-10-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* l'image Docker devient ghcr.io/mrbiggleux/loginu-server et les binaires loginu-server / loginu-dotnet ; les paquets .NET s'appellent Loginu.* (namespaces et types renommés : AddLoggy → AddLoginu, LoggySqlOptions → LoginuSqlOptions).
+
+### ✨ Nouveautés
+
+* aides IA, thèmes à contraste élevé, accent sarcelle et nom Loginu partout ([#61](https://github.com/MrBiggleux/loginu/issues/61)) ([5f0748d](https://github.com/MrBiggleux/loginu/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
+* **ia:** historique des analyses dans un panneau dédié ([5f0748d](https://github.com/MrBiggleux/loginu/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
+* icône Loginu sur fond sarcelle, CI allégée (sans macOS Intel) ([#58](https://github.com/MrBiggleux/loginu/issues/58)) ([dc87baf](https://github.com/MrBiggleux/loginu/commit/dc87bafd4e17a98c93a1bd89767df1e65401b4c7))
+
 ## [0.2.0](https://github.com/MrBiggleux/loggy/compare/v0.1.0...v0.2.0) (2026-10-20)
 
 
