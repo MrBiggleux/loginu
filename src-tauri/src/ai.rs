@@ -465,10 +465,15 @@ pub async fn check_key(
         Provider::Gemini => client
             .get(format!("{GEMINI_API}/models?pageSize=1"))
             .header("x-goog-api-key", key),
-        Provider::Anthropic | Provider::Copilot | Provider::Local | Provider::Compatible => client
+        Provider::Anthropic => client
             .get(format!("{ANTHROPIC_API}/models?limit=1"))
             .header("x-api-key", key)
             .header("anthropic-version", ANTHROPIC_VERSION),
+        // Sans clé d'un fournisseur en ligne : une clé ne part jamais vers l'adresse d'un autre
+        // (le point d'accès compatible se vérifie par la liste de ses modèles, `local_models`).
+        Provider::Copilot | Provider::Local | Provider::Compatible => {
+            return Err(err!(AiProvider).subject(provider.label()));
+        }
     };
     let response = request.send().await.map_err(|e| net_error(provider, e))?;
     let status = response.status().as_u16();
@@ -993,6 +998,17 @@ pub fn summary_prompt(request: &SummaryRequest) -> Prompt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cle_compatible_jamais_envoyee_ailleurs() {
+        // Aucun réseau : refusé avant tout envoi (correctif repris de Gitsune).
+        let client = test_client();
+        for provider in [Provider::Compatible, Provider::Local, Provider::Copilot] {
+            let error = tauri::async_runtime::block_on(check_key(&client, provider, "cle-fictive"))
+                .unwrap_err();
+            assert_eq!(error.code, loginu_core::ErrorCode::AiProvider);
+        }
+    }
 
     fn test_client() -> reqwest::Client {
         install_tls();
