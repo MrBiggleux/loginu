@@ -290,11 +290,11 @@ export const en: HelpContent = {
       summary:
         'Explain an event, search in plain words and analyse a selection or the errors of a view.',
       keywords:
-        'ai artificial intelligence claude chatgpt openai gemini copilot local model lm studio ollama explain analyse analyze summarize incident cause natural language search api key keychain masked secrets',
+        'ai artificial intelligence claude chatgpt openai gemini copilot local model lm studio ollama compatible azure mistral openrouter explain analyse analyze summarize incident cause natural language search api key keychain masked secrets',
       blocks: [
         {
           type: 'p',
-          text: 'AI helpers are **optional and off by default**: while the switch in Settings → **AI** is off, no AI button appears and nothing is sent. They use the provider of your choice: **Claude**, **ChatGPT** or **Gemini** (your API key, stored in the system keychain), **GitHub Copilot** (your subscription, through its CLI) or a **local model** (LM Studio, Ollama, Jan, llama.cpp: nothing leaves the machine).',
+          text: 'AI helpers are **optional and off by default**: while the switch in Settings → **AI** is off, no AI button appears and nothing is sent. They use the provider of your choice: **Claude**, **ChatGPT** or **Gemini** (your API key, stored in the system keychain), **GitHub Copilot** (your subscription, through its CLI), a **local model** (LM Studio, Ollama, Jan, llama.cpp: nothing leaves the machine) or an **OpenAI compatible endpoint** (Azure OpenAI, Mistral, OpenRouter, a company gateway…: its address and your personal key, also stored in the keychain; **Test** lists its models and checks the key).',
         },
         {
           type: 'p',
@@ -335,7 +335,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Managed computer: the `LOGINU_AI=off` environment variable disables AI helpers, `LOGINU_AI=local` only allows the local model. The Loginu server does not offer them: they belong to the desktop application.',
+          text: 'Managed computer: the `LOGINU_AI=off` environment variable disables AI helpers, `LOGINU_AI=local` only allows the local model (not an OpenAI compatible endpoint, which is not on the machine). The Loginu server does not offer them: they belong to the desktop application.',
         },
       ],
     },

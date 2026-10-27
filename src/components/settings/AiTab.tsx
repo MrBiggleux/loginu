@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import {
+  COMPATIBLE_EXAMPLES,
   COPILOT_AUTO,
   COPILOT_INSTALL_URL,
   DEFAULT_MODELS,
@@ -45,14 +46,16 @@ const openPage = (url: string) => backend.openUrl(url).catch(failed);
 /** Modèle de Copilot CLI : « auto » proposé, tout autre nom de modèle accepté. */
 const COPILOT_SUGGESTIONS = [COPILOT_AUTO];
 
-/** Champ du nom de modèle (Copilot, modèle local) : largeur fixe, à côté de sa description. */
+/** Champ du nom de modèle (Copilot, modèle local ou compatible) : largeur fixe, à côté de sa description. */
 const MODEL_INPUT = { width: 250, flex: 'none' } as const;
 
 /**
- * Réglages › IA (repris de Gitsune et Makeneko) : interrupteur des fonctions IA (désactivées
- * par défaut), fournisseur, modèle et sa clé d'API (dans le trousseau du système : l'interface
- * ne sait que si elle existe), pour Copilot sa CLI et sa connexion, pour un modèle local
- * l'adresse de son serveur ; masquage des secrets avant envoi.
+ * Réglages › IA (repris de Gitsune et Makeneko, corriger ensemble ; point d'accès compatible
+ * OpenAI repris de Kodama) : interrupteur des fonctions IA (désactivées par défaut),
+ * fournisseur, modèle et sa clé d'API (dans le trousseau du système : l'interface ne sait que
+ * si elle existe), pour Copilot sa CLI et sa connexion, pour un modèle local l'adresse de son
+ * serveur, pour un point d'accès compatible son adresse et sa clé ; masquage des secrets
+ * avant envoi.
  */
 export function AiTab() {
   const t = useT();
@@ -102,6 +105,8 @@ export function AiTab() {
               <CopilotSettings />
             ) : provider === 'local' ? (
               <LocalSettings />
+            ) : provider === 'compatible' ? (
+              <CompatibleSettings />
             ) : (
               <KeyedSettings key={provider} provider={provider} />
             )}
@@ -592,6 +597,160 @@ function LocalSettings() {
         />
       </Setting>
       <p className="hint ai-note">{t('assist.local.note')}</p>
+    </>
+  );
+}
+
+/**
+ * Point d'accès compatible OpenAI (Azure OpenAI, Mistral, OpenRouter, passerelle
+ * d'entreprise…), repris de Kodama : adresse, clé personnelle (au trousseau, comme les
+ * autres) et modèle, choisi parmi ceux qu'il propose.
+ */
+function CompatibleSettings() {
+  const t = useT();
+  const url = useSettings((s) => s.aiCompatibleUrl);
+  const model = useSettings((s) => s.aiModels.compatible ?? '');
+  const set = useSettings((s) => s.set);
+  const status = useAssist((s) => s.status);
+  const load = useAssist((s) => s.load);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState<'save' | 'test' | 'remove' | null>(null);
+  const [models, setModels] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const saved = hasKey(status, 'compatible');
+  const typed = key.trim();
+  const setModel = (compatible: string) =>
+    set({ aiModels: { ...useSettings.getState().aiModels, compatible } });
+
+  const run = async (kind: 'save' | 'test' | 'remove', action: () => Promise<string>) => {
+    setBusy(kind);
+    try {
+      flash(await action());
+    } catch (error) {
+      failed(error);
+    } finally {
+      setBusy(null);
+      void load();
+    }
+  };
+  const save = () =>
+    run('save', async () => {
+      await backend.setAiKey('compatible', typed);
+      setKey('');
+      return t('assist.saved');
+    });
+  // Test : la liste des modèles (adresse joignable, clé acceptée), avec la clé saisie ou,
+  // à défaut, celle du trousseau.
+  const test = () =>
+    run('test', async () => {
+      const list = await backend.aiLocalModels(url, 'compatible', typed || null);
+      setModels(list);
+      if (list[0] && !useSettings.getState().aiModels.compatible?.trim()) setModel(list[0]);
+      return t('assist.compatible.connected', { count: list.length });
+    });
+  const remove = () =>
+    run('remove', async () => {
+      await backend.setAiKey('compatible', null);
+      return t('assist.removed');
+    });
+
+  return (
+    <>
+      <div className="setting column">
+        <div>
+          <div>{t('assist.local.url')}</div>
+          <div className="desc">{t('assist.compatible.urlDesc')}</div>
+          <div className="desc faint">
+            {t('assist.compatible.examples', { list: COMPATIBLE_EXAMPLES.join(' · ') })}
+          </div>
+        </div>
+        <label className="ai-input">
+          <Link2 size={14} />
+          <input
+            className="input mono"
+            value={url}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={COMPATIBLE_EXAMPLES[0]}
+            aria-label={t('assist.local.url')}
+            onChange={(e) => set({ aiCompatibleUrl: e.target.value })}
+          />
+        </label>
+      </div>
+      <div className="setting column">
+        <div>
+          <div>{t('assist.key')}</div>
+          <div className="desc">
+            {saved ? (
+              <span className="ai-badge ok">
+                <Check size={11} /> {t('assist.keySaved')}
+              </span>
+            ) : (
+              t('assist.keyDesc')
+            )}
+          </div>
+        </div>
+        <form
+          className="ai-input-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typed) void save();
+          }}
+        >
+          <label className="ai-input">
+            <KeyRound size={14} />
+            <input
+              className="input mono"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={key}
+              placeholder="sk-…"
+              aria-label={t('assist.key')}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="btn primary" disabled={!typed || !!busy}>
+            {busy === 'save' ? spinner : <Check size={14} />} {t('assist.save')}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!url.trim() || (!typed && !saved) || !!busy}
+            onClick={() => void test()}
+          >
+            {busy === 'test' ? spinner : <PlugZap size={14} />} {t('assist.local.test')}
+          </button>
+        </form>
+        {saved && (
+          <div className="ai-key-actions">
+            <button
+              type="button"
+              className="btn ghost small danger-text"
+              disabled={!!busy}
+              onClick={() => void remove()}
+            >
+              {busy === 'remove' ? spinner : <Trash2 size={13} />} {t('assist.remove')}
+            </button>
+          </div>
+        )}
+      </div>
+      <Setting title={t('assist.model')} desc={t('assist.compatible.modelDesc')}>
+        <Combobox
+          className="mono"
+          style={MODEL_INPUT}
+          value={model}
+          suggestions={models ?? []}
+          placeholder={t('assist.local.modelPlaceholder')}
+          aria-label={t('assist.model')}
+          onChange={(value) => setModel(value.trim())}
+        />
+      </Setting>
+      <p className="hint ai-note">{t('assist.compatible.note')}</p>
     </>
   );
 }

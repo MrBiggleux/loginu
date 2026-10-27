@@ -10,6 +10,10 @@
 //! - Modèle local : un serveur sur la machine (ou le réseau local) qui parle l'API
 //!   « Chat Completions » d'OpenAI (LM Studio, Ollama, Jan, llama.cpp…) ; pas de clé, rien
 //!   ne quitte la machine.
+//! - Compatible OpenAI (ajout de Kodama) : un point d'accès « Chat Completions » choisi par
+//!   l'utilisateur, avec sa clé personnelle (Azure OpenAI, Mistral, OpenRouter, passerelle
+//!   d'entreprise…), envoyé par le même chemin que le modèle local ; clé dans le trousseau
+//!   (`ai:compatible`).
 //! - Réponse en flux (SSE) : le texte arrive à l'interface au fur et à mesure (évènement
 //!   `loginu://ai`) ; une demande peut être annulée.
 //! - Seul ce que l'utilisateur demande est envoyé (l'évènement, la sélection, les noms des
@@ -105,6 +109,8 @@ pub enum Provider {
     Copilot,
     /// Serveur de modèles local compatible OpenAI (pas de clé, adresse dans `endpoint`).
     Local,
+    /// Point d'accès compatible OpenAI avec une clé personnelle (adresse dans `endpoint`).
+    Compatible,
 }
 
 impl Provider {
@@ -114,6 +120,7 @@ impl Provider {
             Provider::Anthropic => Some("ai:anthropic"),
             Provider::Openai => Some("ai:openai"),
             Provider::Gemini => Some("ai:gemini"),
+            Provider::Compatible => Some("ai:compatible"),
             Provider::Copilot | Provider::Local => None,
         }
     }
@@ -126,6 +133,7 @@ impl Provider {
             Provider::Gemini => "Gemini",
             Provider::Copilot => "GitHub Copilot",
             Provider::Local => "modèle local",
+            Provider::Compatible => "point d'accès compatible OpenAI",
         }
     }
 
@@ -144,6 +152,7 @@ impl Provider {
             Provider::Gemini => "generativelanguage.googleapis.com",
             Provider::Copilot => "GitHub Copilot",
             Provider::Local => "localhost",
+            Provider::Compatible => "compatible OpenAI",
         }
     }
 }
@@ -181,7 +190,7 @@ fn request(
                 // La réflexion du modèle compte dans cette limite : marge large.
                 "generationConfig": { "maxOutputTokens": (prompt.max_tokens * 4).min(65_536) },
             })),
-        Provider::Anthropic | Provider::Copilot | Provider::Local => {
+        Provider::Anthropic | Provider::Copilot | Provider::Local | Provider::Compatible => {
             let mut body = json!({
                 "model": model,
                 "max_tokens": prompt.max_tokens,
@@ -404,7 +413,9 @@ pub async fn complete(
     let parse = match provider {
         Provider::Openai => parse_openai,
         Provider::Gemini => parse_gemini,
-        Provider::Anthropic | Provider::Copilot | Provider::Local => parse_anthropic,
+        Provider::Anthropic | Provider::Copilot | Provider::Local | Provider::Compatible => {
+            parse_anthropic
+        }
     };
     read_stream(response, parse, cancel, on_text, |e| net_error(provider, e)).await
 }
@@ -454,7 +465,7 @@ pub async fn check_key(
         Provider::Gemini => client
             .get(format!("{GEMINI_API}/models?pageSize=1"))
             .header("x-goog-api-key", key),
-        Provider::Anthropic | Provider::Copilot | Provider::Local => client
+        Provider::Anthropic | Provider::Copilot | Provider::Local | Provider::Compatible => client
             .get(format!("{ANTHROPIC_API}/models?limit=1"))
             .header("x-api-key", key)
             .header("anthropic-version", ANTHROPIC_VERSION),
@@ -548,6 +559,10 @@ fn local_http_error(endpoint: &str, model: &str, status: u16, body: &str) -> Err
         || lower.contains("does not exist")
         || lower.contains("try pulling");
     match status {
+        // Point d'accès compatible OpenAI : clé personnelle refusée.
+        401 | 403 => err!(AiKeyRejected)
+            .subject(Provider::Compatible.label())
+            .detail(message),
         400 | 413 if too_long => err!(AiContextExceeded).subject(model).detail(message),
         404 | 400 if missing => err!(AiModelMissing).subject(model).detail(message),
         429 | 503 => err!(AiBusy)
@@ -588,10 +603,12 @@ fn parse_chat(block: &str) -> Event {
     }
 }
 
-/// Envoie `prompt` au serveur local `endpoint` (déjà validé) en flux.
+/// Envoie `prompt` au serveur `endpoint` (déjà validé, API « Chat Completions ») en flux ;
+/// `key` : clé personnelle d'un point d'accès compatible OpenAI (aucune pour un modèle local).
 pub async fn complete_local(
     client: &reqwest::Client,
     endpoint: &str,
+    key: Option<&str>,
     model: &str,
     prompt: &Prompt,
     cancel: &AtomicBool,
@@ -600,7 +617,7 @@ pub async fn complete_local(
     if model.trim().is_empty() {
         return Err(err!(AiModelMissing).subject(""));
     }
-    let response = local_request(client, endpoint, model, prompt)
+    let response = local_request(client, endpoint, key, model, prompt)
         .send()
         .await
         .map_err(|e| local_net_error(endpoint, e))?;
@@ -618,11 +635,16 @@ pub async fn complete_local(
 fn local_request(
     client: &reqwest::Client,
     endpoint: &str,
+    key: Option<&str>,
     model: &str,
     prompt: &Prompt,
 ) -> reqwest::RequestBuilder {
-    client
-        .post(format!("{endpoint}/chat/completions"))
+    let builder = client.post(format!("{endpoint}/chat/completions"));
+    let builder = match key {
+        Some(key) => builder.bearer_auth(key),
+        None => builder,
+    };
+    builder
         .json(&json!({
             "model": model,
             "messages": [
@@ -638,11 +660,19 @@ fn local_request(
         .timeout(std::time::Duration::from_secs(1800))
 }
 
-/// Modèles proposés par le serveur local (`GET /models`, triés) : sert aussi de test de
-/// connexion.
-pub async fn local_models(client: &reqwest::Client, endpoint: &str) -> Result<Vec<String>, Error> {
-    let response = client
-        .get(format!("{endpoint}/models"))
+/// Modèles proposés par le serveur (`GET /models`, triés) : sert aussi de test de
+/// connexion (et de la clé, pour un point d'accès compatible OpenAI).
+pub async fn local_models(
+    client: &reqwest::Client,
+    endpoint: &str,
+    key: Option<&str>,
+) -> Result<Vec<String>, Error> {
+    let request = client.get(format!("{endpoint}/models"));
+    let request = match key {
+        Some(key) => request.bearer_auth(key),
+        None => request,
+    };
+    let response = request
         .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
@@ -1102,6 +1132,18 @@ mod tests {
             local_http_error(url, "qwen3", 500, "boom").code,
             loginu_core::ErrorCode::AiProvider
         );
+        // Point d'accès compatible OpenAI : clé refusée.
+        let rejected = local_http_error(
+            "https://api.mistral.ai/v1",
+            "mistral-small-latest",
+            401,
+            r#"{"message":"Unauthorized"}"#,
+        );
+        assert_eq!(rejected.code, loginu_core::ErrorCode::AiKeyRejected);
+        assert_eq!(
+            local_http_error(url, "qwen3", 403, "").code,
+            loginu_core::ErrorCode::AiKeyRejected
+        );
         let client = test_client();
         let prompt = Prompt {
             system: "s".into(),
@@ -1109,7 +1151,7 @@ mod tests {
             max_tokens: 100,
             effort: "low",
         };
-        let built = local_request(&client, url, "qwen3", &prompt)
+        let built = local_request(&client, url, None, "qwen3", &prompt)
             .build()
             .unwrap();
         assert_eq!(
@@ -1122,6 +1164,24 @@ mod tests {
         assert_eq!(body["messages"][0]["role"], "system");
         assert_eq!(body["messages"][1]["content"], "u");
         assert_eq!(body["stream"], true);
+        // Point d'accès compatible OpenAI : la clé part dans l'en-tête `Authorization`.
+        let keyed = local_request(
+            &client,
+            "https://openrouter.ai/api/v1",
+            Some("cle-de-test"),
+            "m",
+            &prompt,
+        )
+        .build()
+        .unwrap();
+        assert_eq!(
+            keyed.url().as_str(),
+            "https://openrouter.ai/api/v1/chat/completions"
+        );
+        assert_eq!(
+            keyed.headers()["authorization"].to_str().unwrap(),
+            "Bearer cle-de-test"
+        );
     }
 
     /// Bout en bout contre un faux serveur local : texte en flux (accent coupé entre deux
@@ -1159,7 +1219,8 @@ mod tests {
             }
         });
         let client = local_client();
-        let models = tauri::async_runtime::block_on(local_models(&client, &endpoint)).unwrap();
+        let models =
+            tauri::async_runtime::block_on(local_models(&client, &endpoint, None)).unwrap();
         assert_eq!(models, ["Gemma-3", "qwen3-8b"]);
         let prompt = Prompt {
             system: "s".into(),
@@ -1172,6 +1233,7 @@ mod tests {
         let text = tauri::async_runtime::block_on(complete_local(
             &client,
             &endpoint,
+            None,
             "qwen3-8b",
             &prompt,
             &cancel,
@@ -1184,7 +1246,7 @@ mod tests {
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let gone = format!("http://{}/v1", closed.local_addr().unwrap());
         drop(closed);
-        let error = tauri::async_runtime::block_on(local_models(&client, &gone)).unwrap_err();
+        let error = tauri::async_runtime::block_on(local_models(&client, &gone, None)).unwrap_err();
         assert_eq!(error.code, loginu_core::ErrorCode::AiServerUnreachable);
     }
 

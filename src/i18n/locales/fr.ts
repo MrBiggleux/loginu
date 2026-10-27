@@ -1073,6 +1073,7 @@ export const fr = {
       gemini: 'Gemini',
       copilot: 'GitHub Copilot',
       local: 'Modèle local',
+      compatible: 'Compatible OpenAI',
     },
     providerHints: {
       anthropic: 'Anthropic, clé d’API',
@@ -1080,6 +1081,7 @@ export const fr = {
       gemini: 'Google, clé d’API',
       copilot: 'Votre abonnement, par sa CLI',
       local: 'LM Studio, Ollama…',
+      compatible: 'Votre point d’accès et sa clé',
     },
     model: 'Modèle',
     modelDesc:
@@ -1163,6 +1165,18 @@ export const fr = {
       modelDesc:
         '« auto » laisse Copilot choisir ; sinon, un modèle de votre abonnement (la commande /model de la CLI les liste).',
       note: 'Chaque demande compte dans l’usage de votre abonnement Copilot. Le modèle n’a accès à aucun outil : il ne lit ni ne modifie rien sur votre machine.',
+    },
+    compatible: {
+      urlDesc:
+        'Point d’accès « Chat Completions » compatible OpenAI (Azure OpenAI, Mistral, OpenRouter, une passerelle d’entreprise…), avec votre clé personnelle.',
+      examples: 'Exemples : {list}',
+      connected: {
+        one: 'Point d’accès joignable, clé acceptée : {count} modèle',
+        other: 'Point d’accès joignable, clé acceptée : {count} modèles',
+      },
+      modelDesc:
+        'Nom du modèle chez ce fournisseur ; « Tester » liste ceux qu’il propose (et vérifie la clé).',
+      note: 'La demande part vers cette adresse avec votre clé, rangée dans le trousseau du système. Les prix et la conservation des données sont ceux de ce fournisseur.',
     },
     privacy: {
       title: 'Ce qui est envoyé',

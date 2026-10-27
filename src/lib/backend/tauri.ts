@@ -85,7 +85,8 @@ export const tauriBackend: Backend = {
   aiStatus: () => invoke('ai_status'),
   setAiKey: (provider, key) => invoke('set_ai_key', { provider, key }),
   aiCheck: (provider, key) => invoke('ai_check', { provider, key }),
-  aiLocalModels: (endpoint) => invoke('ai_local_models', { endpoint }),
+  aiLocalModels: (endpoint, provider, key) =>
+    invoke('ai_local_models', { endpoint, provider: provider ?? null, key: key ?? null }),
   copilotStatus: () => invoke('copilot_status'),
   async copilotLogin(onCode) {
     // Écoute posée avant de lancer la connexion : le code arrive pendant la commande.

@@ -5,6 +5,7 @@ import type {
   AiFilterRequest,
   AiKeyedService,
   AiPolicy,
+  AiService,
   AiStatus,
   AiSummaryRequest,
   AiText,
@@ -205,12 +206,15 @@ export interface Backend {
   aiPolicy(): Promise<AiPolicy>;
   /** Clés d'API enregistrées (présence seulement). */
   aiStatus(): Promise<AiStatus>;
-  /** Enregistre (ou, avec `null`, supprime) la clé d'API d'un fournisseur. */
-  setAiKey(provider: AiKeyedService, key: string | null): Promise<void>;
+  /** Enregistre (ou, avec `null`, supprime) la clé d'API d'un fournisseur (dont le compatible). */
+  setAiKey(provider: AiKeyedService | 'compatible', key: string | null): Promise<void>;
   /** Vérifie la clé saisie, sinon celle enregistrée (liste des modèles : gratuit). */
   aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
-  /** Modèles d'un serveur local (sert aussi de test de connexion). */
-  aiLocalModels(endpoint: string): Promise<string[]>;
+  /**
+   * Modèles d'un serveur local, ou d'un point d'accès compatible OpenAI (`provider`) avec la
+   * clé saisie (`key`), sinon celle du trousseau : sert aussi de test de connexion.
+   */
+  aiLocalModels(endpoint: string, provider?: AiService, key?: string | null): Promise<string[]>;
   /** GitHub Copilot CLI : présente ou non, sa version et le compte connecté (sans requête). */
   copilotStatus(): Promise<CopilotStatus>;
   /**

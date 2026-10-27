@@ -14,8 +14,9 @@ import type { Backend } from './index';
 /**
  * Aides IA simulées (moteur : src-tauri/src/ai.rs) : rien n'est envoyé nulle part. Les clés
  * « enregistrées » restent en mémoire, Copilot est « connecté » après « Se connecter », deux
- * serveurs locaux répondent (LM Studio, Ollama), et les réponses préparées arrivent au fil
- * de l'eau comme celles d'un vrai modèle. Reprend la démo de Gitsune et Makeneko.
+ * serveurs locaux répondent (LM Studio, Ollama), tout point d'accès compatible OpenAI aussi
+ * (avec une clé), et les réponses préparées arrivent au fil de l'eau comme celles d'un vrai
+ * modèle. Reprend la démo de Gitsune et Makeneko (point d'accès compatible : de Kodama).
  */
 
 type AiCommands = Pick<
@@ -35,7 +36,7 @@ type AiCommands = Pick<
   | 'onAiChunk'
 >;
 
-const keys = new Set<AiKeyedService>();
+const keys = new Set<AiKeyedService | 'compatible'>();
 let copilotLogged = false;
 let copilotLoginCancelled = false;
 const listeners = new Set<(chunk: AiChunk) => void>();
@@ -47,6 +48,7 @@ const LABELS: Record<AiService, string> = {
   gemini: 'Gemini',
   copilot: 'GitHub Copilot',
   local: 'modèle local',
+  compatible: "point d'accès compatible OpenAI",
 };
 
 /** Serveurs locaux « démarrés » et leurs modèles téléchargés. */
@@ -67,10 +69,26 @@ function localModels(endpoint: string | undefined): string[] {
   return (port && LOCAL_MODELS[port]) || fail('aiServerUnreachable', url);
 }
 
+/** Modèles proposés par un point d'accès compatible OpenAI (démo : n'importe quelle adresse). */
+const COMPATIBLE_MODELS = ['gpt-oss-120b', 'llama-3.3-70b-instruct', 'mistral-small-latest'];
+
+/** Point d'accès compatible « joint » : adresse http(s), clé saisie ou enregistrée. */
+function compatibleModels(endpoint: string | undefined, key?: string | null): string[] {
+  const url = endpoint?.trim() ?? '';
+  if (!/^https?:\/\/\S+$/.test(url)) fail('aiServerUnreachable', url);
+  const typed = key?.trim();
+  if (!typed && !keys.has('compatible')) fail('aiKeyMissing', LABELS.compatible);
+  // Une clé saisie trop courte est refusée, comme le ferait le service.
+  if (typed && typed.length < 8) fail('aiKeyRejected', LABELS.compatible);
+  return COMPATIBLE_MODELS;
+}
+
 /** Fournisseur prêt (clé enregistrée, Copilot connecté, modèle local présent), sinon l'erreur. */
 function requireAi({ provider, model, endpoint }: AiOptions) {
   if (provider === 'local') {
     if (!localModels(endpoint).includes(model)) fail('aiModelMissing', model);
+  } else if (provider === 'compatible') {
+    if (!compatibleModels(endpoint).includes(model)) fail('aiModelMissing', model);
   } else if (provider === 'copilot') {
     if (!copilotLogged) fail('copilotLogin');
   } else if (!keys.has(provider)) fail('aiKeyMissing', LABELS[provider]);
@@ -166,6 +184,7 @@ export const demoAi: AiCommands = {
       anthropicKey: keys.has('anthropic'),
       openaiKey: keys.has('openai'),
       geminiKey: keys.has('gemini'),
+      compatibleKey: keys.has('compatible'),
     };
   },
   async setAiKey(provider, key) {
@@ -180,9 +199,9 @@ export const demoAi: AiCommands = {
     // Une clé saisie trop courte est refusée, comme le ferait le service.
     if (typed && typed.length < 8) fail('aiKeyRejected', LABELS[provider]);
   },
-  async aiLocalModels(endpoint) {
+  async aiLocalModels(endpoint, provider, key) {
     await sleep(300);
-    return localModels(endpoint);
+    return provider === 'compatible' ? compatibleModels(endpoint, key) : localModels(endpoint);
   },
   async copilotStatus() {
     await sleep(150);
@@ -232,7 +251,12 @@ export const demoAi: AiCommands = {
 /** Aides IA absentes (serveur Loginu) : la règle du poste les dit désactivées. */
 export const noAi: AiCommands = {
   aiPolicy: async () => ({ disabled: true, localOnly: false }),
-  aiStatus: async () => ({ anthropicKey: false, openaiKey: false, geminiKey: false }),
+  aiStatus: async () => ({
+    anthropicKey: false,
+    openaiKey: false,
+    geminiKey: false,
+    compatibleKey: false,
+  }),
   setAiKey: () => fail('aiDisabled'),
   aiCheck: () => fail('aiDisabled'),
   aiLocalModels: () => fail('aiDisabled'),

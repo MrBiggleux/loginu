@@ -602,19 +602,21 @@ export interface SqlResult {
 /* Aides IA (application de bureau : src-tauri/src/ai.rs, assist.rs) */
 
 /**
- * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI) ou modèle
- * local (serveur compatible OpenAI : LM Studio, Ollama…).
+ * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI), modèle
+ * local (serveur compatible OpenAI : LM Studio, Ollama…, sans clé) ou point d'accès
+ * compatible OpenAI (Azure OpenAI, Mistral, OpenRouter…, avec sa clé ; repris de Kodama).
  */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local';
+export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local' | 'compatible';
 
-/** Fournisseur à clé d'API. */
-export type AiKeyedService = Exclude<AiService, 'copilot' | 'local'>;
+/** Fournisseur à clé d'API (choix du modèle dans une liste connue). */
+export type AiKeyedService = Exclude<AiService, 'copilot' | 'local' | 'compatible'>;
 
 /** Clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
 export interface AiStatus {
   anthropicKey: boolean;
   openaiKey: boolean;
   geminiKey: boolean;
+  compatibleKey: boolean;
 }
 
 /** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
@@ -665,7 +667,7 @@ export interface AiText {
 export interface AiOptions {
   provider: AiService;
   model: string;
-  /** Adresse du serveur, pour un modèle local. */
+  /** Adresse du serveur, pour un modèle local ou un point d'accès compatible OpenAI. */
   endpoint?: string;
   /** Langue de la réponse, en anglais (« French »). */
   language: string;

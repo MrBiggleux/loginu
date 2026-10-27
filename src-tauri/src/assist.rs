@@ -1,9 +1,11 @@
 //! Commandes des aides IA (`ai.rs`, `copilot.rs`) : clés d'API dans le trousseau du système
-//! (`ai:<fournisseur>`, jamais renvoyées à l'interface), état des fournisseurs, demandes en
-//! flux (évènement [`AI`]) et annulation.
+//! (`ai:<fournisseur>`, dont celle du point d'accès compatible OpenAI repris de Kodama ;
+//! jamais renvoyées à l'interface), état des fournisseurs, demandes en flux (évènement
+//! [`AI`]) et annulation.
 //!
 //! `LOGINU_AI=off` (postes d'entreprise) désactive toute demande, quels que soient les
-//! réglages ; `LOGINU_AI=local` n'autorise que le modèle local (rien ne quitte le réseau).
+//! réglages ; `LOGINU_AI=local` n'autorise que le modèle local (rien ne quitte le réseau :
+//! un point d'accès compatible OpenAI est refusé).
 
 use loginu_core::Error;
 use serde::Serialize;
@@ -78,6 +80,12 @@ fn policy() -> AiPolicy {
     policy_of(std::env::var("LOGINU_AI").ok().as_deref())
 }
 
+/// Fournisseur permis par la règle du poste : avec `local`, le seul modèle local (un point
+/// d'accès compatible OpenAI, même sur le réseau de l'entreprise, n'est pas local).
+fn permitted(rule: AiPolicy, provider: Provider) -> bool {
+    !rule.disabled && (!rule.local_only || provider == Provider::Local)
+}
+
 /// Règle du poste, pour masquer l'interface des aides IA.
 #[tauri::command]
 pub fn ai_policy() -> AiPolicy {
@@ -91,6 +99,7 @@ pub struct AiStatus {
     pub anthropic_key: bool,
     pub openai_key: bool,
     pub gemini_key: bool,
+    pub compatible_key: bool,
 }
 
 async fn blocking<T: Send + 'static>(
@@ -116,6 +125,7 @@ pub async fn ai_status() -> CommandResult<AiStatus> {
         anthropic_key: has(Provider::Anthropic).await?,
         openai_key: has(Provider::Openai).await?,
         gemini_key: has(Provider::Gemini).await?,
+        compatible_key: has(Provider::Compatible).await?,
     })
 }
 
@@ -152,14 +162,29 @@ pub async fn ai_check(
     check.await
 }
 
-/// Modèles du serveur local `endpoint` (sert aussi à vérifier qu'il répond).
+/// Modèles d'un serveur local, ou d'un point d'accès compatible OpenAI (`provider`), qui
+/// sert aussi à vérifier qu'il répond (et que la clé est acceptée) : clé saisie (`key`), sinon
+/// celle du trousseau.
 #[tauri::command]
 pub async fn ai_local_models(
     ai_state: State<'_, AiState>,
     endpoint: String,
+    provider: Option<Provider>,
+    key: Option<String>,
 ) -> CommandResult<Vec<String>> {
     let endpoint = ai::local_endpoint(Some(&endpoint))?;
-    ai::local_models(&ai_state.local_http, &endpoint).await
+    if provider == Some(Provider::Compatible) {
+        // Test refusé comme l'envoi quand la règle du poste n'autorise que le local.
+        if !permitted(policy(), Provider::Compatible) {
+            return Err(err!(AiDisabled).subject("LOGINU_AI"));
+        }
+        let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+            Some(key) => Some(key),
+            None => ai_key(Provider::Compatible).await?,
+        };
+        return ai::local_models(&ai_state.http, &endpoint, key.as_deref()).await;
+    }
+    ai::local_models(&ai_state.local_http, &endpoint, None).await
 }
 
 /// Envoie une demande au modèle : le texte part en flux vers l'interface ([`AI`]), la
@@ -171,9 +196,8 @@ async fn ai_stream(
     prompt: &ai::Prompt,
     op_id: String,
 ) -> Result<AiText, Error> {
-    let rule = policy();
     let provider = options.provider;
-    if rule.disabled || (rule.local_only && provider != Provider::Local) {
+    if !permitted(policy(), provider) {
         return Err(err!(AiDisabled).subject("LOGINU_AI"));
     }
     let job = op_id.clone();
@@ -205,14 +229,25 @@ async fn ai_stream(
                 })
                 .await
         }
-        Provider::Local => {
+        Provider::Local | Provider::Compatible => {
             let endpoint = ai::local_endpoint(options.endpoint.as_deref())?;
+            // Point d'accès compatible : par Internet (proxy du poste), avec la clé du
+            // trousseau ; modèle local : sans proxy et sans clé.
+            let (client, key) = if provider == Provider::Compatible {
+                let key = ai_key(provider)
+                    .await?
+                    .ok_or_else(|| err!(AiKeyMissing).subject(provider.label()))?;
+                (&ai_state.http, Some(key))
+            } else {
+                (&ai_state.local_http, None)
+            };
             ai_state
                 .jobs
                 .run(&job, |cancel| async move {
                     ai::complete_local(
-                        &ai_state.local_http,
+                        client,
                         &endpoint,
+                        key.as_deref(),
                         model,
                         prompt,
                         &cancel,
@@ -317,5 +352,16 @@ mod tests {
         let local = policy_of(Some("local"));
         assert!(local.local_only && !local.disabled);
         assert_eq!(policy_of(Some("on")), AiPolicy::default());
+    }
+
+    #[test]
+    fn fournisseurs_permis() {
+        let local = policy_of(Some("local"));
+        assert!(permitted(local, Provider::Local));
+        // Un point d'accès compatible OpenAI n'est pas local.
+        assert!(!permitted(local, Provider::Compatible));
+        assert!(!permitted(local, Provider::Anthropic));
+        assert!(permitted(AiPolicy::default(), Provider::Compatible));
+        assert!(!permitted(policy_of(Some("off")), Provider::Local));
     }
 }

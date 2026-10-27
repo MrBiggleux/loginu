@@ -291,11 +291,11 @@ export const fr: HelpContent = {
       summary:
         'Expliquer un évènement, chercher en langage naturel et analyser une sélection ou les erreurs d’une vue.',
       keywords:
-        'ia ai intelligence artificielle claude chatgpt openai gemini copilot modèle local lm studio ollama expliquer analyser résumer incident cause recherche langage naturel clé api trousseau secrets masqués',
+        'ia ai intelligence artificielle claude chatgpt openai gemini copilot modèle local lm studio ollama compatible azure mistral openrouter expliquer analyser résumer incident cause recherche langage naturel clé api trousseau secrets masqués',
       blocks: [
         {
           type: 'p',
-          text: 'Les aides IA sont **facultatives et désactivées par défaut** : tant que l’interrupteur de Réglages → **IA** est éteint, aucun bouton lié à l’IA n’apparaît et rien n’est envoyé. Elles utilisent le fournisseur de votre choix : **Claude**, **ChatGPT** ou **Gemini** (votre clé d’API, rangée dans le trousseau du système), **GitHub Copilot** (votre abonnement, par sa CLI) ou un **modèle local** (LM Studio, Ollama, Jan, llama.cpp : rien ne quitte la machine).',
+          text: 'Les aides IA sont **facultatives et désactivées par défaut** : tant que l’interrupteur de Réglages → **IA** est éteint, aucun bouton lié à l’IA n’apparaît et rien n’est envoyé. Elles utilisent le fournisseur de votre choix : **Claude**, **ChatGPT** ou **Gemini** (votre clé d’API, rangée dans le trousseau du système), **GitHub Copilot** (votre abonnement, par sa CLI), un **modèle local** (LM Studio, Ollama, Jan, llama.cpp : rien ne quitte la machine) ou un **point d’accès compatible OpenAI** (Azure OpenAI, Mistral, OpenRouter, une passerelle d’entreprise… : son adresse et votre clé personnelle, rangée elle aussi dans le trousseau ; **Tester** liste ses modèles et vérifie la clé).',
         },
         {
           type: 'p',
@@ -336,7 +336,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Poste géré : la variable d’environnement `LOGINU_AI=off` désactive les aides IA, `LOGINU_AI=local` n’autorise que le modèle local. Le serveur Loginu n’en propose pas : elles appartiennent à l’application de bureau.',
+          text: 'Poste géré : la variable d’environnement `LOGINU_AI=off` désactive les aides IA, `LOGINU_AI=local` n’autorise que le modèle local (pas un point d’accès compatible OpenAI, qui n’est pas sur la machine). Le serveur Loginu n’en propose pas : elles appartiennent à l’application de bureau.',
         },
       ],
     },

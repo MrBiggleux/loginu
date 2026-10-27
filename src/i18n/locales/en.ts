@@ -1051,6 +1051,7 @@ export const en: Messages = {
       gemini: 'Gemini',
       copilot: 'GitHub Copilot',
       local: 'Local model',
+      compatible: 'OpenAI compatible',
     },
     providerHints: {
       anthropic: 'Anthropic, API key',
@@ -1058,6 +1059,7 @@ export const en: Messages = {
       gemini: 'Google, API key',
       copilot: 'Your subscription, through its CLI',
       local: 'LM Studio, Ollama…',
+      compatible: 'Your endpoint and its key',
     },
     model: 'Model',
     modelDesc:
@@ -1140,6 +1142,18 @@ export const en: Messages = {
       modelDesc:
         '“auto” lets Copilot choose; otherwise, a model of your subscription (the CLI’s /model command lists them).',
       note: 'Each request counts in the usage of your Copilot subscription. The model has no tools: it neither reads nor changes anything on your machine.',
+    },
+    compatible: {
+      urlDesc:
+        'OpenAI compatible “Chat Completions” endpoint (Azure OpenAI, Mistral, OpenRouter, a company gateway…), with your personal key.',
+      examples: 'Examples: {list}',
+      connected: {
+        one: 'Endpoint reachable, key accepted: {count} model',
+        other: 'Endpoint reachable, key accepted: {count} models',
+      },
+      modelDesc:
+        'Name of the model at this provider; “Test” lists those it offers (and checks the key).',
+      note: 'The request goes to this address with your key, stored in the system keyring. Prices and data retention are those of this provider.',
     },
     privacy: {
       title: 'What is sent',

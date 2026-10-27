@@ -2,6 +2,7 @@
  * Aides IA : modèles proposés, serveurs locaux connus, langue de la consigne et lecture de
  * la réponse. Le moteur (src-tauri/src/ai.rs) envoie la demande ; ce module ne dépend que de
  * types. Repris de Gitsune et Makeneko (mêmes modèles, mêmes serveurs) : modifier ensemble.
+ * Le fournisseur « compatible OpenAI » vient de Kodama (même code).
  */
 import type { AiKeyedService, AiService } from './types';
 
@@ -10,7 +11,14 @@ export type AiProvider = AiService;
 export type { AiKeyedService, AiService };
 
 /** Fournisseurs, dans l'ordre des réglages. */
-export const AI_PROVIDERS: AiService[] = ['anthropic', 'copilot', 'gemini', 'openai', 'local'];
+export const AI_PROVIDERS: AiService[] = [
+  'anthropic',
+  'copilot',
+  'gemini',
+  'openai',
+  'local',
+  'compatible',
+];
 
 /** Gamme d'un modèle (texte d'aide : `assist.modelHints.<gamme>`). */
 export type ModelTier = 'fast' | 'balanced' | 'capable';
@@ -98,6 +106,13 @@ export const DEFAULT_LOCAL_URL: string = LOCAL_SERVERS[0].url;
 export const localServerOf = (url: string) =>
   LOCAL_SERVERS.find((s) => s.url === url.trim().replace(/\/+$/, ''));
 
+/** Points d'accès compatibles OpenAI connus, proposés comme exemples d'adresse. */
+export const COMPATIBLE_EXAMPLES = [
+  'https://api.mistral.ai/v1',
+  'https://openrouter.ai/api/v1',
+  'https://<ressource>.openai.azure.com/openai/v1',
+];
+
 /** Copilot : `auto` laisse Copilot choisir le modèle (selon l'abonnement). */
 export const COPILOT_AUTO = 'auto';
 
@@ -107,8 +122,9 @@ export const DEFAULT_MODELS: Record<AiService, string> = {
   openai: KEYED_SERVICES.openai.models[0].id,
   gemini: KEYED_SERVICES.gemini.models[0].id,
   copilot: COPILOT_AUTO,
-  // Modèle local : choisi parmi ceux téléchargés sur le serveur.
+  // Modèle local ou compatible : choisi parmi ceux que propose le serveur.
   local: '',
+  compatible: '',
 };
 
 /** Installation de GitHub Copilot CLI (documentation de GitHub). */

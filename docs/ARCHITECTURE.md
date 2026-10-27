@@ -107,9 +107,10 @@ Datanuki). `sql_execute` complète une requête qui désigne une connexion de Da
 `datanuki`) : chaîne de connexion ADO.NET et mot de passe ne passent jamais par l'interface.
 
 `assist.rs` et `ai.rs` portent les aides IA (désactivées par défaut, voir [AI.md](AI.md)) :
-fournisseurs (Claude, OpenAI, Gemini, modèle local compatible OpenAI ; GitHub Copilot par sa
-CLI, `copilot.rs`), réponses en flux (évènement `loginu://ai`), clés au trousseau
-(`keystore.rs`), règle du poste `LOGINU_AI`. Couche reprise de Gitsune et Makeneko.
+fournisseurs (Claude, OpenAI, Gemini, modèle local compatible OpenAI, point d'accès compatible
+OpenAI avec clé ; GitHub Copilot par sa CLI, `copilot.rs`), réponses en flux (évènement
+`loginu://ai`), clés au trousseau (`keystore.rs`), règle du poste `LOGINU_AI`. Couche reprise
+de Gitsune et Makeneko ; le fournisseur compatible vient de Kodama.
 
 `profiler.rs` lance le compagnon `loginu-dotnet`, livré dans les ressources (`dotnet/`, lancé par
 `dotnet loginu-dotnet.dll` ; un chemin réglé ou le PATH le remplace) :

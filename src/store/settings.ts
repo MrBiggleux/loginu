@@ -163,6 +163,8 @@ export interface SettingsState {
   aiModels: Partial<Record<AiService, string>>;
   /** Adresse de l'API du serveur de modèles local (LM Studio, Ollama…). */
   aiLocalUrl: string;
+  /** Adresse du point d'accès compatible OpenAI (sa clé est au trousseau). */
+  aiCompatibleUrl: string;
   /**
    * Masquer les secrets (mots de passe, jetons, clés, chaînes de connexion, adresses
    * e-mail) avant tout envoi au modèle (`lib/redact.ts`). Activé par défaut.
@@ -283,6 +285,7 @@ export const useSettings = create<SettingsState>()(
       aiProvider: 'anthropic',
       aiModels: { ...DEFAULT_MODELS },
       aiLocalUrl: DEFAULT_LOCAL_URL,
+      aiCompatibleUrl: '',
       aiRedact: true,
       correlationColumns: DEFAULT_CORRELATION_COLUMNS,
       profiles: BUILTIN_PROFILES,

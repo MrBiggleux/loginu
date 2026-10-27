@@ -44,18 +44,27 @@ reporte dans les autres.
 | Gemini         | Clé d'API Google (`streamGenerateContent`)                                                            |
 | ChatGPT        | Clé d'API OpenAI (Responses API, `store: false`)                                                      |
 | Modèle local   | Serveur compatible OpenAI : LM Studio (1234), Ollama (11434), Jan, llama.cpp                          |
+| Compatible     | Point d'accès « Chat Completions » choisi (Azure OpenAI, Mistral, OpenRouter…), clé personnelle       |
 
 Les clés sont rangées dans le trousseau du système (service `loginu`,
-comptes `ai:anthropic`, `ai:openai`, `ai:gemini` ; `src-tauri/src/keystore.rs`), jamais dans
-un fichier ni renvoyées à l'interface. Un modèle local reçoit moins de contexte (24 000
-caractères au lieu de 60 000).
+comptes `ai:anthropic`, `ai:openai`, `ai:gemini`, `ai:compatible` ; `src-tauri/src/keystore.rs`),
+jamais dans un fichier ni renvoyées à l'interface. Un modèle local reçoit moins de contexte
+(24 000 caractères au lieu de 60 000).
+
+Le fournisseur « compatible OpenAI » (repris de Kodama) passe par le même chemin que le
+modèle local (`complete_local`, `local_models`), avec l'adresse choisie dans Réglages › IA
+(`aiCompatibleUrl`) et la clé du trousseau en `Authorization: Bearer` ; il passe par le client
+Internet (proxy du poste), pas par le client sans proxy du modèle local. « Tester » liste ses
+modèles (`GET /models`) avec la clé saisie, sinon celle du trousseau ; une réponse 401 ou 403
+devient l'erreur « clé refusée ».
 
 ## Poste géré et serveur
 
 La variable d'environnement `LOGINU_AI` l'emporte sur les réglages :
 
 - `off` (ou `0`, `false`, `no`, `disabled`) : aides IA désactivées, rien n'apparaît ;
-- `local` : seul le modèle local est permis, rien ne quitte la machine.
+- `local` : seul le modèle local est permis, rien ne quitte la machine (un point d'accès
+  compatible OpenAI est refusé).
 
 Le serveur Loginu (`loginu-server`) ne propose pas d'aides IA : elles appartiennent à
 l'application de bureau, où sont les clés de chacun (`http.ts` : règle « désactivées »).
