@@ -57,3 +57,9 @@ Voir docs/ARCHITECTURE.md.
   travail fini et vérifié en local ; regrouper les commits avant de pousser. Sur une PR, la CI
   ne lance que l'interface et Windows ; Linux et macOS sont manuels (_Run workflow_).
 - Ne jamais ajouter de logs réels au dépôt ; `samples/` contient des exemples fictifs.
+- Publication locale (sans compilation sur Actions) pour le site du Bestiaire : `npm run
+publication` (`scripts/publication.mjs`, logique testée dans `scripts/lib/publication.mjs`) →
+  `publication/historique.json` + `publication/<version>/notes.md` + installateurs ; `--release`
+  publie la release GitHub et prévient le site. Variable `PUBLICATION_LOCALE` : release-please ne
+  lance plus la compilation. Script commun aux six applications de la suite (réglages propres :
+  `publication` de package.json) : le corriger dans toutes.

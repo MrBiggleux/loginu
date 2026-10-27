@@ -24,3 +24,6 @@ dotnet/nupkg/
 # Compagnon .NET publié pour les installateurs (npm run dotnet:bundle)
 src-tauri/resources/dotnet/*
 !src-tauri/resources/dotnet/README.md
+
+# Versions préparées pour le site du Bestiaire (npm run publication)
+publication/

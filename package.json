@@ -20,7 +20,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "gen:log": "node scripts/generate-log.mjs"
+    "gen:log": "node scripts/generate-log.mjs",
+    "publication": "node scripts/publication.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.21",
