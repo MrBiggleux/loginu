@@ -109,7 +109,7 @@ describe('ancrage des panneaux', () => {
     expect(openPanels(d, 'bottom')).toEqual(['detail']);
   });
 
-  it('ferme, rouvre et bascule un panneau depuis la barre d’activité', () => {
+  it('ferme, rouvre et bascule un panneau par un raccourci', () => {
     let d = hidePanel(OPEN, 'stats');
     expect(openPanels(d, 'right')).toEqual(['bookmarks']);
     expect(frontPanel(d, 'bookmarks')).toBe('bookmarks');

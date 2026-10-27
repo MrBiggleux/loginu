@@ -15,7 +15,7 @@ use crate::detect::detect_format;
 use crate::error::{Error, ErrorCode, Result};
 use crate::export::{csv_field, ExportFormat, Span};
 use crate::flame::{self, FlameMode, FlameProfile, SampleInput, SpanInput};
-use crate::folder::{scan, NamePattern};
+use crate::folder::{matching_files, scan, NamePattern};
 use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
 use crate::progress;
@@ -89,6 +89,16 @@ pub struct FolderInfo {
     /// Profil imposé, ou `None` (détection automatique).
     pub profile_id: Option<String>,
     pub files: usize,
+}
+
+/// Résultat de « Vider le dossier » (voir `View::empty_folder`).
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmptiedFolder {
+    /// Fichiers supprimés, ou à supprimer pour un essai à blanc.
+    pub files: Vec<String>,
+    /// Fichiers impossibles à supprimer (ouverts par une autre application, protégés).
+    pub failed: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -939,6 +949,43 @@ impl View {
             }
         }
         self.rebuild()
+    }
+
+    /// Vide un dossier suivi : supprime du disque tous ses fichiers correspondant au motif
+    /// (sous-dossiers compris s'il est récursif, sans limite de nombre), et les retire de la
+    /// vue. Le dossier reste suivi : les fichiers recréés ensuite seront ajoutés. Avec
+    /// `dry_run`, rien n'est supprimé : la liste des fichiers concernés est renvoyée.
+    pub fn empty_folder(&mut self, index: usize, dry_run: bool) -> Result<EmptiedFolder> {
+        let folder = self.folders.get(index).ok_or(ErrorCode::SourceNotFound)?;
+        let files = matching_files(
+            Path::new(&folder.spec.path),
+            &folder.pattern,
+            folder.spec.recursive,
+        );
+        if dry_run {
+            return Ok(EmptiedFolder {
+                files: files.iter().map(|p| p.display().to_string()).collect(),
+                failed: Vec::new(),
+            });
+        }
+        let mut report = EmptiedFolder::default();
+        let mut deleted = HashSet::new();
+        for path in files {
+            match std::fs::remove_file(&path) {
+                // Déjà supprimé entre-temps : le résultat est le même.
+                Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                    report.failed.push(path.display().to_string());
+                }
+                _ => {
+                    report.files.push(path.display().to_string());
+                    deleted.insert(path);
+                }
+            }
+        }
+        self.slots
+            .retain(|s| s.folder != Some(index) || !deleted.contains(s.source.path()));
+        self.rebuild()?;
+        Ok(report)
     }
 
     /// Intervalle minimal entre deux parcours des dossiers (2 s par défaut).
@@ -3231,6 +3278,47 @@ mod tests {
         write(dir.path(), "app-3.log", "2024-01-01T10:00:09Z INFO third\n");
         assert!(view.poll().unwrap().changed);
         assert_eq!(column(&view, "message"), ["first", "third"]);
+    }
+
+    #[test]
+    fn emptied_folder_deletes_matching_files_and_keeps_following() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("archive");
+        std::fs::create_dir(&sub).unwrap();
+        write(dir.path(), "a.log", "2024-01-01T10:00:00Z INFO a\n");
+        write(dir.path(), "notes.md", "kept\n");
+        write(&sub, "old.log", "2024-01-01T09:00:00Z INFO old\n");
+        let other = tempfile::tempdir().unwrap();
+        let single = write(other.path(), "single.log", "2024-01-01T10:00:02Z INFO s\n");
+
+        let mut view = View::open(&[spec(&single, FormatKind::Regex)]).unwrap();
+        view.set_scan_interval(Duration::ZERO);
+        let mut recursive = folder(dir.path(), "*.log");
+        recursive.recursive = true;
+        view.add_folder(recursive).unwrap();
+        assert_eq!(view.stats().total, 3);
+
+        // Essai à blanc : la liste, sans rien supprimer.
+        let preview = view.empty_folder(0, true).unwrap();
+        assert_eq!(preview.files.len(), 2);
+        assert!(dir.path().join("a.log").exists());
+        assert_eq!(view.stats().total, 3);
+
+        let report = view.empty_folder(0, false).unwrap();
+        assert_eq!(report.files.len(), 2);
+        assert!(report.failed.is_empty());
+        assert!(!dir.path().join("a.log").exists());
+        assert!(!sub.join("old.log").exists());
+        assert!(dir.path().join("notes.md").exists());
+        assert!(single.exists());
+        assert_eq!(column(&view, "message"), ["s"]);
+        assert_eq!(view.folders()[0].files, 0);
+
+        // Toujours suivi : un fichier recréé (même nom) est ajouté au prochain passage.
+        write(dir.path(), "a.log", "2024-01-01T11:00:00Z INFO again\n");
+        assert!(view.poll().unwrap().changed);
+        assert_eq!(column(&view, "message"), ["s", "again"]);
+        assert!(view.empty_folder(1, false).is_err());
     }
 
     #[test]

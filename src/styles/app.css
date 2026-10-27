@@ -2695,52 +2695,6 @@ input[type='color'] {
   outline: none;
 }
 
-.activity-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 44px;
-  flex: none;
-  padding: 8px 0;
-  border-right: 1px solid var(--border);
-  background: var(--bg-elev);
-}
-.activity-btn {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.activity-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.activity-btn.active {
-  color: var(--accent-strong);
-}
-.activity-btn.active::before {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--accent);
-  animation: pop-in 0.2s var(--ease);
-}
-
 .dock {
   position: relative;
   display: flex;
@@ -3354,6 +3308,36 @@ body.dragging-column * {
 .source-editor {
   padding: 4px 10px 10px 14px;
   animation: fade-up 0.2s var(--ease);
+}
+/* « Vider le dossier » : confirmation avec la liste des fichiers supprimés. */
+.empty-folder-dialog p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.empty-folder-dialog .question {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.empty-folder-dialog .note {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.empty-folder-dialog .files {
+  max-height: 220px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-log);
+  font-size: 12px;
+  list-style: none;
+}
+.empty-folder-dialog .files li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .source-meta {
   display: flex;
@@ -6752,6 +6736,57 @@ body.dragging-column * {
 .ai-badge.ok {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
   color: var(--ok);
+}
+.ai-badge.warn {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+/* Réglages › IA › Copilot : état de la connexion et bouton, sur une ligne (repris de Gitsune). */
+.ai-copilot-auth {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.ai-copilot-auth .ai-badge {
+  white-space: nowrap;
+}
+/* Connexion de Copilot CLI par code : le code à saisir sur GitHub, bien visible. */
+.ai-device {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev));
+  animation: fade-up 0.2s var(--ease);
+}
+.ai-device .hint {
+  margin: 0;
+}
+.ai-device .ai-actions {
+  align-items: center;
+}
+.ai-device .grow {
+  flex: 1;
+}
+.ai-device-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.ai-device-code {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-log);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  user-select: all;
 }
 .ai-input-row {
   display: flex;

@@ -4,6 +4,7 @@ import { openFiles } from '../store/actions';
 import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
 import { shortcutLabel } from '../lib/shortcuts';
+import { PanelsMenu } from './dock/PanelsMenu';
 import { NotificationCenter } from './NotificationCenter';
 import { TabStrip } from './TabStrip';
 import { WorkspaceMenu } from './WorkspaceMenu';
@@ -34,6 +35,7 @@ export function TitleBar({
         >
           <FolderOpen size={15} /> {t('titlebar.open')}
         </button>
+        <PanelsMenu />
         <button
           className="icon-btn"
           title={t('titlebar.theme', { theme: t(`settings.theme.${theme}`) })}

@@ -67,7 +67,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Les panneaux' },
         {
           type: 'p',
-          text: 'Sources, Détail, Statistiques, Trace, Profil, Signets et Analyses IA se placent à gauche, à droite, sous la grille (même largeur qu’elle) ou en bas de la fenêtre (toute la largeur), comme dans Visual Studio : glissez leur onglet, des guides apparaissent. Les flèches au bord et la boussole du centre l’ancrent dans une zone ; celles d’un panneau l’ajoutent à ses onglets ou le placent à côté (au-dessus, en dessous, à gauche, à droite). Déposé dans une barre d’onglets, il s’y range à l’endroit marqué. Clic droit sur un onglet : l’ancrer ailleurs, le fermer, replier sa zone ou revenir à la disposition d’origine. La croix d’un groupe le ferme, ou replie la zone s’il y est seul ; la barre d’activité, à gauche, rouvre chaque panneau à sa place.',
+          text: 'Sources, Détail, Statistiques, Trace, Profil, Signets et Analyses IA se placent à gauche, à droite, sous la grille (même largeur qu’elle) ou en bas de la fenêtre (toute la largeur), comme dans Visual Studio : glissez leur onglet, des guides apparaissent. Les flèches au bord et la boussole du centre l’ancrent dans une zone ; celles d’un panneau l’ajoutent à ses onglets ou le placent à côté (au-dessus, en dessous, à gauche, à droite). Déposé dans une barre d’onglets, il s’y range à l’endroit marqué. Clic droit sur un onglet : l’ancrer ailleurs, le fermer, replier sa zone ou revenir à la disposition d’origine. La croix d’un groupe le ferme, ou replie la zone s’il y est seul ; le bouton Panneaux de la barre de titre affiche ou ferme chaque panneau, à sa place.',
         },
       ],
     },
@@ -296,6 +296,10 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Les aides IA sont **facultatives et désactivées par défaut** : tant que l’interrupteur de Réglages → **IA** est éteint, aucun bouton lié à l’IA n’apparaît et rien n’est envoyé. Elles utilisent le fournisseur de votre choix : **Claude**, **ChatGPT** ou **Gemini** (votre clé d’API, rangée dans le trousseau du système), **GitHub Copilot** (votre abonnement, par sa CLI) ou un **modèle local** (LM Studio, Ollama, Jan, llama.cpp : rien ne quitte la machine).',
+        },
+        {
+          type: 'p',
+          text: '**GitHub Copilot** : installez GitHub Copilot CLI, puis **Se connecter** (Réglages → IA) : Loginu affiche un code à usage unique, déjà copié, et ouvre la page de GitHub où le coller (`copilot login --device-code` dans un terminal revient au même) ; une session de GitHub CLI (`gh`) convient aussi. Le réglage **Connexion** indique le compte que la CLI utilisera (`@identifiant`, session `gh` ou variable d’environnement `GH_TOKEN`…), lu sur la machine sans requête ; **Changer de compte** relance la connexion.',
         },
         { type: 'h', text: 'Expliquer un évènement' },
         {

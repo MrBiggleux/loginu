@@ -1,5 +1,6 @@
 import type {
   AiChunk,
+  CopilotDeviceCode,
   AiExplainRequest,
   AiFilterRequest,
   AiKeyedService,
@@ -8,6 +9,7 @@ import type {
   AiSummaryRequest,
   AiText,
   CopilotStatus,
+  EmptiedFolder,
   EntryDetail,
   ErrorMarks,
   ExportFormat,
@@ -140,6 +142,12 @@ export interface Backend {
   addFolder(id: number, folder: FolderSpec): Promise<ViewInfo>;
   updateFolder(id: number, index: number, folder: FolderSpec): Promise<ViewInfo>;
   removeFolder(id: number, index: number): Promise<ViewInfo>;
+  /**
+   * Supprime du disque les fichiers d'un dossier suivi qui correspondent à son motif, et les
+   * retire de la vue (application de bureau seulement). Avec `dryRun`, rien n'est supprimé :
+   * renvoie la liste des fichiers concernés.
+   */
+  emptyFolder(id: number, index: number, dryRun: boolean): Promise<EmptiedFolder>;
   setSourceOffset(id: number, index: number, minutes: number): Promise<ViewInfo>;
   setQuery(id: number, query: Query): Promise<ViewStats>;
   getRows(id: number, start: number, count: number): Promise<LogRow[]>;
@@ -203,9 +211,16 @@ export interface Backend {
   aiCheck(provider: AiKeyedService, key: string | null): Promise<void>;
   /** Modèles d'un serveur local (sert aussi de test de connexion). */
   aiLocalModels(endpoint: string): Promise<string[]>;
+  /** GitHub Copilot CLI : présente ou non, sa version et le compte connecté (sans requête). */
   copilotStatus(): Promise<CopilotStatus>;
-  /** Connecte GitHub Copilot CLI (autorisation dans le navigateur). */
-  copilotLogin(): Promise<void>;
+  /**
+   * Connecte GitHub Copilot CLI au compte GitHub par code (`copilot login --device-code`) :
+   * `onCode` reçoit le code à saisir sur GitHub ; la promesse se résout une fois l'accès
+   * autorisé.
+   */
+  copilotLogin(onCode: (code: CopilotDeviceCode) => void): Promise<void>;
+  /** Annule la connexion en cours (la promesse de `copilotLogin` échoue). */
+  copilotLoginCancel(): Promise<void>;
   /** Explique un évènement ; le texte arrive aussi par `onAiChunk`. */
   aiExplain(request: AiExplainRequest, opId: string): Promise<AiText>;
   /** Filtres (JSON) d'après une recherche décrite en langage naturel. */

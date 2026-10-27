@@ -97,7 +97,7 @@ export function DockZone({ zone, tab }: { zone: Zone; tab: ViewTab }) {
 }
 
 /**
- * Bouton de fermeture d'un groupe : replie la zone s'il y est seul (la barre d'activité la
+ * Bouton de fermeture d'un groupe : replie la zone s'il y est seul (le menu Panneaux la
  * rouvre telle quelle), sinon ferme le groupe (ses panneaux se rouvriront à cette place).
  */
 function HideButton({ zone, group }: { zone: Zone; group: DockGroup }) {

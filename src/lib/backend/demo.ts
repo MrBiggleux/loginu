@@ -1632,6 +1632,17 @@ export const demoBackend: Backend = {
     return info(view);
   },
 
+  // Fichiers fictifs : retirés de la vue, le dossier reste suivi (de nouveaux arrivent).
+  async emptyFolder(id, index, dryRun) {
+    const view = get(id);
+    const files = view.sources.filter((s) => s.folder === index).map((s) => s.spec.path);
+    if (!dryRun) {
+      view.sources = view.sources.filter((s) => s.folder !== index);
+      rebuild(view);
+    }
+    return { view: info(view), files, failed: [] };
+  },
+
   async setSourceOffset(id, index, minutes) {
     const view = get(id);
     view.sources[index].spec = { ...view.sources[index].spec, offsetMinutes: minutes };

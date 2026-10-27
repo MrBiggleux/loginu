@@ -157,6 +157,8 @@ interface ViewsState {
   followFolder: (id: number, path: string, settings?: Partial<FolderSettings>) => Promise<void>;
   updateFolder: (id: number, index: number, settings: Partial<FolderSettings>) => Promise<void>;
   removeFolder: (id: number, index: number) => Promise<void>;
+  /** Supprime du disque les fichiers d'un dossier suivi (après confirmation) ; il reste suivi. */
+  emptyFolder: (id: number, index: number) => Promise<void>;
   /** Nouvel onglet vide (bouton + des onglets), éventuellement dans un groupe. */
   newTab: (groupId?: string) => Promise<void>;
   rename: (id: number, title: string) => void;
@@ -775,6 +777,26 @@ export const useViews = create<ViewsState>()((set, get) => {
       try {
         applyInfo(await backend.removeFolder(id, index));
         await sendQuery(id);
+      } catch (error) {
+        get().toast(error);
+      }
+    },
+
+    async emptyFolder(id, index) {
+      const folder = tab(id)?.folders[index];
+      if (!folder) return;
+      try {
+        const { view, files, failed } = await backend.emptyFolder(id, index, false);
+        applyInfo(view);
+        await sendQuery(id);
+        const name = folder.path.split(/[\\/]/).filter(Boolean).pop() ?? folder.path;
+        if (files.length > 0 || failed.length === 0) {
+          get().toast(t('sources.emptied', { count: files.length, name }), 'info');
+        }
+        if (failed.length > 0) {
+          const list = failed.map(baseName).join(', ');
+          get().toast(t('sources.emptyFailed', { count: failed.length, files: list }));
+        }
       } catch (error) {
         get().toast(error);
       }

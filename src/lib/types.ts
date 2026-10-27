@@ -155,6 +155,14 @@ export interface ViewInfo extends ViewStats {
   folders: FolderInfo[];
 }
 
+/** « Vider le dossier » : vue à jour, fichiers supprimés (ou à supprimer, essai à blanc). */
+export interface EmptiedFolder {
+  view: ViewInfo;
+  files: string[];
+  /** Fichiers impossibles à supprimer (ouverts par une autre application, protégés). */
+  failed: string[];
+}
+
 export interface UpdateEvent extends ViewInfo {
   reset: boolean;
   /** Première position filtrée à recharger, si `reset` est faux. */
@@ -613,6 +621,26 @@ export interface AiStatus {
 export interface CopilotStatus {
   installed: boolean;
   version: string | null;
+  /**
+   * Identification que la CLI utilisera, lue sur la machine sans requête (`null` ou absente :
+   * aucune, connexion à faire). Ne dit pas si le jeton est encore accepté.
+   */
+  auth?: CopilotAuth | null;
+}
+
+export interface CopilotAuth {
+  /** Variable d'environnement, `copilot login` ou session de GitHub CLI. */
+  source: 'env' | 'login' | 'gh';
+  login: string | null;
+  /** Hôte, ou nom de la variable d'environnement. */
+  detail: string | null;
+}
+
+/** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
+export interface CopilotDeviceCode {
+  code: string;
+  /** Page où le saisir (`https://github.com/login/device`). */
+  url: string;
 }
 
 /** Règle du poste (`LOGINU_AI`) : aides désactivées, ou modèle local seulement. */

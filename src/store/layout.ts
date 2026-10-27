@@ -43,7 +43,7 @@ interface LayoutState {
   /** Affiche un panneau (rouvert, zone dépliée, onglet au premier plan). */
   show: (panel: PanelId) => void;
   hide: (panel: PanelId) => void;
-  /** Barre d'activité : affiche le panneau, ou ferme son groupe s'il est à l'écran. */
+  /** Raccourci : affiche le panneau, ou ferme son groupe s'il est à l'écran. */
   toggle: (panel: PanelId) => void;
   /** Bouton de fermeture d'un groupe : replie la zone s'il y est seul, sinon le ferme. */
   closeGroup: (zone: Zone, group: string) => void;

@@ -504,6 +504,7 @@ export const en: Messages = {
 
   dock: {
     panels: 'Panels',
+    menu: 'Panels: show or close',
     left: 'left',
     right: 'right',
     bottom: 'below the grid',
@@ -727,6 +728,31 @@ export const en: Messages = {
     stopFollowing: 'Stop following',
     editFolder: 'Edit folder settings',
     fromFolder: 'Added by followed folder {path}',
+    menuHint: '{path}\nRight-click: menu',
+    properties: 'Format and time offset',
+    copyPath: 'Copy path',
+    removeFromView: 'Remove from view',
+    emptyFolder: 'Empty folder…',
+    emptyTitle: 'Empty folder',
+    emptyConfirm: {
+      one: 'Permanently delete {count} file from {path}?',
+      other: 'Permanently delete {count} files from {path}?',
+    },
+    emptyScope: 'Files matching “{pattern}”, in this folder only.',
+    emptyScopeRecursive: 'Files matching “{pattern}”, including subfolders.',
+    emptyWarning:
+      'They do not go to the recycle bin. The folder is still followed: files created again later (by the application writing these logs) will be added.',
+    emptyNothing: 'No file matches “{pattern}” in {path}.',
+    emptyMore: { one: '… and {count} more', other: '… and {count} more' },
+    emptied: {
+      one: '{count} file deleted from {name}',
+      other: '{count} files deleted from {name}',
+    },
+    emptyFailed: {
+      one: '{count} file could not be deleted (open in another application or protected): {files}',
+      other:
+        '{count} files could not be deleted (open in another application or protected): {files}',
+    },
   },
 
   timeline: {
@@ -1093,7 +1119,23 @@ export const en: Messages = {
       loginDesc:
         'With your GitHub account and its Copilot subscription (personal or business): Loginu sees no token. A GitHub CLI (gh) session also works.',
       loginButton: 'Sign in',
-      loggingIn: 'Allow access in the browser…',
+      switchAccount: 'Switch account',
+      connected: 'Signed in',
+      disconnected: 'Not signed in',
+      notConnected: 'No sign-in found.',
+      viaLogin:
+        'Signed in to GitHub as @{login} (copilot login); if the token has expired, Loginu will tell you on the first request.',
+      viaConfig: 'Signed in to GitHub (token in the Copilot CLI configuration).',
+      viaGh: 'Signed in through the GitHub CLI (gh) session as @{login}.',
+      viaEnv:
+        'Identified by the {variable} environment variable, which takes precedence over any signed-in account.',
+      loggingIn: 'Waiting for authorization…',
+      deviceTitle: 'Enter this code on GitHub',
+      deviceHint:
+        'Code copied and GitHub page opened: paste it, then authorize GitHub Copilot CLI. Loginu updates once access is granted.',
+      copyCode: 'Copy the code',
+      codeCopied: 'Code copied',
+      openDevice: 'Open GitHub',
       loggedIn: 'GitHub Copilot CLI signed in',
       modelDesc:
         '“auto” lets Copilot choose; otherwise, a model of your subscription (the CLI’s /model command lists them).',
@@ -1220,6 +1262,7 @@ export const en: Messages = {
       'Turn on HTTP reception (Settings → Network reception): the .NET data arrives there',
     profilerUnavailable:
       'The .NET profiler starts from the desktop application, or from the command line on the server',
+    emptyFolderUnavailable: 'Emptying a folder is only possible from the desktop application',
     aiDisabled: 'AI features are disabled on this computer ({subject})',
     aiKeyMissing: 'No API key saved for {subject}: add it in Settings › AI',
     aiKeystore: 'System keychain unavailable: the API key can be neither read nor saved',

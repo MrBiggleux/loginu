@@ -516,6 +516,7 @@ export const fr = {
 
   dock: {
     panels: 'Panneaux',
+    menu: 'Panneaux : afficher ou fermer',
     left: 'à gauche',
     right: 'à droite',
     bottom: 'sous la grille',
@@ -745,6 +746,31 @@ export const fr = {
     stopFollowing: 'Ne plus suivre',
     editFolder: 'Modifier le suivi',
     fromFolder: 'Ajouté par le dossier suivi {path}',
+    menuHint: '{path}\nClic droit : menu',
+    properties: 'Format et décalage horaire',
+    copyPath: 'Copier le chemin',
+    removeFromView: 'Retirer de la vue',
+    emptyFolder: 'Vider le dossier…',
+    emptyTitle: 'Vider le dossier',
+    emptyConfirm: {
+      one: 'Supprimer définitivement {count} fichier de {path} ?',
+      other: 'Supprimer définitivement {count} fichiers de {path} ?',
+    },
+    emptyScope: 'Fichiers correspondant à « {pattern} », dans ce dossier seulement.',
+    emptyScopeRecursive: 'Fichiers correspondant à « {pattern} », sous-dossiers compris.',
+    emptyWarning:
+      'Ils ne passent pas par la corbeille. Le dossier reste suivi : les fichiers recréés ensuite (par l’application qui écrit ces logs) seront ajoutés.',
+    emptyNothing: 'Aucun fichier ne correspond à « {pattern} » dans {path}.',
+    emptyMore: { one: '… et {count} autre', other: '… et {count} autres' },
+    emptied: {
+      one: '{count} fichier supprimé de {name}',
+      other: '{count} fichiers supprimés de {name}',
+    },
+    emptyFailed: {
+      one: '{count} fichier n’a pas pu être supprimé (ouvert par une autre application ou protégé) : {files}',
+      other:
+        '{count} fichiers n’ont pas pu être supprimés (ouverts par une autre application ou protégés) : {files}',
+    },
   },
 
   timeline: {
@@ -1116,7 +1142,23 @@ export const fr = {
       loginDesc:
         'Avec votre compte GitHub et son abonnement Copilot (personnel ou d’entreprise) : Loginu ne voit aucun jeton. Une session de GitHub CLI (gh) convient aussi.',
       loginButton: 'Se connecter',
-      loggingIn: 'Autorisez l’accès dans le navigateur…',
+      switchAccount: 'Changer de compte',
+      connected: 'Connectée',
+      disconnected: 'Non connectée',
+      notConnected: 'Aucune connexion trouvée.',
+      viaLogin:
+        'Connectée à GitHub en tant que @{login} (copilot login) ; en cas de jeton expiré, Loginu vous le dira à la première demande.',
+      viaConfig: 'Connectée à GitHub (jeton dans la configuration de Copilot CLI).',
+      viaGh: 'Connectée par la session de GitHub CLI (gh) en tant que @{login}.',
+      viaEnv:
+        'Identifiée par la variable d’environnement {variable}, qui passe avant tout compte connecté.',
+      loggingIn: 'En attente de l’autorisation…',
+      deviceTitle: 'Saisissez ce code sur GitHub',
+      deviceHint:
+        'Code copié et page de GitHub ouverte : collez-le, puis autorisez GitHub Copilot CLI. Loginu se met à jour une fois l’accès accordé.',
+      copyCode: 'Copier le code',
+      codeCopied: 'Code copié',
+      openDevice: 'Ouvrir GitHub',
       loggedIn: 'GitHub Copilot CLI connectée',
       modelDesc:
         '« auto » laisse Copilot choisir ; sinon, un modèle de votre abonnement (la commande /model de la CLI les liste).',
@@ -1246,6 +1288,7 @@ export const fr = {
       'Activez la réception HTTP (Réglages → Réception réseau) : les données .NET y arrivent',
     profilerUnavailable:
       'Le profileur .NET se lance depuis l’application de bureau, ou en ligne de commande sur le serveur',
+    emptyFolderUnavailable: 'Vider un dossier n’est possible que depuis l’application de bureau',
     aiDisabled: 'Fonctions IA désactivées sur ce poste ({subject})',
     aiKeyMissing: 'Aucune clé d’API enregistrée pour {subject} : ajoutez-la dans Réglages › IA',
     aiKeystore:

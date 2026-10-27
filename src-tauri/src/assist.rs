@@ -17,6 +17,8 @@ type CommandResult<T> = Result<T, Error>;
 
 /// Évènement des aides IA : morceau de texte reçu pour la demande `op_id`.
 pub const AI: &str = "loginu://ai";
+/// Évènement : code à saisir sur GitHub pour connecter Copilot CLI.
+const COPILOT_CODE: &str = "loginu://copilot-code";
 
 /// Demandes en cours et clients HTTP (Internet, et sans proxy pour le modèle local).
 pub struct AiState {
@@ -271,7 +273,7 @@ pub async fn ai_summary(
     ai_stream(&app, &ai_state, &request.options, &prompt, op_id).await
 }
 
-/// GitHub Copilot CLI : installée ou non, et sa version.
+/// GitHub Copilot CLI : installée ou non, sa version et le compte qu'elle utilisera.
 #[tauri::command]
 pub async fn copilot_status() -> crate::copilot::CopilotStatus {
     tauri::async_runtime::spawn_blocking(crate::copilot::status)
@@ -279,10 +281,22 @@ pub async fn copilot_status() -> crate::copilot::CopilotStatus {
         .unwrap_or_default()
 }
 
-/// Connecte GitHub Copilot CLI au compte GitHub (autorisation dans le navigateur).
+/// Connecte GitHub Copilot CLI au compte GitHub par code : le code affiché par la CLI est
+/// transmis à l'interface (évènement `COPILOT_CODE`), qui le montre avec la page où le saisir.
 #[tauri::command]
-pub async fn copilot_login() -> CommandResult<()> {
-    blocking(crate::copilot::login).await
+pub async fn copilot_login(app: AppHandle) -> CommandResult<()> {
+    blocking(move || {
+        crate::copilot::login(|code| {
+            let _ = app.emit(COPILOT_CODE, code);
+        })
+    })
+    .await
+}
+
+/// Annule la connexion de Copilot CLI en cours.
+#[tauri::command]
+pub fn copilot_login_cancel() {
+    crate::copilot::cancel_login();
 }
 
 /// Interrompt une demande IA en cours (le texte déjà reçu est gardé).

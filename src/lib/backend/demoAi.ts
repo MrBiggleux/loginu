@@ -27,6 +27,7 @@ type AiCommands = Pick<
   | 'aiLocalModels'
   | 'copilotStatus'
   | 'copilotLogin'
+  | 'copilotLoginCancel'
   | 'aiExplain'
   | 'aiFilters'
   | 'aiSummary'
@@ -36,6 +37,7 @@ type AiCommands = Pick<
 
 const keys = new Set<AiKeyedService>();
 let copilotLogged = false;
+let copilotLoginCancelled = false;
 const listeners = new Set<(chunk: AiChunk) => void>();
 const cancelled = new Set<string>();
 
@@ -184,11 +186,27 @@ export const demoAi: AiCommands = {
   },
   async copilotStatus() {
     await sleep(150);
-    return { installed: true, version: '1.0.103' };
+    return {
+      installed: true,
+      version: '1.0.103',
+      auth: copilotLogged
+        ? { source: 'login' as const, login: 'MrBiggleux', detail: 'https://github.com' }
+        : null,
+    };
   },
-  async copilotLogin() {
-    await sleep(1200);
+  async copilotLogin(onCode) {
+    copilotLoginCancelled = false;
+    await sleep(600);
+    onCode({ code: 'D3M0-2026', url: 'https://github.com/login/device' });
+    // Saisie du code « sur GitHub » : quelques secondes, ou jusqu'à l'annulation.
+    for (let i = 0; i < 40; i++) {
+      await sleep(100);
+      if (copilotLoginCancelled) fail('aiProvider', 'copilot login');
+    }
     copilotLogged = true;
+  },
+  async copilotLoginCancel() {
+    copilotLoginCancelled = true;
   },
   async aiExplain(request, opId) {
     requireAi(request);
@@ -220,6 +238,7 @@ export const noAi: AiCommands = {
   aiLocalModels: () => fail('aiDisabled'),
   copilotStatus: async () => ({ installed: false, version: null }),
   copilotLogin: () => fail('aiDisabled'),
+  copilotLoginCancel: async () => undefined,
   aiExplain: () => fail('aiDisabled'),
   aiFilters: () => fail('aiDisabled'),
   aiSummary: () => fail('aiDisabled'),

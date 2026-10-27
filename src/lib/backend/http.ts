@@ -167,6 +167,10 @@ export function httpBackend(info: ServerInfo): Backend {
     dotnetEf6: async () => {
       throw { code: 'profilerUnavailable' };
     },
+    // Supprimer des fichiers du serveur depuis le navigateur : non (lecture seule).
+    emptyFolder: async () => {
+      throw { code: 'emptyFolderUnavailable' };
+    },
     // Requêtes SQL : depuis l'application de bureau (compagnon .NET sur le poste).
     sqlExecute: async () => {
       throw { code: 'sqlUnavailable' };

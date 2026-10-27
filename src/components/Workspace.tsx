@@ -7,7 +7,6 @@ import { useDrag } from '../store/drag';
 import { useLayout } from '../store/layout';
 import { useSettings } from '../store/settings';
 import type { ViewTab } from '../store/views';
-import { ActivityBar } from './dock/ActivityBar';
 import { DockGuides, DockZone } from './dock/Dock';
 import { EmptyState } from './EmptyState';
 import { FilterBar } from './FilterBar';
@@ -32,7 +31,7 @@ function FocusHint() {
 }
 
 /**
- * Contenu d'un onglet, façon IDE : barre d'activité, zones d'ancrage à gauche, à droite,
+ * Contenu d'un onglet, façon IDE : zones d'ancrage à gauche, à droite,
  * sous la liste des évènements (largeur partagée avec elle) et en bas de la fenêtre (toute
  * la largeur, sous les zones latérales), et la liste des évènements au centre.
  */
@@ -69,7 +68,6 @@ export function Workspace({ tab }: { tab: ViewTab }) {
   return (
     <>
       <div className={`workspace${dragging ? ' dragging' : ''}`}>
-        <ActivityBar />
         <div className="workspace-main">
           <div className="workspace-row">
             <DockZone zone="left" tab={tab} />

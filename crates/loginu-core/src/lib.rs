@@ -36,7 +36,7 @@ pub use query::{ColumnFilter, FilterOp, Query, Sort, LINE_COLUMN, TEXT_COLUMN, T
 pub use stats::{Bucket, Histogram};
 pub use stream::{StreamInfo, STREAM_SCHEME};
 pub use view::{
-    EntryDetail, ErrorMark, ErrorMarks, FolderInfo, FolderSpec, Profile, Related, RelatedEvent,
-    Row, SourceInfo, SourceSpec, Trace, TraceLog, TraceSpan, ValueCount, View, ViewChange,
-    ViewStats, CORRELATION_COLUMN, PARSER_COLUMN, SOURCE_COLUMN,
+    EmptiedFolder, EntryDetail, ErrorMark, ErrorMarks, FolderInfo, FolderSpec, Profile, Related,
+    RelatedEvent, Row, SourceInfo, SourceSpec, Trace, TraceLog, TraceSpan, ValueCount, View,
+    ViewChange, ViewStats, CORRELATION_COLUMN, PARSER_COLUMN, SOURCE_COLUMN,
 };

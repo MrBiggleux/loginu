@@ -1,6 +1,8 @@
 import {
   Check,
   CircleAlert,
+  CircleCheck,
+  Copy,
   Download,
   ExternalLink,
   KeyRound,
@@ -26,7 +28,7 @@ import {
   type LocalServerId,
 } from '../../lib/assist';
 import { backend } from '../../lib/backend';
-import type { AiKeyedService } from '../../lib/types';
+import type { AiKeyedService, CopilotDeviceCode } from '../../lib/types';
 import { hasKey, useAssist } from '../../store/assist';
 import { useSettings } from '../../store/settings';
 import { useViews } from '../../store/views';
@@ -272,6 +274,11 @@ function CopilotSettings() {
   const set = useSettings((s) => s.set);
   const [detecting, setDetecting] = useState(false);
   const [logging, setLogging] = useState(false);
+  // Code à saisir sur GitHub (flux « device code »), tant que la connexion est en attente.
+  const [device, setDevice] = useState<CopilotDeviceCode | null>(null);
+  // Astuce React : `useRef` garde une valeur d'un rendu à l'autre sans en provoquer : ici,
+  // savoir dans le `catch` que l'échec vient du bouton « Annuler ».
+  const cancelled = useRef(false);
 
   const detect = async () => {
     setDetecting(true);
@@ -283,19 +290,48 @@ function CopilotSettings() {
     void loadCopilot();
   }, [loadCopilot]);
 
+  // « Code copié » seulement si la copie a réussi (presse-papiers refusé : le code reste affiché).
+  const copyCode = (code: string) =>
+    void navigator.clipboard?.writeText(code).then(
+      () => flash(t('assist.copilot.codeCopied')),
+      () => undefined,
+    );
   const login = async () => {
     setLogging(true);
+    cancelled.current = false;
     try {
-      await backend.copilotLogin();
+      // Code reçu : copié et page de GitHub ouverte d'emblée, il ne reste qu'à le coller.
+      await backend.copilotLogin((code) => {
+        setDevice(code);
+        copyCode(code.code);
+        void openPage(code.url);
+      });
       flash(t('assist.copilot.loggedIn'));
     } catch (error) {
-      failed(error);
+      if (!cancelled.current) failed(error);
     } finally {
+      // Compte connecté relu dans tous les cas (connexion faite sur GitHub).
+      setDevice(null);
+      await loadCopilot();
       setLogging(false);
     }
   };
+  const cancelLogin = () => {
+    cancelled.current = true;
+    void backend.copilotLoginCancel();
+  };
 
   const installed = !!copilot?.installed;
+  const auth = installed ? (copilot?.auth ?? null) : null;
+  const authDesc = !auth
+    ? `${t('assist.copilot.notConnected')} ${t('assist.copilot.loginDesc')}`
+    : auth.source === 'env'
+      ? t('assist.copilot.viaEnv', { variable: auth.detail ?? '' })
+      : auth.source === 'gh'
+        ? t('assist.copilot.viaGh', { login: auth.login ?? '' })
+        : auth.login
+          ? t('assist.copilot.viaLogin', { login: auth.login })
+          : t('assist.copilot.viaConfig');
   return (
     <>
       <Setting
@@ -328,17 +364,65 @@ function CopilotSettings() {
           </button>
         </div>
       </Setting>
-      <Setting title={t('assist.copilot.login')} desc={t('assist.copilot.loginDesc')}>
-        <button
-          type="button"
-          className="btn"
-          disabled={!installed || logging}
-          onClick={() => void login()}
-        >
-          {logging ? spinner : <LogIn size={14} />}{' '}
-          {logging ? t('assist.copilot.loggingIn') : t('assist.copilot.loginButton')}
-        </button>
+      <Setting title={t('assist.copilot.login')} desc={authDesc}>
+        <div className="ai-copilot-auth">
+          {installed && (
+            <span className={`ai-badge ${auth ? 'ok' : 'warn'}`}>
+              {auth ? <CircleCheck size={11} /> : <CircleAlert size={11} />}{' '}
+              {auth
+                ? auth.login
+                  ? `@${auth.login}`
+                  : t('assist.copilot.connected')
+                : t('assist.copilot.disconnected')}
+            </span>
+          )}
+          <button
+            type="button"
+            className={`btn${auth ? ' ghost' : ''}`}
+            disabled={!installed || logging}
+            onClick={() => void login()}
+          >
+            {logging ? spinner : <LogIn size={14} />}{' '}
+            {logging
+              ? t('assist.copilot.loggingIn')
+              : auth
+                ? t('assist.copilot.switchAccount')
+                : t('assist.copilot.loginButton')}
+          </button>
+        </div>
       </Setting>
+      {logging && (
+        <div className="ai-device" role="status" aria-live="polite">
+          {device ? (
+            <>
+              <div className="ai-device-head">
+                <strong>{t('assist.copilot.deviceTitle')}</strong>
+                <code className="ai-device-code">{device.code}</code>
+              </div>
+              <p className="hint">{t('assist.copilot.deviceHint')}</p>
+            </>
+          ) : (
+            <p className="hint">{t('assist.copilot.loggingIn')}</p>
+          )}
+          <div className="ai-actions">
+            {device && (
+              <>
+                <button type="button" className="btn" onClick={() => copyCode(device.code)}>
+                  <Copy size={14} /> {t('assist.copilot.copyCode')}
+                </button>
+                <button type="button" className="btn" onClick={() => void openPage(device.url)}>
+                  <ExternalLink size={14} /> {t('assist.copilot.openDevice')}
+                </button>
+              </>
+            )}
+            <span className="grow" />
+            {spinner}
+            <button type="button" className="btn ghost" onClick={cancelLogin}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
       <Setting title={t('assist.model')} desc={t('assist.copilot.modelDesc')}>
         <Combobox
           className="mono"

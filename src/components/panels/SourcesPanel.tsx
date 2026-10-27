@@ -1,7 +1,9 @@
 import {
   ChevronDown,
   ChevronRight,
+  Copy,
   Crosshair,
+  Eraser,
   Eye,
   EyeOff,
   FilePlus2,
@@ -11,7 +13,7 @@ import {
   Settings2,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useT, type Translate } from '../../i18n';
 import { formatLabel, profileLabel, sourceColor, type ParserProfile } from '../../lib/presets';
 import { formatBytes, formatCount } from '../../lib/text';
@@ -20,8 +22,11 @@ import { backend } from '../../lib/backend';
 import { openFiles, openFolder } from '../../store/actions';
 import { useDotnet } from '../../store/dotnet';
 import { useSettings } from '../../store/settings';
+import { Modal } from '../Modal';
+import { Popover } from '../Popover';
 import { Select } from '../Select';
 import { StreamList } from '../StreamList';
+import { MenuItem } from '../ui';
 import { useViews, type FolderSettings, type ViewTab } from '../../store/views';
 
 /** Groupes de filtres pilotés par ce panneau. */
@@ -75,6 +80,17 @@ function setHidden(tab: ViewTab, group: string, column: string, values: Set<stri
     group,
   );
 }
+
+/** Position d'un menu contextuel (clic droit). */
+type MenuAnchor = { x: number; y: number };
+
+/** Ouvre un menu contextuel à la place du menu de la WebView. */
+const openMenu = (setMenu: (anchor: MenuAnchor) => void) => (e: React.MouseEvent) => {
+  e.preventDefault();
+  setMenu({ x: e.clientX, y: e.clientY });
+};
+
+const copyPath = (path: string) => void navigator.clipboard?.writeText(path);
 
 const toggleIn = (set: Set<string>, value: string) => {
   const next = new Set(set);
@@ -253,11 +269,21 @@ interface ItemProps {
 
 function SourceItem({ tab, source, index, merged, hidden, onToggle, onIsolate }: ItemProps) {
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const t = useT();
   const locale = useLocale();
+  const run = (action: () => void) => () => {
+    setMenu(null);
+    action();
+  };
   return (
     <div className={`source-item${hidden ? ' muted' : ''}${open ? ' open' : ''}`}>
-      <div className="source-item-head" onClick={() => setOpen(!open)} title={source.path}>
+      <div
+        className="source-item-head"
+        onClick={() => setOpen(!open)}
+        onContextMenu={openMenu(setMenu)}
+        title={t('sources.menuHint', { path: source.path })}
+      >
         <span
           className="dot"
           style={{ color: merged ? sourceColor(index) : 'var(--text-faint)' }}
@@ -299,6 +325,45 @@ function SourceItem({ tab, source, index, merged, hidden, onToggle, onIsolate }:
           merged={merged}
           onIsolate={onIsolate}
         />
+      )}
+      {menu && (
+        <Popover anchor={{ x: menu.x, y: menu.y - 6 }} onClose={() => setMenu(null)} width={240}>
+          <h4 title={source.path}>{source.name}</h4>
+          <div className="menu">
+            <MenuItem
+              icon={<Settings2 size={13} />}
+              label={t('sources.properties')}
+              active={open}
+              onClick={run(() => setOpen(!open))}
+            />
+            <MenuItem
+              icon={<Copy size={13} />}
+              label={t('sources.copyPath')}
+              onClick={run(() => copyPath(source.path))}
+            />
+            {merged && (
+              <>
+                <div className="menu-separator" />
+                <MenuItem
+                  icon={<Crosshair size={13} />}
+                  label={t('sources.isolate')}
+                  onClick={run(onIsolate)}
+                />
+                <MenuItem
+                  icon={hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                  label={hidden ? t('sources.showSource') : t('sources.hideSource')}
+                  onClick={run(onToggle)}
+                />
+              </>
+            )}
+            <div className="menu-separator" />
+            <MenuItem
+              icon={<Trash2 size={13} />}
+              label={t('sources.removeFromView')}
+              onClick={run(() => void useViews.getState().removeSource(tab.id, index))}
+            />
+          </div>
+        </Popover>
       )}
     </div>
   );
@@ -379,10 +444,24 @@ const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?
 /** Dossier suivi : nombre de fichiers, motifs, et réglages modifiables. */
 function FolderItem({ tab, folder, index }: { tab: ViewTab; folder: FolderInfo; index: number }) {
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const [emptying, setEmptying] = useState(false);
+  // Astuce React : `useCallback` garde la même fonction d'un rendu à l'autre ; sans lui, la
+  // fenêtre de confirmation relancerait son effet (la liste des fichiers) à chaque rendu.
+  const closeEmptying = useCallback(() => setEmptying(false), []);
   const t = useT();
+  const run = (action: () => void) => () => {
+    setMenu(null);
+    action();
+  };
   return (
     <div className={`source-item folder-item${open ? ' open' : ''}`}>
-      <div className="source-item-head" onClick={() => setOpen(!open)} title={folder.path}>
+      <div
+        className="source-item-head"
+        onClick={() => setOpen(!open)}
+        onContextMenu={openMenu(setMenu)}
+        title={t('sources.menuHint', { path: folder.path })}
+      >
         <Folder size={13} className="folder-icon" />
         <span className="name">{folderName(folder.path)}</span>
         <span className="pattern-badge">{folder.pattern || '*'}</span>
@@ -401,7 +480,139 @@ function FolderItem({ tab, folder, index }: { tab: ViewTab; folder: FolderInfo; 
       {open && (
         <FolderEditor tab={tab} folder={folder} index={index} onDone={() => setOpen(false)} />
       )}
+      {menu && (
+        <Popover anchor={{ x: menu.x, y: menu.y - 6 }} onClose={() => setMenu(null)} width={240}>
+          <h4 title={folder.path}>{folderName(folder.path)}</h4>
+          <div className="menu">
+            <MenuItem
+              icon={<Settings2 size={13} />}
+              label={t('sources.editFolder')}
+              active={open}
+              onClick={run(() => setOpen(!open))}
+            />
+            <MenuItem
+              icon={<Copy size={13} />}
+              label={t('sources.copyPath')}
+              onClick={run(() => copyPath(folder.path))}
+            />
+            <div className="menu-separator" />
+            {/* Le serveur ne supprime pas de fichiers depuis le navigateur. */}
+            {backend.kind !== 'server' && (
+              <MenuItem
+                icon={<Eraser size={13} />}
+                label={t('sources.emptyFolder')}
+                onClick={run(() => setEmptying(true))}
+              />
+            )}
+            <MenuItem
+              icon={<Trash2 size={13} />}
+              label={t('sources.stopFollowing')}
+              onClick={run(() => void useViews.getState().removeFolder(tab.id, index))}
+            />
+          </div>
+        </Popover>
+      )}
+      {emptying && (
+        <EmptyFolderDialog tab={tab} folder={folder} index={index} onClose={closeEmptying} />
+      )}
     </div>
+  );
+}
+
+/** Nombre de fichiers listés dans la confirmation (les autres sont comptés). */
+const LISTED_FILES = 100;
+
+/**
+ * Confirmation de « Vider le dossier » : un essai à blanc donne la liste des fichiers qui
+ * seront supprimés du disque (tous ceux du motif, pas seulement les 200 affichés).
+ */
+function EmptyFolderDialog({
+  tab,
+  folder,
+  index,
+  onClose,
+}: {
+  tab: ViewTab;
+  folder: FolderInfo;
+  index: number;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [files, setFiles] = useState<string[] | null>(null);
+  const pattern = folder.pattern || '*';
+
+  useEffect(() => {
+    let cancelled = false;
+    backend.emptyFolder(tab.id, index, true).then(
+      (result) => !cancelled && setFiles(result.files),
+      (error: unknown) => {
+        if (cancelled) return;
+        onClose();
+        useViews.getState().toast(error);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [tab.id, index, onClose]);
+
+  // Chemins relatifs au dossier, plus lisibles.
+  const relative = (path: string) =>
+    path.startsWith(folder.path) ? path.slice(folder.path.length).replace(/^[\\/]+/, '') : path;
+
+  return (
+    <Modal
+      title={t('sources.emptyTitle')}
+      icon={<Eraser size={18} />}
+      width={560}
+      className="empty-folder-dialog"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button
+            className="btn danger"
+            disabled={!files?.length}
+            onClick={() => {
+              onClose();
+              void useViews.getState().emptyFolder(tab.id, index);
+            }}
+          >
+            <Trash2 size={14} /> {t('common.delete')}
+          </button>
+        </>
+      }
+    >
+      {files === null ? (
+        <p className="note">{t('common.loading')}</p>
+      ) : files.length === 0 ? (
+        <p>{t('sources.emptyNothing', { pattern, path: folder.path })}</p>
+      ) : (
+        <>
+          <p className="question">
+            {t('sources.emptyConfirm', { count: files.length, path: folder.path })}
+          </p>
+          <p className="note">
+            {t(folder.recursive ? 'sources.emptyScopeRecursive' : 'sources.emptyScope', {
+              pattern,
+            })}
+          </p>
+          <ul className="files">
+            {files.slice(0, LISTED_FILES).map((file) => (
+              <li key={file} title={file}>
+                {relative(file)}
+              </li>
+            ))}
+          </ul>
+          {files.length > LISTED_FILES && (
+            <p className="note">{t('sources.emptyMore', { count: files.length - LISTED_FILES })}</p>
+          )}
+          <p className="danger-text">{t('sources.emptyWarning')}</p>
+        </>
+      )}
+    </Modal>
   );
 }
 

@@ -68,7 +68,7 @@ de la grille.
 
 ## Panneau Profil : où part le temps sur toutes les requêtes
 
-Le panneau « Profil » (barre d'activité, ancré par défaut en bas de la fenêtre) cumule les
+Le panneau « Profil » (bouton Panneaux de la barre de titre, ancré par défaut en bas de la fenêtre) cumule les
 spans de la vue filtrée : la période choisie sur la chronologie et les filtres s'appliquent.
 Chaque trace est parcourue de ses racines (spans sans parent connu : requêtes reçues, tâches)
 vers ses feuilles ; un même chemin de noms (`GET api/orders/{id}` → `OrderService.Load` →

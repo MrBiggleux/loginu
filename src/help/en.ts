@@ -66,7 +66,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Panels' },
         {
           type: 'p',
-          text: 'Sources, Detail, Statistics, Trace, Profile, Bookmarks and AI analyses go to the left, the right, below the grid (same width as the grid) or at the bottom of the window (full width), like in Visual Studio: drag their tab and guides appear. The arrows at the edges and the compass in the middle dock it in an area; those of a panel add it to its tabs or put it beside (above, below, left, right). Dropped in a tab strip, it goes where the marker shows. Right-click a tab to dock it elsewhere, close it, collapse its area or go back to the default layout. The cross of a group closes it, or collapses the area when it is alone there; the activity bar, on the left, reopens each panel in its place.',
+          text: 'Sources, Detail, Statistics, Trace, Profile, Bookmarks and AI analyses go to the left, the right, below the grid (same width as the grid) or at the bottom of the window (full width), like in Visual Studio: drag their tab and guides appear. The arrows at the edges and the compass in the middle dock it in an area; those of a panel add it to its tabs or put it beside (above, below, left, right). Dropped in a tab strip, it goes where the marker shows. Right-click a tab to dock it elsewhere, close it, collapse its area or go back to the default layout. The cross of a group closes it, or collapses the area when it is alone there; the Panels button in the title bar shows or closes each panel, in its place.',
         },
       ],
     },
@@ -295,6 +295,10 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'AI helpers are **optional and off by default**: while the switch in Settings → **AI** is off, no AI button appears and nothing is sent. They use the provider of your choice: **Claude**, **ChatGPT** or **Gemini** (your API key, stored in the system keychain), **GitHub Copilot** (your subscription, through its CLI) or a **local model** (LM Studio, Ollama, Jan, llama.cpp: nothing leaves the machine).',
+        },
+        {
+          type: 'p',
+          text: '**GitHub Copilot**: install GitHub Copilot CLI, then **Sign in** (Settings → AI): Loginu shows a one-time code, already copied, and opens the GitHub page where to paste it (`copilot login --device-code` in a terminal does the same); a GitHub CLI (`gh`) session works too. The **Sign-in** setting shows the account the CLI will use (`@username`, `gh` session or a `GH_TOKEN`… environment variable), read on the machine without any request; **Switch account** signs in again.',
         },
         { type: 'h', text: 'Explain an event' },
         {

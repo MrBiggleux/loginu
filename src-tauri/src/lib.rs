@@ -23,9 +23,9 @@ use std::time::Duration;
 use loginu_core::engine;
 use loginu_core::stream::{self, StreamInfo};
 use loginu_core::{
-    Engine, EntryDetail, Error, ErrorCode, ErrorMarks, ExportFormat, FlameMode, FlameProfile,
-    FolderSpec, GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig, Profile, Query,
-    Related, Row, SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
+    EmptiedFolder, Engine, EntryDetail, Error, ErrorCode, ErrorMarks, ExportFormat, FlameMode,
+    FlameProfile, FolderSpec, GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig,
+    Profile, Query, Related, Row, SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
 };
 use loginu_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -364,6 +364,31 @@ async fn remove_folder(state: State<'_, AppState>, id: u32, index: usize) -> Cmd
     state.engine.update(id, |v| v.remove_folder(index))
 }
 
+/// Dossier vidé : la vue à jour et les fichiers supprimés (ou à supprimer).
+#[derive(serde::Serialize)]
+struct EmptyFolderResult {
+    view: ViewInfo,
+    #[serde(flatten)]
+    report: EmptiedFolder,
+}
+
+/// Supprime du disque les fichiers d'un dossier suivi (application de bureau seulement :
+/// absent de `Engine::dispatch`, donc du serveur).
+#[tauri::command]
+async fn empty_folder(
+    state: State<'_, AppState>,
+    id: u32,
+    index: usize,
+    dry_run: bool,
+) -> CmdResult<EmptyFolderResult> {
+    let mut report = EmptiedFolder::default();
+    let view = state.engine.update(id, |v| {
+        report = v.empty_folder(index, dry_run)?;
+        Ok(())
+    })?;
+    Ok(EmptyFolderResult { view, report })
+}
+
 #[tauri::command]
 async fn set_source_offset(
     state: State<'_, AppState>,
@@ -637,6 +662,7 @@ pub fn run() {
             add_folder,
             update_folder,
             remove_folder,
+            empty_folder,
             set_source_offset,
             set_query,
             get_rows,
@@ -679,6 +705,7 @@ pub fn run() {
             assist::ai_summary,
             assist::copilot_status,
             assist::copilot_login,
+            assist::copilot_login_cancel,
             assist::ai_cancel,
         ])
         .run(tauri::generate_context!())

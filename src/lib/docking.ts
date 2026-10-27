@@ -40,7 +40,7 @@ export interface DockGroup {
 
 export interface Docking {
   zones: Record<Zone, DockGroup[]>;
-  /** Panneaux fermés (rouverts par la barre d'activité ou un raccourci). */
+  /** Panneaux fermés (rouverts par le menu Panneaux ou un raccourci). */
   hidden: PanelId[];
   /** Zones repliées : leurs panneaux restent en place, la zone est masquée. */
   collapsed: Zone[];
@@ -156,7 +156,7 @@ export function setCollapsed(docking: Docking, zone: Zone, collapsed: boolean): 
 }
 
 /**
- * Bouton de fermeture d'un groupe (et barre d'activité) : replie la zone si le groupe y est
+ * Bouton de fermeture d'un groupe (et `togglePanel`) : replie la zone si le groupe y est
  * seul (ses panneaux restent en place), sinon ferme le groupe.
  */
 export function closeGroup(docking: Docking, zone: Zone, id: string): Docking {
@@ -166,7 +166,7 @@ export function closeGroup(docking: Docking, zone: Zone, id: string): Docking {
 }
 
 /**
- * Barre d'activité, raccourci : affiche le panneau s'il n'est pas à l'écran, sinon ferme
+ * Raccourci : affiche le panneau s'il n'est pas à l'écran, sinon ferme
  * son groupe comme son bouton de fermeture.
  */
 export function togglePanel(docking: Docking, panel: PanelId): Docking {

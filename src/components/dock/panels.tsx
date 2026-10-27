@@ -25,7 +25,7 @@ export interface PanelDefinition {
   icon: LucideIcon;
   /** `side` : zone d'ancrage, pour adapter la disposition (en largeur ou en hauteur). */
   component: ComponentType<{ tab: ViewTab; side: Zone }>;
-  /** Aide IA : absent de la barre d'activité quand les fonctions IA sont désactivées. */
+  /** Aide IA : absent du menu Panneaux quand les fonctions IA sont désactivées. */
   ai?: boolean;
 }
 

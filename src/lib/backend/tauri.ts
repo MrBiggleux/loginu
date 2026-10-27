@@ -5,7 +5,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { engineCommands } from './commands';
 import type { Backend } from './index';
-import type { AiChunk, UpdateEvent } from '../types';
+import type { AiChunk, CopilotDeviceCode, UpdateEvent } from '../types';
 
 export const tauriBackend: Backend = {
   kind: 'tauri',
@@ -65,6 +65,7 @@ export const tauriBackend: Backend = {
   datanukiConnections: () => invoke('datanuki_connections'),
   dotnetEf6: (path, action, target, dryRun) =>
     invoke('dotnet_ef6', { path, action, target, dryRun }),
+  emptyFolder: (id, index, dryRun) => invoke('empty_folder', { id, index, dryRun }),
 
   async pickDotnetTarget(kind) {
     const filters =
@@ -86,7 +87,18 @@ export const tauriBackend: Backend = {
   aiCheck: (provider, key) => invoke('ai_check', { provider, key }),
   aiLocalModels: (endpoint) => invoke('ai_local_models', { endpoint }),
   copilotStatus: () => invoke('copilot_status'),
-  copilotLogin: () => invoke('copilot_login'),
+  async copilotLogin(onCode) {
+    // Écoute posée avant de lancer la connexion : le code arrive pendant la commande.
+    const unlisten = await listen<CopilotDeviceCode>('loginu://copilot-code', (e) =>
+      onCode(e.payload),
+    );
+    try {
+      await invoke('copilot_login');
+    } finally {
+      unlisten();
+    }
+  },
+  copilotLoginCancel: () => invoke('copilot_login_cancel'),
   aiExplain: (request, opId) => invoke('ai_explain', { request, opId }),
   aiFilters: (request, opId) => invoke('ai_filters', { request, opId }),
   aiSummary: (request, opId) => invoke('ai_summary', { request, opId }),

@@ -67,6 +67,28 @@ fn wildcard(pattern: &[char], text: &[char]) -> bool {
 /// Fichiers du dossier correspondant au motif : les `MAX_FILES_PER_FOLDER` plus récents,
 /// triés par chemin. Les dossiers illisibles sont ignorés.
 pub fn scan(root: &Path, pattern: &NamePattern, recursive: bool) -> Vec<PathBuf> {
+    let mut found = walk(root, pattern, recursive);
+    found.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+    found.truncate(MAX_FILES_PER_FOLDER);
+    let mut paths: Vec<PathBuf> = found.into_iter().map(|(_, p)| p).collect();
+    paths.sort();
+    paths
+}
+
+/// Tous les fichiers du dossier correspondant au motif, sans limite de nombre, triés par
+/// chemin (pour vider le dossier). Les liens symboliques vers des dossiers ne sont pas suivis.
+pub fn matching_files(root: &Path, pattern: &NamePattern, recursive: bool) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = walk(root, pattern, recursive)
+        .into_iter()
+        .map(|(_, p)| p)
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// Parcours du dossier (et de ses sous-dossiers jusqu'à `MAX_DEPTH`) : fichiers dont le nom
+/// correspond au motif, avec leur date de modification.
+fn walk(root: &Path, pattern: &NamePattern, recursive: bool) -> Vec<(SystemTime, PathBuf)> {
     let mut found: Vec<(SystemTime, PathBuf)> = Vec::new();
     let mut stack = vec![(root.to_path_buf(), 0)];
     while let Some((dir, depth)) = stack.pop() {
@@ -91,11 +113,7 @@ pub fn scan(root: &Path, pattern: &NamePattern, recursive: bool) -> Vec<PathBuf>
             }
         }
     }
-    found.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-    found.truncate(MAX_FILES_PER_FOLDER);
-    let mut paths: Vec<PathBuf> = found.into_iter().map(|(_, p)| p).collect();
-    paths.sort();
-    paths
+    found
 }
 
 #[cfg(test)]
@@ -140,5 +158,21 @@ mod tests {
         let recursive = names(scan(dir.path(), &pattern, true));
         assert_eq!(recursive.len(), 3);
         assert!(recursive.iter().any(|p| p.ends_with("old.log")));
+    }
+
+    #[test]
+    fn matching_files_are_not_limited() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..=MAX_FILES_PER_FOLDER {
+            fs::write(dir.path().join(format!("{i:03}.log")), "x").unwrap();
+        }
+        let pattern = NamePattern::new("*.log");
+        assert_eq!(
+            scan(dir.path(), &pattern, false).len(),
+            MAX_FILES_PER_FOLDER
+        );
+        let all = matching_files(dir.path(), &pattern, false);
+        assert_eq!(all.len(), MAX_FILES_PER_FOLDER + 1);
+        assert!(all.windows(2).all(|w| w[0] < w[1]));
     }
 }

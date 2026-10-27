@@ -27,7 +27,7 @@ describe('disposition des panneaux', () => {
     expect(state().detailSplit).toEqual({ beside: 0.34, stacked: 0.4 });
   });
 
-  it('affiche puis replie un panneau depuis la barre d’activité', () => {
+  it('affiche puis replie un panneau par un raccourci', () => {
     state().toggle('detail');
     expect(panelShown(state().docking, 'detail')).toBe(true);
     state().toggle('detail');

@@ -37,13 +37,13 @@ reporte dans les autres.
 
 ## Fournisseurs
 
-| Fournisseur    | Accès                                                                        |
-| -------------- | ---------------------------------------------------------------------------- |
-| Claude         | Clé d'API Anthropic (Messages API)                                           |
-| GitHub Copilot | Abonnement, par la CLI `copilot` (installée et connectée depuis Réglages)    |
-| Gemini         | Clé d'API Google (`streamGenerateContent`)                                   |
-| ChatGPT        | Clé d'API OpenAI (Responses API, `store: false`)                             |
-| Modèle local   | Serveur compatible OpenAI : LM Studio (1234), Ollama (11434), Jan, llama.cpp |
+| Fournisseur    | Accès                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| Claude         | Clé d'API Anthropic (Messages API)                                                                    |
+| GitHub Copilot | Abonnement, par la CLI `copilot` (installée, puis connectée par code depuis Réglages, compte affiché) |
+| Gemini         | Clé d'API Google (`streamGenerateContent`)                                                            |
+| ChatGPT        | Clé d'API OpenAI (Responses API, `store: false`)                                                      |
+| Modèle local   | Serveur compatible OpenAI : LM Studio (1234), Ollama (11434), Jan, llama.cpp                          |
 
 Les clés sont rangées dans le trousseau du système (service `loginu`,
 comptes `ai:anthropic`, `ai:openai`, `ai:gemini` ; `src-tauri/src/keystore.rs`), jamais dans
