@@ -7,5 +7,5 @@ CHANGELOG.md
 package-lock.json
 samples
 
-# Copie générée des données du moteur (LOGINU_BLESS=1 cargo test -p loginu-core).
-src/lib/builtin.json
+# Kit du Bestiaire (sous-module, vérifié dans son propre dépôt).
+vendor

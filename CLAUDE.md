@@ -19,6 +19,11 @@ Voir docs/ARCHITECTURE.md.
   régénère `src-tauri/icons/` (ne garder que les fichiers déjà suivis).
 
 - Moteur : `crates/loginu-core` (sans Tauri). Commandes Tauri : `src-tauri/src/lib.rs`.
+  L'analyse (formats, `LineDecoder`, niveaux, profils intégrés, filtres d'un évènement) vient
+  du kit du Bestiaire, sous-module `vendor/bestiaire` (`bestiaire-logparse`, et
+  `@bestiaire/log-render` pour la syntaxe, les niveaux et `<SyntaxText>` côté interface) :
+  corriger dans le dépôt `bestiaire`, puis monter le sous-module. Après un clone :
+  `git submodule update --init` ; CI avec le secret `BESTIAIRE_TOKEN` (docs/GITHUB.md).
   Interface : `src/` (zustand, @tanstack/react-virtual). Le contrat interface ↔ moteur est
   `src/lib/backend/index.ts` ; garder `tauri.ts` et `demo.ts` alignés sur les commandes Rust.
 - Vérifications : `npm run format:check && npm run lint && npm run typecheck && npm test` et

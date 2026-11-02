@@ -256,6 +256,10 @@ l'installe tout seul au premier lancement. `npm run app` vérifie d'abord les pr
 (`npm run doctor`) et indique quoi faire s'il en manque un. Par exemple, avec un rustup
 installé par winget sans toolchain : `rustup default stable`.
 
+Le moteur d'analyse et le rendu des logs viennent du kit du Bestiaire, en sous-module
+(`vendor/bestiaire`, dépôt privé `MrBiggleux/bestiaire`) : cloner avec
+`git clone --recurse-submodules`, ou après un clone `git submodule update --init`.
+
 ```bash
 npm install
 npm run app          # application de bureau, rechargement à chaud

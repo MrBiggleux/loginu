@@ -107,6 +107,27 @@ impl Error {
     }
 }
 
+/// Erreurs du moteur d'analyse partagé : mêmes codes, même sujet, même détail.
+impl From<bestiaire_logparse::Error> for Error {
+    fn from(error: bestiaire_logparse::Error) -> Self {
+        use bestiaire_logparse::ErrorCode as Kit;
+        let code = match error.code {
+            Kit::InvalidPattern => ErrorCode::InvalidPattern,
+            Kit::PatternWithoutGroup => ErrorCode::PatternWithoutGroup,
+            Kit::UnnamedColumn => ErrorCode::UnnamedColumn,
+            Kit::DuplicateColumn => ErrorCode::DuplicateColumn,
+            Kit::InvalidColumnRegex => ErrorCode::InvalidColumnRegex,
+            Kit::InvalidRegex => ErrorCode::InvalidRegex,
+            Kit::InvalidDate => ErrorCode::InvalidDate,
+        };
+        Self {
+            code,
+            subject: error.subject,
+            detail: error.detail,
+        }
+    }
+}
+
 impl From<ErrorCode> for Error {
     fn from(code: ErrorCode) -> Self {
         Self::new(code)

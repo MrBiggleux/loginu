@@ -1585,9 +1585,9 @@ impl View {
     }
 
     fn compile(&self, query: &Query) -> Result<CompiledQuery> {
-        CompiledQuery::compile(query, |name| {
+        Ok(CompiledQuery::compile(query, |name| {
             self.columns.iter().position(|c| c.column.name == name)
-        })
+        })?)
     }
 
     fn refilter_from(&mut self, start: usize) {

@@ -1,5 +1,7 @@
 [workspace]
 members = ["crates/loginu-core", "crates/loginu-ingest", "crates/loginu-server", "src-tauri"]
+# Kit du Bestiaire (sous-module, docs/ARCHITECTURE.md) : son propre espace de travail.
+exclude = ["vendor"]
 resolver = "2"
 
 [workspace.package]
@@ -7,6 +9,9 @@ edition = "2021"
 license = "MIT"
 repository = "https://github.com/MrBiggleux/loginu"
 rust-version = "1.82"
+
+[workspace.dependencies]
+bestiaire-logparse = { path = "vendor/bestiaire/crates/bestiaire-logparse" }
 
 [profile.release]
 codegen-units = 1

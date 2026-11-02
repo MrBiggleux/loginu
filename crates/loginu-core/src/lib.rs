@@ -2,29 +2,28 @@
 //! et de flux reçus par le réseau,
 //! découpage en colonnes, fusion chronologique de plusieurs sources, recherche et
 //! filtres. Indépendant de l'interface, et testable seul.
+//!
+//! L'analyse (formats, décodeur par octets, niveaux, horodatages, profils intégrés, filtres
+//! d'un évènement) vient du kit du Bestiaire, `bestiaire-logparse` (sous-module
+//! `vendor/bestiaire`) : ses modules sont repris ici sous leurs noms habituels. Corriger
+//! là-bas, puis monter le sous-module.
 
-pub mod cpu_profile;
-pub mod decoder;
+pub use bestiaire_logparse::{
+    ansi, cpu_profile, decoder, encoding, har, level, parser, profiles, query, time,
+};
+
 mod detect;
-pub mod encoding;
 pub mod engine;
 pub mod error;
 pub mod export;
 pub mod flame;
 pub mod folder;
-mod formats;
 pub mod group;
-pub mod har;
-pub mod level;
-pub mod parser;
-pub mod profiles;
 pub mod progress;
-pub mod query;
 mod sort;
 pub mod source;
 pub mod stats;
 pub mod stream;
-pub mod time;
 pub mod view;
 
 pub use decoder::{Entry, LineDecoder};

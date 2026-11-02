@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import builtin from './builtin.json';
 import type { Column, LogRow } from './types';
 import { RAW_COLUMN } from './types';
 
@@ -118,40 +117,11 @@ export function styleToCss(style: RuleStyle | undefined): CSSProperties | undefi
   return css;
 }
 
-export type LevelTone = 'error' | 'warn' | 'info' | 'debug' | 'trace';
-
 /** Groupe des filtres de niveau (puces de la barre d'outils, panneau Statistiques, IA). */
 export const LEVELS_GROUP = 'levels';
 
-/** Niveaux communs, du plus détaillé au plus grave. */
-export type Level = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL';
-
 /**
- * Noms de niveau de chaque format → niveau commun : la table du moteur
- * (`LEVEL_NAMES`, `crates/loginu-core/src/level.rs`), qui harmonise les niveaux à la lecture,
- * reprise de `builtin.json`.
+ * Niveaux communs et teintes : ceux du moteur partagé (`@bestiaire/log-render`, même table
+ * que `level.rs` de `bestiaire-logparse`, qui harmonise les niveaux à la lecture).
  */
-const LEVEL_NAMES = builtin.levels as Record<Level, string[]>;
-
-const LEVEL_INDEX = new Map(
-  Object.entries(LEVEL_NAMES).flatMap(([level, names]) => names.map((n) => [n, level as Level])),
-);
-
-/** Niveau commun d'un nom de niveau (sans tenir compte de la casse), ou `null` s'il est inconnu. */
-export const normalizeLevel = (value: string): Level | null =>
-  LEVEL_INDEX.get(value.trim().toUpperCase()) ?? null;
-
-const LEVEL_TONES: Record<Level, LevelTone> = {
-  TRACE: 'trace',
-  DEBUG: 'debug',
-  INFO: 'info',
-  WARN: 'warn',
-  ERROR: 'error',
-  FATAL: 'error',
-};
-
-/** Teinte du badge de niveau, quel que soit le format (ERROR, ERR, Error, fail…). */
-export function levelTone(value: string): LevelTone | null {
-  const level = normalizeLevel(value);
-  return level && LEVEL_TONES[level];
-}
+export { levelTone, normalizeLevel, type Level, type LevelTone } from '@bestiaire/log-render';

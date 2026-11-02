@@ -2,7 +2,8 @@
 
 ## Mise en route
 
-Voir la section « Développement » du [README](README.md). En bref : `npm install` puis
+Voir la section « Développement » du [README](README.md). En bref :
+`git submodule update --init` (kit du Bestiaire, `vendor/bestiaire`), `npm install` puis
 `npm run app`. Pour travailler sur l'interface seule, `npm run dev` l'ouvre dans le navigateur
 avec un moteur de démonstration (logs générés).
 
@@ -26,13 +27,18 @@ avec un moteur de démonstration (logs générés).
 
 ## Ajouter un format
 
-- **Format texte** : souvent un simple profil regex suffit, à ajouter dans
-  [`crates/loginu-core/src/profiles.rs`](crates/loginu-core/src/profiles.rs), puis
-  `LOGINU_BLESS=1 cargo test -p loginu-core` pour régénérer sa copie lue par l'interface
-  (`src/lib/builtin.json`) ; testable dans _Réglages → Formats_.
-- **Format structuré** (JSON, XML…) : un décodeur dans
-  [`crates/loginu-core/src/formats.rs`](crates/loginu-core/src/formats.rs), une variante de
-  `FormatKind`, sa détection dans `detect.rs`, et un échantillon dans `samples/`.
+Le moteur d'analyse est partagé avec les autres applications de la suite : il vit dans le
+dépôt `bestiaire` (`crates/bestiaire-logparse`, sous-module `vendor/bestiaire`). Un format se
+corrige ou s'ajoute **là-bas** (PR sur `bestiaire`), puis le sous-module est monté ici
+(`git -C vendor/bestiaire checkout <commit>` et `git add vendor/bestiaire`).
+
+- **Format texte** : souvent un simple profil regex suffit, dans `builtin_profiles` de
+  `crates/bestiaire-logparse/src/profiles.rs`, puis
+  `BESTIAIRE_BLESS=1 cargo test -p bestiaire-logparse` pour régénérer sa copie lue par les
+  interfaces (`packages/log-render/src/builtin.json`) ; testable dans _Réglages → Formats_.
+- **Format structuré** (JSON, XML…) : un décodeur dans `formats.rs` du même crate, une
+  variante de `FormatKind`, sa détection dans `detect.rs`, et un exemple fictif dans
+  `fixtures/` (et dans `samples/` ici).
 
 ## Ajouter une langue
 

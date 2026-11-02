@@ -1,81 +1,17 @@
-//! Détection automatique du format d'un fichier parmi des profils candidats.
+//! Détection automatique du format d'un fichier, ou d'un flux reçu (`stream://nom`), parmi
+//! des profils candidats. Le choix lui-même (`detect_format_bytes`) est fait par le moteur
+//! d'analyse partagé (`bestiaire-logparse`).
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
-use std::sync::Mutex;
 
-use regex::Regex;
+pub use bestiaire_logparse::detect_format_bytes;
 
-use crate::parser::{FormatKind, ParserConfig};
+use crate::parser::ParserConfig;
 
+/// Taille lue au début du fichier ou du flux (celle de `detect_format_bytes`).
 const SAMPLE_BYTES: u64 = 64 * 1024;
-const SAMPLE_LINES: usize = 200;
-
-/// Score d'un profil sur un échantillon de lignes (0 à 1).
-fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
-    let start = text.trim_start();
-    match config.format {
-        FormatKind::Log4jXml => f64::from(u8::from(start.starts_with("<log4j:event"))),
-        FormatKind::W3c => {
-            let w3c = start.starts_with('#') && lines.iter().any(|l| l.starts_with("#Fields:"));
-            f64::from(u8::from(w3c))
-        }
-        // Un profil CPU est aussi un objet JSON : il revient au format « Profil CPU ».
-        FormatKind::Json if crate::cpu_profile::detect(text) || crate::har::detect(text) => 0.0,
-        FormatKind::Json => crate::formats::json_ratio(lines),
-        FormatKind::CpuProfile => f64::from(u8::from(crate::cpu_profile::detect(text))),
-        FormatKind::Har => f64::from(u8::from(crate::har::detect(text))),
-        FormatKind::Syslog5424 => ratio(lines, crate::formats::is_syslog_line),
-        FormatKind::Logfmt => ratio(lines, crate::formats::is_logfmt_line),
-        FormatKind::Cri => ratio(lines, crate::formats::is_cri_line),
-        FormatKind::JournalExport => {
-            f64::from(u8::from(crate::formats::is_journal_export(start, lines)))
-        }
-        FormatKind::Regex => {
-            // Un profil sans motif reconnaît tout : il ne sert que de repli.
-            if config.pattern.trim().is_empty() || lines.is_empty() {
-                return 0.0;
-            }
-            let Some(regex) = compiled(&config.pattern) else {
-                return 0.0;
-            };
-            let matched = lines.iter().filter(|l| regex.is_match(l)).count();
-            let ratio = matched as f64 / lines.len() as f64;
-            // Un fichier commence par un début d'évènement : déterminant pour les formats
-            // en blocs, dont seule une ligne sur cinquante peut correspondre.
-            if regex.is_match(lines[0]) {
-                0.5 + ratio / 2.0
-            } else {
-                ratio / 2.0
-            }
-        }
-    }
-}
-
-/// Motif compilé, gardé d'un appel à l'autre : l'ouverture de dizaines de fichiers teste
-/// chaque fois les mêmes profils (une regex se clone sans être recompilée).
-fn compiled(pattern: &str) -> Option<Regex> {
-    static CACHE: Mutex<Option<HashMap<String, Option<Regex>>>> = Mutex::new(None);
-    let mut cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
-    let cache = cache.get_or_insert_with(HashMap::new);
-    if cache.len() > 256 {
-        cache.clear();
-    }
-    cache
-        .entry(pattern.to_owned())
-        .or_insert_with(|| Regex::new(pattern).ok())
-        .clone()
-}
-
-/// Part des lignes reconnues par un décodeur.
-fn ratio(lines: &[&str], recognized: impl Fn(&str) -> bool) -> f64 {
-    if lines.is_empty() {
-        return 0.0;
-    }
-    lines.iter().filter(|l| recognized(l)).count() as f64 / lines.len() as f64
-}
 
 /// Index du profil le plus adapté au fichier, ou `None` si aucun ne convient
 /// (l'appelant utilise alors un profil « texte brut »). Lit le début du fichier, ou du
@@ -98,32 +34,10 @@ pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Opt
     Ok(detect_format_bytes(&bytes, candidates))
 }
 
-/// Index du profil le plus adapté à un début de données (quelques dizaines de Kio
-/// suffisent : seuls les 64 premiers Kio et les 200 premières lignes sont lus), ou `None`
-/// si aucun ne convient.
-pub fn detect_format_bytes(bytes: &[u8], candidates: &[ParserConfig]) -> Option<usize> {
-    let bytes = &bytes[..bytes.len().min(SAMPLE_BYTES as usize)];
-    let text = crate::encoding::sample_text(bytes);
-    let lines: Vec<&str> = text
-        .lines()
-        .map(|l| l.trim_end_matches('\r'))
-        .filter(|l| !l.trim().is_empty())
-        .take(SAMPLE_LINES)
-        .collect();
-
-    let mut best: Option<(usize, f64)> = None;
-    for (index, config) in candidates.iter().enumerate() {
-        let s = score(config, &text, &lines);
-        if s > 0.3 && best.is_none_or(|(_, b)| s > b) {
-            best = Some((index, s));
-        }
-    }
-    best.map(|(index, _)| index)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parser::FormatKind;
 
     fn regex(pattern: &str, multiline: bool) -> ParserConfig {
         ParserConfig {

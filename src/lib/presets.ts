@@ -1,7 +1,8 @@
-import builtin from './builtin.json';
-import type { FormatKind, ParserConfig, Profile } from './types';
+import { BUILTIN_PROFILES as ENGINE_PROFILES, RAW_PROFILE_ID } from '@bestiaire/log-render';
+import type { ParserConfig, Profile } from './types';
 import type { FormatRule } from './rules';
 import type { MessageKey, Translate } from '../i18n';
+import type { FormatKind } from './types';
 
 export interface ParserProfile extends ParserConfig {
   id: string;
@@ -12,7 +13,7 @@ export interface ParserProfile extends ParserConfig {
 }
 
 /** Profil « texte brut » (`RAW_PROFILE_ID` du moteur). */
-export const RAW_PROFILE_ID = 'raw';
+export { RAW_PROFILE_ID };
 
 export const FORMAT_KINDS: FormatKind[] = [
   'regex',
@@ -82,14 +83,11 @@ export const ruleLabel = (r: Pick<FormatRule, 'id' | 'name'>, t: Translate) =>
 /**
  * Profils intégrés, dans l'ordre de détection : à score égal, le premier l'emporte.
  * Le moteur choisit automatiquement le profil le plus adapté à chaque fichier. Les motifs
- * sont écrits une seule fois, côté moteur (`crates/loginu-core/src/profiles.rs`) ; leur copie
- * `builtin.json` est régénérée par `LOGINU_BLESS=1 cargo test -p loginu-core`.
+ * sont écrits une seule fois, dans le moteur partagé (`builtin_profiles` de
+ * `vendor/bestiaire/crates/bestiaire-logparse/src/profiles.rs`), dont `@bestiaire/log-render`
+ * garde la copie.
  */
-export const BUILTIN_PROFILES: ParserProfile[] = builtin.profiles.map((p) => ({
-  ...p,
-  format: p.format as FormatKind,
-  name: '',
-}));
+export const BUILTIN_PROFILES: ParserProfile[] = ENGINE_PROFILES.map((p) => ({ ...p, name: '' }));
 
 export const DEFAULT_RULES: FormatRule[] = [
   {
