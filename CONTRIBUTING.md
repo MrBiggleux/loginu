@@ -27,7 +27,9 @@ avec un moteur de démonstration (logs générés).
 ## Ajouter un format
 
 - **Format texte** : souvent un simple profil regex suffit, à ajouter dans
-  [`src/lib/presets.ts`](src/lib/presets.ts) (et testable dans _Réglages → Formats_).
+  [`crates/loginu-core/src/profiles.rs`](crates/loginu-core/src/profiles.rs), puis
+  `LOGINU_BLESS=1 cargo test -p loginu-core` pour régénérer sa copie lue par l'interface
+  (`src/lib/builtin.json`) ; testable dans _Réglages → Formats_.
 - **Format structuré** (JSON, XML…) : un décodeur dans
   [`crates/loginu-core/src/formats.rs`](crates/loginu-core/src/formats.rs), une variante de
   `FormatKind`, sa détection dans `detect.rs`, et un échantillon dans `samples/`.

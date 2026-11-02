@@ -9,8 +9,9 @@ pub const LEVELS: [&str; 6] = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL
 /// Noms de chaque niveau commun. TRCE, DBUG, FAIL, CRIT : console .NET ; VRB, DBG, INF,
 /// WRN, ERR, FTL : Serilog ; FINE, FINER, FINEST, SEVERE : java.util.logging ; LOG,
 /// DEBUG1 à 5 : PostgreSQL ; NOTE, SYSTEM : MySQL ; TRACE1 à 8 : Apache ; une lettre :
-/// Android, glog… Même table côté interface (`normalizeLevel`, `src/lib/rules.ts`).
-const NAMES: [(&str, &[&str]); 6] = [
+/// Android, glog… L'interface lit cette table (`src/lib/builtin.json`, `normalizeLevel` de
+/// `src/lib/rules.ts`).
+pub const LEVEL_NAMES: [(&str, &[&str]); 6] = [
     (
         "TRACE",
         &[
@@ -59,7 +60,7 @@ const NAMES: [(&str, &[&str]); 6] = [
 /// (il est alors gardé tel quel).
 pub fn normalize(level: &str) -> Option<&'static str> {
     let level = level.trim();
-    NAMES
+    LEVEL_NAMES
         .iter()
         .find(|(_, names)| names.iter().any(|n| n.eq_ignore_ascii_case(level)))
         .map(|&(common, _)| common)

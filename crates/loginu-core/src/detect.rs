@@ -78,7 +78,8 @@ fn ratio(lines: &[&str], recognized: impl Fn(&str) -> bool) -> f64 {
 }
 
 /// Index du profil le plus adapté au fichier, ou `None` si aucun ne convient
-/// (l'appelant utilise alors un profil « texte brut »).
+/// (l'appelant utilise alors un profil « texte brut »). Lit le début du fichier, ou du
+/// flux reçu (`stream://nom`), puis [`detect_format_bytes`].
 pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Option<usize>> {
     let mut bytes = Vec::new();
     match path.to_str().and_then(crate::stream::stream_name) {
@@ -94,7 +95,15 @@ pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Opt
                 .read_to_end(&mut bytes)?;
         }
     }
-    let text = crate::encoding::sample_text(&bytes);
+    Ok(detect_format_bytes(&bytes, candidates))
+}
+
+/// Index du profil le plus adapté à un début de données (quelques dizaines de Kio
+/// suffisent : seuls les 64 premiers Kio et les 200 premières lignes sont lus), ou `None`
+/// si aucun ne convient.
+pub fn detect_format_bytes(bytes: &[u8], candidates: &[ParserConfig]) -> Option<usize> {
+    let bytes = &bytes[..bytes.len().min(SAMPLE_BYTES as usize)];
+    let text = crate::encoding::sample_text(bytes);
     let lines: Vec<&str> = text
         .lines()
         .map(|l| l.trim_end_matches('\r'))
@@ -109,7 +118,7 @@ pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Opt
             best = Some((index, s));
         }
     }
-    Ok(best.map(|(index, _)| index))
+    best.map(|(index, _)| index)
 }
 
 #[cfg(test)]
@@ -165,8 +174,8 @@ mod tests {
         assert_eq!(detect("nothing recognizable\nat all\n"), None);
     }
 
-    /// Les exemples de `samples/` sont attribués au bon format intégré (motifs copiés de
-    /// `src/lib/presets.ts`, dans le même ordre), sans confusion entre eux.
+    /// Les exemples de `samples/` sont attribués au bon format intégré (motifs de
+    /// `profiles.rs`, dans le même ordre), sans confusion entre eux.
     #[test]
     fn detects_dotnet_samples_among_builtin_formats() {
         let candidates = [
@@ -225,50 +234,12 @@ mod tests {
         assert_eq!(detect_format(&bsd, &candidates).unwrap(), Some(1));
     }
 
-    /// Profils intégrés lus dans `src/lib/presets.ts`, dans leur ordre : (id, configuration).
-    /// Seuls le format, le motif et le mode multi-lignes comptent pour la détection.
+    /// Profils intégrés, dans leur ordre : (id, configuration).
     fn builtin_profiles() -> Vec<(String, ParserConfig)> {
-        let presets = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/presets.ts"),
-        )
-        .unwrap();
-        let start = presets.find("export const BUILTIN_PROFILES").unwrap();
-        let end = presets.find("export const DEFAULT_RULES").unwrap();
-        let id = Regex::new(r"id: (?:'([^']+)'|RAW_PROFILE_ID)").unwrap();
-        let format = Regex::new(r"format: '(\w+)'").unwrap();
-        let pattern = Regex::new(r"pattern: String\.raw`([^`]*)`").unwrap();
-        presets[start..end]
-            .split("profile({")
-            .skip(1)
-            .map(|block| {
-                let name = id.captures(block).unwrap();
-                let name = name.get(1).map_or("raw", |m| m.as_str()).to_owned();
-                let kind = format
-                    .captures(block)
-                    .map_or("regex", |c| c.get(1).unwrap().as_str());
-                let config = ParserConfig {
-                    format: serde_json::from_value(serde_json::Value::String(kind.into())).unwrap(),
-                    pattern: pattern
-                        .captures(block)
-                        .map(|c| c[1].to_owned())
-                        .unwrap_or_default(),
-                    multiline: block.contains("multiline: true"),
-                    ..Default::default()
-                };
-                (name, config)
-            })
+        crate::profiles::builtin_profiles()
+            .into_iter()
+            .map(|p| (p.id, p.parser))
             .collect()
-    }
-
-    #[test]
-    fn builtin_patterns_compile_in_the_engine() {
-        let profiles = builtin_profiles();
-        assert!(profiles.len() > 20, "{}", profiles.len());
-        for (name, config) in &profiles {
-            if !config.pattern.is_empty() {
-                assert!(Regex::new(&config.pattern).is_ok(), "{name}");
-            }
-        }
     }
 
     /// Chaque exemple de `samples/` est attribué au bon format intégré, avec tous les

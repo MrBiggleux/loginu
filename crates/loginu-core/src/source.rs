@@ -1,108 +1,17 @@
 //! Une source : un fichier (ou un flux reçu par le réseau, voir `stream.rs`) lu de façon
-//! incrémentale et découpé en évènements.
+//! incrémentale et découpé en évènements par un [`LineDecoder`].
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use rayon::prelude::*;
-
-use crate::encoding::Transcoder;
+pub use crate::decoder::{Entry, LineDecoder};
 use crate::error::Result;
-use crate::formats::{
-    decode_json_line, decode_logfmt_line, decode_syslog_line, CriDecoder, Decoded,
-    JournalExportDecoder, JsonJoiner, Log4jDecoder, W3cDecoder, JSON_COLUMNS, LOG4J_COLUMNS,
-    SYSLOG_COLUMNS, W3C_COLUMNS,
-};
-use crate::parser::{
-    Column, ColumnKind, Columns, CustomColumns, FormatKind, LinePattern, ParserConfig, Span, EMPTY,
-};
-use crate::time::parse_timestamp;
+use crate::parser::{Column, FormatKind, ParserConfig};
 use crate::{progress, stream};
 
 /// Taille maximale lue d'un coup, pour limiter le pic mémoire sur les gros fichiers.
 const READ_CHUNK: u64 = 8 * 1024 * 1024;
-
-/// Un évènement : une ligne, un bloc multi-lignes ou un évènement XML.
-#[derive(Debug, Clone)]
-pub struct Entry {
-    /// Numéro (base 1) de la première ligne dans le fichier.
-    pub line: u32,
-    pub line_count: u32,
-    /// Horodatage en millisecondes UTC (hérité de l'évènement précédent si absent).
-    pub ts: Option<i64>,
-    /// Texte lisible (`raw_len` premiers octets) suivi d'éventuelles valeurs ajoutées.
-    text: String,
-    raw_len: u32,
-    spans: Vec<Span>,
-}
-
-impl Entry {
-    /// Texte de l'évènement tel qu'affiché dans le détail.
-    pub fn raw(&self) -> &str {
-        &self.text[..self.raw_len as usize]
-    }
-
-    /// Texte sur lequel porte la recherche (le texte lisible et toutes les valeurs).
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    pub fn field(&self, column: usize) -> &str {
-        self.spans
-            .get(column)
-            .map_or("", |&(start, end)| &self.text[start as usize..end as usize])
-    }
-
-    fn set_span(&mut self, column: usize, span: Span) {
-        if self.spans.len() <= column {
-            self.spans.resize(column + 1, EMPTY);
-        }
-        self.spans[column] = span;
-    }
-
-    /// Ajoute une valeur après le texte lisible.
-    fn push_value(&mut self, column: usize, value: &str) {
-        self.text.push('\n');
-        let start = self.text.len() as u32;
-        self.text.push_str(value);
-        self.set_span(column, (start, self.text.len() as u32));
-    }
-
-    /// Retire les valeurs ajoutées après le texte lisible.
-    fn drop_values(&mut self) {
-        let raw_len = self.raw_len;
-        self.text.truncate(raw_len as usize);
-        for span in &mut self.spans {
-            if span.1 > raw_len {
-                *span = EMPTY;
-            }
-        }
-    }
-
-    fn append_line(&mut self, line: &str) {
-        self.drop_values();
-        self.text.push('\n');
-        self.text.push_str(line);
-        self.raw_len = self.text.len() as u32;
-        self.line_count += 1;
-    }
-}
-
-#[derive(Debug)]
-enum Decoder {
-    Lines(LinePattern),
-    W3c(W3cDecoder),
-    Log4j(Log4jDecoder),
-    /// Lignes JSON ; objets indentés sur plusieurs lignes et lignes Docker coupées au-delà
-    /// de 16 Ko assemblés.
-    Json(JsonJoiner),
-    Syslog,
-    Logfmt,
-    Cri(CriDecoder),
-    /// Lu en octets, comme log4j : les champs binaires peuvent contenir des fins de ligne.
-    JournalExport(JournalExportDecoder),
-}
 
 /// Ce qui a changé lors d'une lecture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,81 +29,18 @@ pub struct SourceChange {
 pub struct Source {
     path: PathBuf,
     name: String,
-    config: ParserConfig,
-    decoder: Decoder,
-    custom: CustomColumns,
-    columns: Columns,
-    entries: Vec<Entry>,
-    lines: u32,
+    decoder: LineDecoder,
     offset: u64,
     size: u64,
-    /// Octets d'une ligne pas encore terminée par `\n`.
-    pending: Vec<u8>,
-    /// La dernière ligne lue est `pending`, affichée provisoirement.
-    provisional: bool,
     /// Flux réseau : génération du tampon lu (voir `stream::read`).
     stream_generation: u64,
-    /// Fichier UTF-16 (repéré par son BOM) : transcodé en UTF-8 à la lecture.
-    transcoder: Option<Transcoder>,
 }
 
 impl Source {
     /// Prépare la source (sans lire le fichier : voir [`Source::poll`]).
     pub fn new(path: impl Into<PathBuf>, config: &ParserConfig) -> Result<Self> {
         let path = path.into();
-        let mut columns = Columns::default();
-        let decoder = match config.format {
-            FormatKind::Regex => Decoder::Lines(LinePattern::new(config, &mut columns)?),
-            FormatKind::Log4jXml => {
-                for name in LOG4J_COLUMNS {
-                    columns.ensure(name, ColumnKind::Pattern);
-                }
-                Decoder::Log4j(Log4jDecoder::default())
-            }
-            FormatKind::W3c => {
-                for name in W3C_COLUMNS {
-                    columns.ensure(name, ColumnKind::Pattern);
-                }
-                Decoder::W3c(W3cDecoder::default())
-            }
-            FormatKind::Json | FormatKind::CpuProfile | FormatKind::Har => {
-                for name in JSON_COLUMNS {
-                    columns.ensure(name, ColumnKind::Pattern);
-                }
-                Decoder::Json(JsonJoiner::default())
-            }
-            FormatKind::Logfmt | FormatKind::Cri => {
-                for name in JSON_COLUMNS {
-                    columns.ensure(name, ColumnKind::Pattern);
-                }
-                match config.format {
-                    FormatKind::Logfmt => Decoder::Logfmt,
-                    _ => Decoder::Cri(CriDecoder::default()),
-                }
-            }
-            FormatKind::JournalExport => {
-                for name in JSON_COLUMNS {
-                    columns.ensure(name, ColumnKind::Pattern);
-                }
-                Decoder::JournalExport(JournalExportDecoder::default())
-            }
-            FormatKind::Syslog5424 => {
-                for name in SYSLOG_COLUMNS {
-                    columns.ensure(name, ColumnKind::Pattern);
-                }
-                Decoder::Syslog
-            }
-        };
-        // Niveau par défaut : la colonne `level` existe toujours, sauf si une colonne
-        // personnalisée la fournit (niveau extrait du message, défaut sinon).
-        let custom_level = config
-            .custom_columns
-            .iter()
-            .any(|c| c.name.trim() == "level");
-        if !config.default_level.trim().is_empty() && !custom_level {
-            columns.ensure("level", ColumnKind::Pattern);
-        }
-        let custom = CustomColumns::new(config, &mut columns)?;
+        let decoder = LineDecoder::new(config)?;
         let name = path.file_name().map_or_else(
             || path.display().to_string(),
             |n| n.to_string_lossy().into(),
@@ -202,18 +48,10 @@ impl Source {
         Ok(Self {
             path,
             name,
-            config: config.clone(),
             decoder,
-            custom,
-            columns,
-            entries: Vec::new(),
-            lines: 0,
             offset: 0,
             size: 0,
-            pending: Vec::new(),
-            provisional: false,
             stream_generation: 0,
-            transcoder: None,
         })
     }
 
@@ -226,23 +64,23 @@ impl Source {
     }
 
     pub fn config(&self) -> &ParserConfig {
-        &self.config
+        self.decoder.config()
     }
 
     pub fn columns(&self) -> &[Column] {
-        self.columns.list()
+        self.decoder.columns()
     }
 
     pub fn column_index(&self, name: &str) -> Option<usize> {
-        self.columns.get(name)
+        self.decoder.column_index(name)
     }
 
     pub fn entries(&self) -> &[Entry] {
-        &self.entries
+        self.decoder.entries()
     }
 
     pub fn line_count(&self) -> u32 {
-        self.lines
+        self.decoder.line_count()
     }
 
     pub fn size(&self) -> u64 {
@@ -255,7 +93,10 @@ impl Source {
             let name = name.to_owned();
             return self.poll_stream(&name);
         }
-        if matches!(self.config.format, FormatKind::CpuProfile | FormatKind::Har) {
+        if matches!(
+            self.config().format,
+            FormatKind::CpuProfile | FormatKind::Har
+        ) {
             return self.poll_profile();
         }
         let mut file = File::open(&self.path)?;
@@ -267,8 +108,8 @@ impl Source {
             reset = true;
         }
         self.size = len;
-        let old_len = self.entries.len();
-        let columns_before = self.columns.list().len();
+        let old_len = self.entries().len();
+        let columns_before = self.columns().len();
         if len == self.offset {
             return Ok(reset.then_some(SourceChange {
                 first_changed: 0,
@@ -278,11 +119,7 @@ impl Source {
             }));
         }
 
-        let mut first_changed = old_len;
-        if self.provisional {
-            first_changed = self.pop_last_line();
-            self.provisional = false;
-        }
+        let mut first_changed = old_len.min(self.decoder.retract_provisional());
 
         file.seek(SeekFrom::Start(self.offset))?;
         let mut buffer = Vec::new();
@@ -297,28 +134,18 @@ impl Source {
             if read == 0 {
                 break;
             }
-            let mut data = &buffer[..];
-            if self.offset == 0 {
-                let (bom, transcoder) = Transcoder::sniff(data);
-                data = &data[bom..];
-                self.transcoder = transcoder;
-            }
             self.offset += read as u64;
-            let data = match &mut self.transcoder {
-                Some(transcoder) => transcoder.decode(data),
-                None => data.to_vec(),
-            };
-            first_changed = first_changed.min(self.feed(&data));
+            first_changed = first_changed.min(self.decoder.feed(&buffer));
             progress::advance(read as u64, &self.name);
         }
-        first_changed = first_changed.min(self.show_pending());
+        first_changed = first_changed.min(self.decoder.show_pending());
 
-        let changed = first_changed < self.entries.len() || self.entries.len() != old_len;
+        let changed = first_changed < self.entries().len() || self.entries().len() != old_len;
         Ok((changed || reset).then_some(SourceChange {
             first_changed: if reset { 0 } else { first_changed },
             old_len: if reset { 0 } else { old_len },
             reset,
-            columns_changed: reset || self.columns.list().len() != columns_before,
+            columns_changed: reset || self.columns().len() != columns_before,
         }))
     }
 
@@ -346,7 +173,7 @@ impl Source {
             data.extend_from_slice(&buffer);
             progress::advance(read as u64, &self.name);
         }
-        let lines = if self.config.format == FormatKind::Har {
+        let lines = if self.config().format == FormatKind::Har {
             crate::har::convert(&data)
         } else {
             crate::cpu_profile::convert(&data)
@@ -354,7 +181,7 @@ impl Source {
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         self.size = len;
         self.offset = len.max(1);
-        self.push_lines(lines);
+        self.decoder.push_text_lines(lines);
         Ok(Some(SourceChange {
             first_changed: 0,
             old_len: 0,
@@ -374,8 +201,8 @@ impl Source {
             reset = true;
         }
         self.size = read.len as u64;
-        let old_len = self.entries.len();
-        let columns_before = self.columns.list().len();
+        let old_len = self.entries().len();
+        let columns_before = self.columns().len();
         if read.data.is_empty() {
             return Ok(reset.then_some(SourceChange {
                 first_changed: 0,
@@ -384,50 +211,16 @@ impl Source {
                 columns_changed: true,
             }));
         }
-        let mut first_changed = old_len;
-        if self.provisional {
-            first_changed = self.pop_last_line();
-            self.provisional = false;
-        }
+        let mut first_changed = old_len.min(self.decoder.retract_provisional());
         self.offset += read.data.len() as u64;
-        first_changed = first_changed.min(self.feed(&read.data));
-        first_changed = first_changed.min(self.show_pending());
+        first_changed = first_changed.min(self.decoder.feed(&read.data));
+        first_changed = first_changed.min(self.decoder.show_pending());
         Ok(Some(SourceChange {
             first_changed: if reset { 0 } else { first_changed },
             old_len: if reset { 0 } else { old_len },
             reset,
-            columns_changed: reset || self.columns.list().len() != columns_before,
+            columns_changed: reset || self.columns().len() != columns_before,
         }))
-    }
-
-    /// Décode des octets lus ; retourne le premier évènement modifié.
-    fn feed(&mut self, data: &[u8]) -> usize {
-        match &mut self.decoder {
-            Decoder::Log4j(decoder) => {
-                let decoded = decoder.feed(data);
-                self.lines = decoder.lines();
-                self.push_decoded(decoded)
-            }
-            Decoder::JournalExport(decoder) => {
-                let decoded = decoder.feed(data);
-                self.lines = decoder.lines();
-                self.push_decoded(decoded)
-            }
-            _ => {
-                let lines = split_lines(&mut self.pending, data);
-                self.push_lines(lines)
-            }
-        }
-    }
-
-    /// Dernière ligne sans `\n` : affichée tout de suite, relue quand elle sera complète.
-    fn show_pending(&mut self) -> usize {
-        if matches!(self.decoder, Decoder::Lines(_)) && !self.pending.is_empty() {
-            let line = decode_line(&self.pending);
-            self.provisional = true;
-            return self.push_lines(vec![line]);
-        }
-        self.entries.len()
     }
 
     /// Change de format et relit le fichier.
@@ -437,225 +230,11 @@ impl Source {
     }
 
     fn clear(&mut self) -> io::Result<()> {
-        let fresh = Self::new(self.path.clone(), &self.config)
+        let fresh = Self::new(self.path.clone(), self.config())
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         *self = fresh;
         Ok(())
     }
-
-    /// Lignes de texte (formats regex et W3C). Retourne le premier évènement modifié.
-    fn push_lines(&mut self, lines: Vec<String>) -> usize {
-        let mut first_changed = self.entries.len();
-        match &mut self.decoder {
-            Decoder::Lines(pattern) => {
-                // Le motif principal est le coût dominant : évalué en parallèle.
-                let pattern = &*pattern;
-                let matches: Vec<Option<Vec<Span>>> = lines
-                    .par_iter()
-                    .map_init(
-                        || pattern.locations(),
-                        |locs, l| pattern.match_with(locs, l),
-                    )
-                    .collect();
-                for (line, spans) in lines.into_iter().zip(matches) {
-                    self.lines += 1;
-                    match spans {
-                        None if pattern.is_multiline() && !self.entries.is_empty() => {
-                            let index = self.entries.len() - 1;
-                            first_changed = first_changed.min(index);
-                            self.entries[index].append_line(&line);
-                        }
-                        spans => {
-                            let spans = spans.unwrap_or_else(|| pattern.fallback_spans(&line));
-                            self.entries.push(Entry {
-                                line: self.lines,
-                                line_count: 1,
-                                ts: None,
-                                raw_len: line.len() as u32,
-                                text: line,
-                                spans,
-                            });
-                        }
-                    }
-                }
-            }
-            Decoder::W3c(decoder) => {
-                let mut decoded = Vec::new();
-                for line in lines {
-                    self.lines += 1;
-                    decoded.extend(decoder.decode_line(&line, self.lines));
-                }
-                return self.push_decoded(decoded);
-            }
-            Decoder::Cri(decoder) => {
-                let mut decoded = Vec::new();
-                for line in lines {
-                    self.lines += 1;
-                    decoded.extend(decoder.decode_line(&line, self.lines));
-                }
-                return self.push_decoded(decoded);
-            }
-            Decoder::Json(joiner) => {
-                let first = self.lines + 1;
-                self.lines += lines.len() as u32;
-                let mut joined = Vec::new();
-                for (i, line) in lines.iter().enumerate() {
-                    joiner.push(line, first + i as u32, &mut joined);
-                }
-                let decoded: Vec<Decoded> = joined
-                    .par_iter()
-                    .filter_map(|(text, line, count)| {
-                        let mut d = decode_json_line(text, *line)?;
-                        d.line_count = *count;
-                        Some(d)
-                    })
-                    .collect();
-                return self.push_decoded(decoded);
-            }
-            Decoder::Syslog | Decoder::Logfmt => {
-                let decode = match self.decoder {
-                    Decoder::Logfmt => decode_logfmt_line,
-                    _ => decode_syslog_line,
-                };
-                let first = self.lines + 1;
-                self.lines += lines.len() as u32;
-                let decoded: Vec<Decoded> = lines
-                    .par_iter()
-                    .enumerate()
-                    .filter_map(|(i, line)| decode(line, first + i as u32))
-                    .collect();
-                return self.push_decoded(decoded);
-            }
-            Decoder::Log4j(_) | Decoder::JournalExport(_) => {
-                unreachable!("log4j et l'export du journal sont lus par blocs")
-            }
-        }
-        self.finalize_from(first_changed);
-        first_changed
-    }
-
-    /// Évènements des formats structurés.
-    fn push_decoded(&mut self, decoded: Vec<Decoded>) -> usize {
-        let first = self.entries.len();
-        for d in decoded {
-            let mut spans = d.fixed;
-            for (name, span) in d.dynamic {
-                let column = self.columns.ensure(&name, ColumnKind::Property);
-                if spans.len() <= column {
-                    spans.resize(column + 1, EMPTY);
-                }
-                spans[column] = span;
-            }
-            self.entries.push(Entry {
-                line: d.line,
-                line_count: d.line_count,
-                ts: d.ts,
-                text: d.text,
-                raw_len: d.raw_len as u32,
-                spans,
-            });
-        }
-        self.finalize_from(first);
-        first
-    }
-
-    /// Colonnes personnalisées, niveau (par défaut, harmonisé) et horodatage des
-    /// évènements `first..`.
-    fn finalize_from(&mut self, first: usize) {
-        if first >= self.entries.len() {
-            return;
-        }
-        let columns = &self.columns;
-        let custom = &self.custom;
-        let default_level = self.config.default_level.trim();
-        let level = columns.get("level");
-        let timestamp = columns.get("timestamp");
-        let structured = !matches!(self.decoder, Decoder::Lines(_));
-
-        self.entries[first..].par_iter_mut().for_each(|entry| {
-            if !custom.is_empty() {
-                let raw_len = entry.raw_len as usize;
-                custom.extract(columns, &entry.text, raw_len, &mut entry.spans);
-            }
-            if let Some(level) = level {
-                let value = entry.field(level);
-                if value.trim().is_empty() {
-                    if !default_level.is_empty() {
-                        entry.push_value(level, default_level);
-                    }
-                } else if let Some(common) = crate::level::normalize(value) {
-                    // Nom commun en valeur ajoutée : le texte garde le nom d'origine.
-                    if common != value {
-                        entry.push_value(level, common);
-                    }
-                }
-            }
-            if !structured || entry.ts.is_none() {
-                entry.ts = timestamp.and_then(|c| parse_timestamp(entry.field(c)));
-            }
-        });
-
-        // Évènements sans horodatage lisible : celui du précédent, pour le tri.
-        let mut previous = first.checked_sub(1).and_then(|i| self.entries[i].ts);
-        for entry in &mut self.entries[first..] {
-            match entry.ts {
-                Some(ts) => previous = Some(ts),
-                None => entry.ts = previous,
-            }
-        }
-    }
-
-    /// Retire la dernière ligne lue. Retourne l'index du premier évènement modifié.
-    fn pop_last_line(&mut self) -> usize {
-        let Some(entry) = self.entries.last_mut() else {
-            return 0;
-        };
-        self.lines -= 1;
-        if entry.line_count > 1 {
-            entry.drop_values();
-            let cut = entry.raw().rfind('\n').unwrap_or(0);
-            entry.text.truncate(cut);
-            entry.raw_len = cut as u32;
-            entry.line_count -= 1;
-            let index = self.entries.len() - 1;
-            self.finalize_from(index);
-            index
-        } else {
-            self.entries.pop();
-            self.entries.len()
-        }
-    }
-}
-
-/// Découpe en lignes ; la fin incomplète reste dans `pending`. Le décodage de chaque
-/// ligne (UTF-8, sinon Windows-1252) est fait en parallèle.
-fn split_lines(pending: &mut Vec<u8>, data: &[u8]) -> Vec<String> {
-    let Some(first_end) = memchr::memchr(b'\n', data) else {
-        pending.extend_from_slice(data);
-        return Vec::new();
-    };
-    pending.extend_from_slice(&data[..first_end]);
-    let first = decode_line(pending);
-    pending.clear();
-
-    let mut bounds = Vec::new();
-    let base = first_end + 1;
-    let mut start = base;
-    for end in memchr::memchr_iter(b'\n', &data[base..]) {
-        bounds.push((start, base + end));
-        start = base + end + 1;
-    }
-    pending.extend_from_slice(&data[start..]);
-
-    let mut lines = Vec::with_capacity(bounds.len() + 1);
-    lines.push(first);
-    lines.par_extend(bounds.par_iter().map(|&(s, e)| decode_line(&data[s..e])));
-    lines
-}
-
-fn decode_line(bytes: &[u8]) -> String {
-    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
-    crate::encoding::decode_text(bytes).into_owned()
 }
 
 #[cfg(test)]
@@ -739,8 +318,8 @@ mod tests {
         assert_eq!(column(&s, 0, "message"), "c");
     }
 
-    /// Exemple fictif de `samples/`, lu avec les motifs des formats intégrés (copiés de
-    /// `src/lib/presets.ts` : le moteur doit les accepter tels quels).
+    /// Exemple fictif de `samples/`, lu avec les motifs des formats intégrés (ceux de
+    /// `profiles.rs`).
     /// Les octets sont copiés tels quels (encodage, BOM et fins de ligne compris).
     fn sample(name: &str, config: &ParserConfig) -> (tempfile::TempDir, PathBuf, Source) {
         let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");

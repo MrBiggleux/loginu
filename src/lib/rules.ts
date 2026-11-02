@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import builtin from './builtin.json';
 import type { Column, LogRow } from './types';
 import { RAW_COLUMN } from './types';
 
@@ -126,30 +127,11 @@ export const LEVELS_GROUP = 'levels';
 export type Level = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL';
 
 /**
- * Noms de niveau de chaque format → niveau commun. Même table que le moteur
- * (`crates/loginu-core/src/level.rs`), qui harmonise les niveaux à la lecture.
- * TRCE, DBUG, FAIL, CRIT : console .NET ; VRB, DBG, INF, WRN, ERR, FTL : Serilog ;
- * FINE, FINER, FINEST, SEVERE : java.util.logging ; LOG, DEBUG1 à 5 : PostgreSQL ;
- * NOTE, SYSTEM : MySQL ; TRACE1 à 8 : Apache ; une lettre : Android, glog…
+ * Noms de niveau de chaque format → niveau commun : la table du moteur
+ * (`LEVEL_NAMES`, `crates/loginu-core/src/level.rs`), qui harmonise les niveaux à la lecture,
+ * reprise de `builtin.json`.
  */
-const LEVEL_NAMES: Record<Level, string[]> = {
-  TRACE: [
-    'TRACE',
-    'TRCE',
-    'VRB',
-    'VERBOSE',
-    'FINER',
-    'FINEST',
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `TRACE${n}`),
-    'T',
-    'V',
-  ],
-  DEBUG: ['DEBUG', 'DBG', 'DBUG', 'FINE', ...[1, 2, 3, 4, 5].map((n) => `DEBUG${n}`), 'D'],
-  INFO: ['INFO', 'INF', 'INFORMATION', 'NOTICE', 'LOG', 'NOTE', 'SYSTEM', 'I'],
-  WARN: ['WARN', 'WARNING', 'WRN', 'W'],
-  ERROR: ['ERROR', 'ERR', 'FAIL', 'SEVERE', 'E'],
-  FATAL: ['FATAL', 'FTL', 'CRITICAL', 'CRIT', 'EMERG', 'EMERGENCY', 'ALERT', 'PANIC', 'F'],
-};
+const LEVEL_NAMES = builtin.levels as Record<Level, string[]>;
 
 const LEVEL_INDEX = new Map(
   Object.entries(LEVEL_NAMES).flatMap(([level, names]) => names.map((n) => [n, level as Level])),

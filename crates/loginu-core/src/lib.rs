@@ -4,6 +4,7 @@
 //! filtres. Indépendant de l'interface, et testable seul.
 
 pub mod cpu_profile;
+pub mod decoder;
 mod detect;
 pub mod encoding;
 pub mod engine;
@@ -16,6 +17,7 @@ pub mod group;
 pub mod har;
 pub mod level;
 pub mod parser;
+pub mod profiles;
 pub mod progress;
 pub mod query;
 mod sort;
@@ -25,13 +27,15 @@ pub mod stream;
 pub mod time;
 pub mod view;
 
-pub use detect::detect_format;
+pub use decoder::{Entry, LineDecoder};
+pub use detect::{detect_format, detect_format_bytes};
 pub use engine::{Engine, UpdateEvent, ViewInfo};
 pub use error::{Error, ErrorCode};
 pub use export::{ExportFormat, Span};
 pub use flame::{EndpointStats, FlameMode, FlameNode, FlameProfile, SpanRef};
 pub use group::{GroupInfo, GroupOrder, GroupPosition, GroupSpec};
 pub use parser::{Column, ColumnKind, CustomColumn, FormatKind, ParserConfig, RAW_SOURCE};
+pub use profiles::{builtin_profiles, BuiltinProfile, RAW_PROFILE_ID};
 pub use query::{ColumnFilter, FilterOp, Query, Sort, LINE_COLUMN, TEXT_COLUMN, TIME_COLUMN};
 pub use stats::{Bucket, Histogram};
 pub use stream::{StreamInfo, STREAM_SCHEME};
