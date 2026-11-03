@@ -1,6 +1,8 @@
-import { CircleHelp, FolderOpen, Moon, Settings, Sun } from 'lucide-react';
+import { CircleHelp, FolderOpen, Globe, Moon, Settings, Sun } from 'lucide-react';
+import { backend } from '../lib/backend';
 import { useHelp } from '../store/help';
 import { openFiles } from '../store/actions';
+import { useOpenUrl } from '../store/openUrl';
 import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
 import { shortcutLabel } from '../lib/shortcuts';
@@ -35,6 +37,16 @@ export function TitleBar({
         >
           <FolderOpen size={15} /> {t('titlebar.open')}
         </button>
+        {backend.kind !== 'server' && (
+          <button
+            className="icon-btn"
+            data-tip={t('titlebar.openUrl', { shortcut: shortcutLabel('openUrl', t) })}
+            aria-label={t('openUrl.title')}
+            onClick={() => useOpenUrl.getState().show()}
+          >
+            <Globe size={16} />
+          </button>
+        )}
         <PanelsMenu />
         <button
           className="icon-btn"

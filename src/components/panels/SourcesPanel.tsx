@@ -9,6 +9,7 @@ import {
   FilePlus2,
   Folder,
   FolderPlus,
+  Globe,
   Plug,
   Settings2,
   Trash2,
@@ -20,6 +21,7 @@ import { formatBytes, formatCount } from '../../lib/text';
 import { PARSER_COLUMN, SOURCE_COLUMN, type FolderInfo, type SourceInfo } from '../../lib/types';
 import { backend } from '../../lib/backend';
 import { openFiles, openFolder } from '../../store/actions';
+import { useOpenUrl } from '../../store/openUrl';
 import { useDotnet } from '../../store/dotnet';
 import { useSettings } from '../../store/settings';
 import { Modal } from '../Modal';
@@ -136,6 +138,15 @@ export function SourcesPanel({ tab }: { tab: ViewTab }) {
         >
           <FolderPlus size={15} />
         </button>
+        {backend.kind !== 'server' && (
+          <button
+            className="icon-btn small"
+            title={t('sources.addUrl')}
+            onClick={() => useOpenUrl.getState().show(tab.id)}
+          >
+            <Globe size={15} />
+          </button>
+        )}
         {backend.kind !== 'server' && (
           <button
             className="icon-btn small"

@@ -42,6 +42,7 @@ export const fr = {
   titlebar: {
     open: 'Ouvrir',
     openHint: 'Ouvrir ({shortcut})',
+    openUrl: 'Ouvrir une URL ({shortcut})',
     newTab: 'Nouvel onglet ({shortcut})',
     settings: 'Réglages ({shortcut})',
     help: 'Aide (F1) : prise en main et guides d’intégration',
@@ -91,6 +92,8 @@ export const fr = {
     text: 'Glissez-déposez vos fichiers ou dossiers ici, ou utilisez les boutons ci-dessous. Un dossier est suivi : ses nouveaux fichiers de log sont ajoutés automatiquement. Plusieurs fichiers ouverts ensemble sont fusionnés dans une même vue, triés par heure : idéal pour voir comment vos applications ont réagi autour d’un même évènement.',
     choose: 'Choisir des fichiers',
     chooseFolder: 'Suivre un dossier',
+    openUrl: 'Ouvrir une URL',
+    openUrlHint: 'Logs servis en HTTP(S) : téléchargés, puis suivis en temps réel',
     featureLive: 'Suivi en temps réel',
     featureMerge: 'Vues multi-sources',
     featureRegex: 'Colonnes regex',
@@ -99,6 +102,16 @@ export const fr = {
     shortcutSearch: 'rechercher',
     shortcutSettings: 'réglages',
     demo: 'Mode démonstration (navigateur) : des logs fictifs sont générés. Lancez {command} pour ouvrir vos vrais fichiers.',
+  },
+
+  /** Logs récupérés par URL (fenêtre « Ouvrir une URL »). */
+  openUrl: {
+    title: 'Ouvrir une URL',
+    label: 'Adresse du log (http ou https)',
+    open: 'Ouvrir',
+    invalid: 'Adresse invalide : saisissez une URL en http:// ou https://.',
+    addToView: 'Ajouter à la vue « {view} »',
+    note: 'Le document est téléchargé, son format détecté, puis il est suivi comme un fichier : relu toutes les 5 secondes tant que la vue est en direct (seule la fin est redemandée quand le serveur le permet). Identifiants éventuels dans l’adresse : https://utilisateur:motdepasse@hôte/…',
   },
 
   /** Espaces de travail (`.loginu.json`) et éléments récents. */
@@ -127,7 +140,7 @@ export const fr = {
     missingHint: 'N’existe plus, ou n’est plus accessible :\n{path}',
     clearRecent: 'Effacer la liste',
     removeRecent: 'Retirer de la liste',
-    kinds: { file: 'Fichier', folder: 'Dossier suivi', workspace: 'Espace de travail' },
+    kinds: { file: 'Fichier', folder: 'Dossier suivi', url: 'URL', workspace: 'Espace de travail' },
   },
 
   /** Réception de logs par le réseau (HTTP, UDP). */
@@ -198,6 +211,7 @@ export const fr = {
   /** Ouvertures longues : indicateur d'avancement. */
   progress: {
     openFile: 'Ouverture de {name}…',
+    openUrl: 'Téléchargement de {name} ({host})…',
     openFiles: 'Ouverture de {count} éléments…',
     restore: 'Réouverture des onglets ({current}/{total})…',
     reading: 'Lecture de {name}',
@@ -735,6 +749,7 @@ export const fr = {
     offset: 'Décalage horaire (minutes)',
     isolate: 'Isoler',
     followFolder: 'Suivre un dossier',
+    addUrl: 'Ajouter une URL',
     folders: 'Dossiers suivis',
     folderHint:
       'Les fichiers correspondant aux motifs sont ajoutés, y compris ceux créés plus tard (rotation des logs). Au plus 200 fichiers, les plus récents.',
@@ -1291,6 +1306,8 @@ export const fr = {
     accessDenied: 'Accès refusé : {subject} est hors des dossiers autorisés',
     unauthorized: 'Jeton d’accès absent ou incorrect',
     cancelled: 'Ouverture annulée',
+    urlUnsupported: 'Les URL s’ouvrent depuis l’application de bureau : {subject}',
+    urlFailed: 'Impossible de récupérer {subject}',
     profilerNotFound: 'Compagnon {subject} introuvable',
     datanukiConnectionNotFound:
       'Cette connexion n’existe plus dans Datanuki, ou sa base n’est pas prise en charge',

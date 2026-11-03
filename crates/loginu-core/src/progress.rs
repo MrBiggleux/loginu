@@ -16,7 +16,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 
-use crate::stream;
+use crate::{remote, stream};
 
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static TOTAL: AtomicU64 = AtomicU64::new(0);
@@ -62,8 +62,12 @@ impl Drop for Task {
     }
 }
 
-/// Taille à lire : celle du fichier, ou du tampon d'un flux reçu.
+/// Taille à lire : celle du fichier, ou du tampon d'un flux reçu ou d'une URL déjà
+/// téléchargée.
 fn size_of(path: &str) -> u64 {
+    if remote::is_url(path) {
+        return remote::buffered_len(path);
+    }
     match stream::stream_name(path) {
         Some(name) => stream::list()
             .iter()

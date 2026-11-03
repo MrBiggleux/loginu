@@ -1,5 +1,5 @@
 //! Moteur de Loginu : lecture incrémentale de fichiers de log (texte, log4j XML, W3C, JSON)
-//! et de flux reçus par le réseau,
+//! de flux reçus par le réseau et de documents récupérés par URL,
 //! découpage en colonnes, fusion chronologique de plusieurs sources, recherche et
 //! filtres. Indépendant de l'interface, et testable seul.
 
@@ -18,6 +18,7 @@ pub mod level;
 pub mod parser;
 pub mod progress;
 pub mod query;
+pub mod remote;
 mod sort;
 pub mod source;
 pub mod stats;

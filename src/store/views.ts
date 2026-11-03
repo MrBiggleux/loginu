@@ -28,6 +28,7 @@ import type {
   ViewStats,
 } from '../lib/types';
 import { emptyQuery, isStreamPath } from '../lib/types';
+import { isUrlPath, urlHost, urlName } from '../lib/url';
 import { baseName, type WorkspaceFile, type WorkspaceTab } from '../lib/workspaceFile';
 import { notify } from './notifications';
 import { useRecent } from './recent';
@@ -371,7 +372,9 @@ export const useViews = create<ViewsState>()((set, get) => {
         busy: true,
         busyLabel:
           paths.length === 1
-            ? t('progress.openFile', { name: baseName(paths[0]) })
+            ? isUrlPath(paths[0])
+              ? t('progress.openUrl', { name: urlName(paths[0]), host: urlHost(paths[0]) })
+              : t('progress.openFile', { name: baseName(paths[0]) })
             : t('progress.openFiles', { count: paths.length }),
       });
       let target: ViewTab | undefined;
@@ -384,8 +387,9 @@ export const useViews = create<ViewsState>()((set, get) => {
         useRecent.getState().add('folder', folders);
         useRecent.getState().add(
           'file',
-          files.filter((p) => !isStreamPath(p)),
+          files.filter((p) => !isStreamPath(p) && !isUrlPath(p)),
         );
+        useRecent.getState().add('url', files.filter(isUrlPath));
 
         const active = get().activeId !== null ? tab(get().activeId!) : undefined;
         target =

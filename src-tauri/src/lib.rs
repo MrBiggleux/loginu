@@ -13,6 +13,7 @@ mod ai;
 mod assist;
 mod copilot;
 mod datanuki;
+mod fetch;
 mod keystore;
 mod profiler;
 
@@ -638,6 +639,8 @@ pub fn run() {
                     .profilers
                     .set_bundled(resources.join("dotnet"));
             }
+            // Logs ouverts par URL : le moteur télécharge par ce transport.
+            fetch::install();
             spawn_watcher(app.handle().clone());
             Ok(())
         })

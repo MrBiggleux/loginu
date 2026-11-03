@@ -32,6 +32,10 @@ pub enum ErrorCode {
     Unauthorized,
     /// Ouverture annulée par l'utilisateur.
     Cancelled,
+    /// URL ouverte là où le moteur n'a pas de transport HTTP (serveur Loginu).
+    UrlUnsupported,
+    /// URL injoignable ou réponse en erreur (sujet : l'URL ; détail : statut, message).
+    UrlFailed,
     /// Profileur .NET : compagnon `loginu-dotnet` introuvable (sujet : le programme cherché).
     ProfilerNotFound,
     /// Profileur .NET : le compagnon a échoué (détail : son message).
@@ -139,6 +143,8 @@ impl fmt::Display for Error {
             ErrorCode::AccessDenied => "access denied",
             ErrorCode::Unauthorized => "invalid or missing access token",
             ErrorCode::Cancelled => "cancelled",
+            ErrorCode::UrlUnsupported => "URLs can only be opened in the desktop app",
+            ErrorCode::UrlFailed => "cannot fetch URL",
             ErrorCode::ProfilerNotFound => "loginu-dotnet profiler not found",
             ErrorCode::ProfilerFailed => "loginu-dotnet profiler failed",
             ErrorCode::DotnetNotFound => ".NET runtime not found",

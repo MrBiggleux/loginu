@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type RecentKind = 'file' | 'folder' | 'workspace';
+export type RecentKind = 'file' | 'folder' | 'url' | 'workspace';
 
 export interface RecentItem {
   kind: RecentKind;
@@ -52,7 +52,7 @@ interface RecentState {
   clear: (kind?: (kind: RecentKind) => boolean) => void;
 }
 
-/** Fichiers, dossiers et espaces de travail ouverts récemment, et favoris (écran d'accueil). */
+/** Fichiers, dossiers, URL et espaces de travail ouverts récemment, et favoris (écran d'accueil). */
 export const useRecent = create<RecentState>()(
   persist(
     (set) => ({

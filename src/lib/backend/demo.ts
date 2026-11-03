@@ -47,6 +47,7 @@ import {
 } from '../types';
 import { levelTone, normalizeLevel } from '../rules';
 import { flameFromSamples, flameFromSpans, splitStack, type SpanInput } from '../flame';
+import { isUrlPath, urlName } from '../url';
 
 interface Entry {
   line: number;
@@ -903,7 +904,7 @@ const demoStream = (
 });
 
 function makeSource(spec: SourceSpec, folder: number | null = null, count = 2500): Source {
-  const name = baseName(spec.path);
+  const name = isUrlPath(spec.path) ? urlName(spec.path) : baseName(spec.path);
   const kind = kindOf(spec.path);
   const { lines, time } = generate(kind, count, Date.now() - (count > 100 ? count * 420 : 60_000));
   const source: Source = {

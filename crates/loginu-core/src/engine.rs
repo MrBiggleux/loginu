@@ -18,7 +18,7 @@ use crate::group::GroupSpec;
 use crate::parser::{Column, ParserConfig};
 use crate::query::Query;
 use crate::view::{FolderInfo, FolderSpec, Profile, SourceInfo, SourceSpec, View, ViewStats};
-use crate::{progress, stream};
+use crate::{progress, remote, stream};
 
 /// Intervalle de surveillance des fichiers par défaut.
 pub const DEFAULT_POLL_MS: u64 = 500;
@@ -564,6 +564,9 @@ impl Engine {
 }
 
 fn io_error(path: &str, e: &std::io::Error) -> Error {
+    if remote::is_url(path) {
+        return remote::url_error(path, e);
+    }
     let code = match e.kind() {
         std::io::ErrorKind::NotFound => ErrorCode::FileNotFound,
         _ => ErrorCode::ReadFailed,
@@ -576,11 +579,13 @@ pub fn classify_paths(paths: &[String]) -> Vec<bool> {
     paths.iter().map(|p| Path::new(p).is_dir()).collect()
 }
 
-/// Pour chaque chemin, `true` s'il existe (fichier, dossier, ou flux reçu par le réseau).
+/// Pour chaque chemin, `true` s'il existe (fichier, dossier, ou flux reçu par le réseau) ;
+/// une URL est supposée joignable (pas de requête pour l'accueil).
 pub fn paths_exist(paths: &[String]) -> Vec<bool> {
     paths
         .iter()
         .map(|p| match stream::stream_name(p) {
+            _ if remote::is_url(p) => true,
             Some(name) => stream::list().iter().any(|s| s.name == name),
             None => Path::new(p).exists(),
         })

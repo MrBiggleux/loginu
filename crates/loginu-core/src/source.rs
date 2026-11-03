@@ -1,5 +1,5 @@
-//! Une source : un fichier (ou un flux reçu par le réseau, voir `stream.rs`) lu de façon
-//! incrémentale et découpé en évènements.
+//! Une source : un fichier (ou un flux reçu par le réseau, voir `stream.rs`, ou un document
+//! récupéré par URL, voir `remote.rs`) lu de façon incrémentale et découpé en évènements.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -17,8 +17,9 @@ use crate::formats::{
 use crate::parser::{
     Column, ColumnKind, Columns, CustomColumns, FormatKind, LinePattern, ParserConfig, Span, EMPTY,
 };
+use crate::stream::StreamRead;
 use crate::time::parse_timestamp;
-use crate::{progress, stream};
+use crate::{progress, remote, stream};
 
 /// Taille maximale lue d'un coup, pour limiter le pic mémoire sur les gros fichiers.
 const READ_CHUNK: u64 = 8 * 1024 * 1024;
@@ -132,7 +133,7 @@ pub struct Source {
     pending: Vec<u8>,
     /// La dernière ligne lue est `pending`, affichée provisoirement.
     provisional: bool,
-    /// Flux réseau : génération du tampon lu (voir `stream::read`).
+    /// Flux réseau ou URL : génération du tampon lu (voir `stream::read`, `remote::read`).
     stream_generation: u64,
     /// Fichier UTF-16 (repéré par son BOM) : transcodé en UTF-8 à la lecture.
     transcoder: Option<Transcoder>,
@@ -195,10 +196,13 @@ impl Source {
             columns.ensure("level", ColumnKind::Pattern);
         }
         let custom = CustomColumns::new(config, &mut columns)?;
-        let name = path.file_name().map_or_else(
-            || path.display().to_string(),
-            |n| n.to_string_lossy().into(),
-        );
+        let name = match path.to_str().filter(|p| remote::is_url(p)) {
+            Some(url) => remote::display_name(url),
+            None => path.file_name().map_or_else(
+                || path.display().to_string(),
+                |n| n.to_string_lossy().into(),
+            ),
+        };
         Ok(Self {
             path,
             name,
@@ -249,11 +253,23 @@ impl Source {
         self.size
     }
 
-    /// Lit ce qui a été ajouté au fichier (ou au flux) depuis le dernier appel.
+    /// Lit ce qui a été ajouté au fichier (au flux, ou au document de l'URL) depuis le
+    /// dernier appel.
     pub fn poll(&mut self) -> io::Result<Option<SourceChange>> {
-        if let Some(name) = self.path.to_str().and_then(stream::stream_name) {
-            let name = name.to_owned();
-            return self.poll_stream(&name);
+        if let Some(path) = self.path.to_str() {
+            if let Some(name) = stream::stream_name(path) {
+                let read = stream::read(name, self.stream_generation, self.offset as usize)
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
+                return self.poll_buffer(read);
+            }
+            if remote::is_url(path) {
+                let url = path.to_owned();
+                if matches!(self.config.format, FormatKind::CpuProfile | FormatKind::Har) {
+                    return self.poll_remote_profile(&url);
+                }
+                let read = remote::read(&url, self.stream_generation, self.offset as usize)?;
+                return self.poll_buffer(read);
+            }
         }
         if matches!(self.config.format, FormatKind::CpuProfile | FormatKind::Har) {
             return self.poll_profile();
@@ -346,10 +362,36 @@ impl Source {
             data.extend_from_slice(&buffer);
             progress::advance(read as u64, &self.name);
         }
+        self.load_profile(&data, len, had)
+    }
+
+    /// Profil CPU ou trace HAR récupéré par URL : relu en entier quand le document change.
+    fn poll_remote_profile(&mut self, url: &str) -> io::Result<Option<SourceChange>> {
+        let read = remote::read(url, self.stream_generation, self.offset as usize)?;
+        if read.generation == self.stream_generation && read.data.is_empty() {
+            return Ok(None);
+        }
+        let had = self.offset > 0;
+        self.clear()?;
+        // Génération 0 : jamais attribuée, le document entier est renvoyé.
+        let read = remote::read(url, 0, 0)?;
+        progress::advance(read.len as u64, &self.name);
+        let change = self.load_profile(&read.data, read.len as u64, had);
+        self.stream_generation = read.generation;
+        change
+    }
+
+    /// Convertit un profil CPU ou une trace HAR (document entier) en évènements.
+    fn load_profile(
+        &mut self,
+        data: &[u8],
+        len: u64,
+        had: bool,
+    ) -> io::Result<Option<SourceChange>> {
         let lines = if self.config.format == FormatKind::Har {
-            crate::har::convert(&data)
+            crate::har::convert(data)
         } else {
-            crate::cpu_profile::convert(&data)
+            crate::cpu_profile::convert(data)
         }
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         self.size = len;
@@ -363,15 +405,15 @@ impl Source {
         }))
     }
 
-    /// Lit ce qui a été ajouté à un flux réseau ; repart de zéro si son début a été oublié.
-    fn poll_stream(&mut self, name: &str) -> io::Result<Option<SourceChange>> {
-        let read = stream::read(name, self.stream_generation, self.offset as usize)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
+    /// Lit ce qui a été ajouté à un flux réseau ou au document d'une URL ; repart de zéro si
+    /// son début a été oublié ou s'il a été remplacé.
+    fn poll_buffer(&mut self, read: StreamRead) -> io::Result<Option<SourceChange>> {
         let mut reset = false;
         if read.generation != self.stream_generation {
+            // Première lecture : rien à effacer côté vue.
+            reset = self.offset > 0 || !self.entries.is_empty();
             self.clear()?;
             self.stream_generation = read.generation;
-            reset = true;
         }
         self.size = read.len as u64;
         let old_len = self.entries.len();
@@ -389,8 +431,19 @@ impl Source {
             first_changed = self.pop_last_line();
             self.provisional = false;
         }
+        let mut data = &read.data[..];
+        if self.offset == 0 {
+            let (bom, transcoder) = Transcoder::sniff(data);
+            data = &data[bom..];
+            self.transcoder = transcoder;
+        }
         self.offset += read.data.len() as u64;
-        first_changed = first_changed.min(self.feed(&read.data));
+        progress::advance(read.data.len() as u64, &self.name);
+        let data = match &mut self.transcoder {
+            Some(transcoder) => transcoder.decode(data),
+            None => data.to_vec(),
+        };
+        first_changed = first_changed.min(self.feed(&data));
         first_changed = first_changed.min(self.show_pending());
         Ok(Some(SourceChange {
             first_changed: if reset { 0 } else { first_changed },

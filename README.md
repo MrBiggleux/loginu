@@ -31,6 +31,10 @@
 - **Suivi de dossiers** : suivez un dossier (motifs `*.log;*.txt`, sous-dossiers en option) ;
   les fichiers qui y apparaissent (rotation, un fichier par jour…) sont ajoutés automatiquement
   à la vue, avec leur format détecté. Glisser un dossier dans la fenêtre le suit.
+- **Logs par URL** (application de bureau) : « Ouvrir une URL » (Ctrl+L, globe de la barre
+  de titre) télécharge un log servi en HTTP(S), détecte son format et le suit comme un
+  fichier : relu toutes les 5 s, seule la fin est redemandée quand le serveur accepte les
+  requêtes `Range` ; un document remplacé est relu en entier.
 - **Vues multi-sources** : ouvrez plusieurs fichiers ensemble (formats différents compris), ils
   sont fusionnés et triés par heure. Un clic droit ou le panneau de détail filtrent
   **±5 s / ±30 s / ±2 min autour d'un évènement** sur toutes les sources. Un décalage horaire

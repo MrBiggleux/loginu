@@ -81,18 +81,19 @@ fn ratio(lines: &[&str], recognized: impl Fn(&str) -> bool) -> f64 {
 /// (l'appelant utilise alors un profil « texte brut »).
 pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Option<usize>> {
     let mut bytes = Vec::new();
-    match path.to_str().and_then(crate::stream::stream_name) {
-        Some(name) => {
-            let read = crate::stream::read(name, u64::MAX, 0)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
-            bytes = read.data;
-            bytes.truncate(SAMPLE_BYTES as usize);
-        }
-        None => {
-            File::open(path)?
-                .take(SAMPLE_BYTES)
-                .read_to_end(&mut bytes)?;
-        }
+    let text_path = path.to_str().unwrap_or_default();
+    if crate::remote::is_url(text_path) {
+        bytes = crate::remote::read(text_path, 0, 0)?.data;
+        bytes.truncate(SAMPLE_BYTES as usize);
+    } else if let Some(name) = crate::stream::stream_name(text_path) {
+        let read = crate::stream::read(name, u64::MAX, 0)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
+        bytes = read.data;
+        bytes.truncate(SAMPLE_BYTES as usize);
+    } else {
+        File::open(path)?
+            .take(SAMPLE_BYTES)
+            .read_to_end(&mut bytes)?;
     }
     let text = crate::encoding::sample_text(&bytes);
     let lines: Vec<&str> = text

@@ -1,6 +1,7 @@
 import {
   FolderOpen,
   FolderSearch,
+  Globe,
   Layers,
   Radio,
   Regex,
@@ -10,6 +11,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useOnboarding } from '../store/onboarding';
+import { useOpenUrl } from '../store/openUrl';
+import { useViews } from '../store/views';
 import { useHelp } from '../store/help';
 import { useDotnet } from '../store/dotnet';
 import { Fragment, useState } from 'react';
@@ -50,6 +53,19 @@ export function EmptyState({ intoTab = false }: { intoTab?: boolean }) {
             <button className="btn" onClick={() => openFolder(intoTab)}>
               <FolderSearch size={15} /> {t('empty.chooseFolder')}
             </button>
+            {backend.kind !== 'server' && (
+              <button
+                className="btn"
+                data-tip={t('empty.openUrlHint')}
+                onClick={() =>
+                  useOpenUrl
+                    .getState()
+                    .show(intoTab ? (useViews.getState().activeId ?? undefined) : undefined)
+                }
+              >
+                <Globe size={15} /> {t('empty.openUrl')}
+              </button>
+            )}
             {backend.kind !== 'server' && (
               <button
                 className="btn"
