@@ -113,11 +113,14 @@ seule, et les mots de passe dans le trousseau du système (crate `keyring`, mêm
 Datanuki). `sql_execute` complète une requête qui désigne une connexion de Datanuki (champ
 `datanuki`) : chaîne de connexion ADO.NET et mot de passe ne passent jamais par l'interface.
 
-`assist.rs` et `ai.rs` portent les aides IA (désactivées par défaut, voir [AI.md](AI.md)) :
+`assist.rs` et `ai.rs` portent les aides IA (désactivées par défaut, voir [AI.md](AI.md)).
+La couche vient du kit du Bestiaire (`bestiaire-ai`, partagée avec Gitsune et Makeneko) :
 fournisseurs (Claude, OpenAI, Gemini, modèle local compatible OpenAI, point d'accès compatible
-OpenAI avec clé ; GitHub Copilot par sa CLI, `copilot.rs`), réponses en flux (évènement
-`loginu://ai`), clés au trousseau (`keystore.rs`), règle du poste `LOGINU_AI`. Couche reprise
-de Gitsune et Makeneko ; le fournisseur compatible vient de Kodama.
+OpenAI avec clé ; GitHub Copilot par sa CLI, `bestiaire_ai::copilot`), réponses en flux,
+clients HTTP de `bestiaire-net`, clés au trousseau (`KeyringStore` de `bestiaire-secrets`,
+service `loginu`), règle du poste `LOGINU_AI`. `assist.rs` garde l'état (`AiState`, service
+`Ai`), les commandes, l'évènement `loginu://ai` et la conversion des erreurs du kit ; `ai.rs`
+ne garde que les consignes de Loginu.
 
 `profiler.rs` lance le compagnon `loginu-dotnet`, livré dans les ressources (`dotnet/`, lancé par
 `dotnet loginu-dotnet.dll` ; un chemin réglé ou le PATH le remplace) :
@@ -190,7 +193,9 @@ superpose les résultats de recherche.
 ### Aides IA
 
 `store/ai.ts` prépare ce qui part au modèle : lignes d'évènements (`lib/aiContext.ts`) passées
-par `lib/redact.ts` (secrets masqués), puis suit le flux (`store/assist.ts`, `streamAi`).
+par `redact` de `@bestiaire/ai` (secrets masqués), puis suit le flux (`store/assist.ts`,
+`streamAi`). Catalogue des modèles, prix (`formatPrice`, langue de l'interface), langue de la
+consigne et lecture des réponses viennent aussi de `@bestiaire/ai` (`lib/assist.ts`).
 Explication dans le panneau Détail (`components/ai/EventExplanation.tsx`), recherche en
 langage naturel et analyses depuis le bouton ✨ de la barre d'outils (`AiMenu.tsx`), panneau
 des analyses (`components/panels/AnalysisPanel.tsx`), dont l'historique est gardé d'une

@@ -18,6 +18,8 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
+    // Catalogue des modèles de `@bestiaire/ai` (`catalog.json`, copie générée du kit).
+    "resolveJsonModule": true,
     "paths": { "@bestiaire/*": ["./vendor/bestiaire/packages/*/src/index.ts"] }
   },
   "include": ["src"]

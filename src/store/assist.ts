@@ -49,7 +49,7 @@ export const useAssist = create<AssistState>()((set) => ({
   async loadCopilot() {
     const copilot = await backend
       .copilotStatus()
-      .catch((): CopilotStatus => ({ installed: false, version: null }));
+      .catch((): CopilotStatus => ({ installed: false, version: null, auth: null }));
     set({ copilot });
   },
 }));

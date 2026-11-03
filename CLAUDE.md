@@ -32,12 +32,16 @@ Voir docs/ARCHITECTURE.md.
   `dotnet test dotnet/Loginu.sln` pour les compagnons .NET (`dotnet/`).
 - Le compagnon `loginu-dotnet` est livré dans les ressources de l'application :
   `npm run dotnet:bundle` le publie dans `src-tauri/resources/dotnet/` (non suivi par git).
-- Aides IA (désactivées par défaut, docs/AI.md) : `src-tauri/src/ai.rs` (fournisseurs, flux,
-  consignes), `copilot.rs`, `assist.rs` (commandes, règle `LOGINU_AI`), `keystore.rs` (clés au
-  trousseau) ; interface `store/assist.ts`, `store/ai.ts` (historique des analyses gardé :
-  `lib/analyses.ts`, panneau `AnalysisPanel`), `components/ai/`, démo `demoAi.ts`.
-  Couche reprise de Gitsune et Makeneko : corriger ensemble. Tout texte envoyé au modèle passe
-  par `lib/redact.ts` (réglage `aiRedact`).
+- Aides IA (désactivées par défaut, docs/AI.md) : `src-tauri/src/ai.rs` (consignes de Loginu
+  seulement), `assist.rs` (commandes, enveloppes du service `Ai`, erreurs du kit converties en
+  celles de `loginu-core`) ; interface `store/assist.ts`, `store/ai.ts` (historique des
+  analyses gardé : `lib/analyses.ts`, panneau `AnalysisPanel`), `components/ai/`, démo
+  `demoAi.ts`. Couche (fournisseurs, flux, GitHub Copilot CLI, clés au trousseau sous le
+  service `loginu`, règle `LOGINU_AI`, catalogue des modèles, masquage) reprise du kit du
+  Bestiaire : `bestiaire-ai` et `bestiaire-secrets` côté Rust, `@bestiaire/ai` côté interface
+  (`lib/assist.ts` le réexporte) ; un défaut se corrige dans le dépôt `bestiaire`. Tout texte
+  envoyé au modèle passe par `redact` de `@bestiaire/ai` (réglage `aiRedact`). Un code
+  d'erreur ajouté au kit s'ajoute à `ErrorCode` et aux traductions (test `i18n.test.ts`).
 - Panneaux ancrables façon Visual Studio (repris de Makeneko : corriger ensemble) : modèle
   `lib/docking.ts` (testé), état `store/layout.ts` (clé `loggy-layout`, anciennes versions
   reprises par `migrateLayout`), `components/dock/Dock.tsx` (zones, guides de dépôt),

@@ -11,6 +11,9 @@ repository = "https://github.com/MrBiggleux/loginu"
 rust-version = "1.82"
 
 [workspace.dependencies]
+# Couche IA (fournisseurs, flux, GitHub Copilot CLI, masquage) et trousseau du système.
+bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }
+bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 bestiaire-logparse = { path = "vendor/bestiaire/crates/bestiaire-logparse" }
 # Réception des logs (sources suivies, flux, écoute réseau) : `listen` pour l'application et
 # le serveur, pas pour le moteur.

@@ -1,18 +1,25 @@
-//! Commandes des aides IA (`ai.rs`, `copilot.rs`) : clés d'API dans le trousseau du système
-//! (`ai:<fournisseur>`, dont celle du point d'accès compatible OpenAI repris de Kodama ;
-//! jamais renvoyées à l'interface), état des fournisseurs, demandes en flux (évènement
-//! [`AI`]) et annulation.
+//! Commandes des aides IA : de simples enveloppes du service `Ai` du kit du Bestiaire
+//! (`bestiaire-ai`), qui fait l'aiguillage entre les fournisseurs, le flux, l'annulation, la
+//! règle du poste et les clés d'API au trousseau du système (`ai:<fournisseur>`, jamais
+//! renvoyées à l'interface). Les consignes de Loginu sont dans `ai.rs`.
 //!
 //! `LOGINU_AI=off` (postes d'entreprise) désactive toute demande, quels que soient les
-//! réglages ; `LOGINU_AI=local` n'autorise que le modèle local (rien ne quitte le réseau :
-//! un point d'accès compatible OpenAI est refusé).
+//! réglages ; `LOGINU_AI=local` n'autorise que le modèle local (rien ne quitte le réseau) :
+//! un point d'accès compatible OpenAI n'est pas local et y est refusé, liste de ses modèles
+//! comprise.
 
-use loginu_core::Error;
+use std::sync::Arc;
+
+use bestiaire_ai::copilot::{self, CopilotStatus};
+use bestiaire_ai::{
+    Ai, AiClient, AiOptions, AiText, AppIdentity, KeyStatus, Policy, Prompt, Provider, Target,
+};
+use bestiaire_secrets::KeyringStore;
+use loginu_core::{Error, ErrorCode};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use crate::ai::{self, AiOptions, AiText, Provider};
-use crate::keystore;
+use crate::ai;
 
 /// Les erreurs partent vers l'interface sous forme structurée (code, sujet, détail).
 type CommandResult<T> = Result<T, Error>;
@@ -22,27 +29,115 @@ pub const AI: &str = "loginu://ai";
 /// Évènement : code à saisir sur GitHub pour connecter Copilot CLI.
 const COPILOT_CODE: &str = "loginu://copilot-code";
 
-/// Demandes en cours et clients HTTP (Internet, et sans proxy pour le modèle local).
-pub struct AiState {
-    jobs: ai::AiJobs,
-    http: reqwest::Client,
-    local_http: reqwest::Client,
-}
+/// Variable de la règle du poste (sujet de l'erreur `aiDisabled`).
+const POLICY_VARIABLE: &str = "LOGINU_AI";
+
+/// Service du trousseau : celui des clés déjà enregistrées par les versions précédentes
+/// (Trousseau de macOS, Gestionnaire d'identification de Windows, Secret Service).
+const KEYRING_SERVICE: &str = "loginu";
+
+/// Service IA de l'application : clients HTTP, clés au trousseau, demandes en cours et règle
+/// du poste.
+pub struct AiState(Arc<Ai>);
 
 impl AiState {
-    pub fn new() -> Self {
-        ai::install_tls();
-        Self {
-            jobs: ai::AiJobs::default(),
-            http: reqwest::Client::builder()
-                .user_agent(concat!("Loginu/", env!("CARGO_PKG_VERSION")))
-                .connect_timeout(std::time::Duration::from_secs(15))
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .unwrap_or_default(),
-            local_http: ai::local_client(),
-        }
+    pub fn new() -> Result<Self, bestiaire_ai::Error> {
+        let client = AiClient::new(AppIdentity::new("Loginu", env!("CARGO_PKG_VERSION")))?;
+        let ai = Ai::new(client, Arc::new(KeyringStore::new(KEYRING_SERVICE)))
+            .with_policy(Policy::from_env(POLICY_VARIABLE));
+        Ok(Self(Arc::new(ai)))
     }
+}
+
+/// Erreur du kit rendue dans celle de Loginu : même code (même nom sérialisé, donc même
+/// traduction dans l'interface), même sujet et même détail.
+fn error(e: bestiaire_ai::Error) -> Error {
+    use bestiaire_ai::ErrorCode as Ai;
+    let code = match e.code {
+        Ai::AiDisabled => ErrorCode::AiDisabled,
+        Ai::AiKeyMissing => ErrorCode::AiKeyMissing,
+        Ai::AiKeyRejected => ErrorCode::AiKeyRejected,
+        Ai::AiKeystore => ErrorCode::AiKeystore,
+        Ai::AiBusy => ErrorCode::AiBusy,
+        Ai::AiContextExceeded => ErrorCode::AiContextExceeded,
+        Ai::AiModelMissing => ErrorCode::AiModelMissing,
+        Ai::AiServerUnreachable => ErrorCode::AiServerUnreachable,
+        Ai::AiRefused => ErrorCode::AiRefused,
+        Ai::AiProvider => ErrorCode::AiProvider,
+        Ai::InvalidInput => ErrorCode::InvalidInput,
+        Ai::CopilotMissing => ErrorCode::CopilotMissing,
+        Ai::CopilotLogin => ErrorCode::CopilotLogin,
+        Ai::ProcessFailed => ErrorCode::ProcessFailed,
+        Ai::Io => ErrorCode::Io,
+        Ai::Internal => ErrorCode::Internal,
+        Ai::InvalidUrl => ErrorCode::InvalidUrl,
+        Ai::Blocked => ErrorCode::Blocked,
+        Ai::Timeout => ErrorCode::Timeout,
+        Ai::Network => ErrorCode::Network,
+    };
+    Error {
+        code,
+        subject: e.subject,
+        detail: e.detail,
+    }
+}
+
+/// Travail bloquant (trousseau, Copilot CLI) hors du fil de l'interface.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, bestiaire_ai::Error> + Send + 'static,
+) -> CommandResult<T> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
+        .map_err(error)
+}
+
+/// Règle du poste (`LOGINU_AI`), pour masquer l'interface des aides IA.
+#[tauri::command]
+pub fn ai_policy(ai: State<'_, AiState>) -> Policy {
+    ai.0.policy()
+}
+
+/// Fournisseurs configurés : clés présentes (sans jamais renvoyer les clés elles-mêmes).
+#[tauri::command]
+pub async fn ai_status(ai: State<'_, AiState>) -> CommandResult<KeyStatus> {
+    let ai = ai.0.clone();
+    blocking(move || ai.key_status()).await
+}
+
+/// Enregistre la clé d'API d'un fournisseur dans le trousseau (vide ou `None` : la supprime).
+#[tauri::command]
+pub async fn set_ai_key(
+    ai: State<'_, AiState>,
+    provider: Provider,
+    key: Option<String>,
+) -> CommandResult<()> {
+    let ai = ai.0.clone();
+    blocking(move || ai.set_key(provider, key.as_deref())).await
+}
+
+/// Vérifie la clé saisie (`key`) ou, à défaut, celle du trousseau (Claude, OpenAI, Gemini).
+#[tauri::command]
+pub async fn ai_check(
+    ai: State<'_, AiState>,
+    provider: Provider,
+    key: Option<String>,
+) -> CommandResult<()> {
+    ai.0.check(provider, key).await.map_err(error)
+}
+
+/// Modèles d'un serveur local, ou d'un point d'accès compatible OpenAI (`provider`), qui
+/// sert aussi à vérifier qu'il répond (et que la clé est acceptée : la clé saisie `key`,
+/// sinon celle du trousseau ; jamais renvoyée).
+#[tauri::command]
+pub async fn ai_local_models(
+    ai: State<'_, AiState>,
+    endpoint: String,
+    provider: Option<Provider>,
+    key: Option<String>,
+) -> CommandResult<Vec<String>> {
+    let target = Target::new(provider.unwrap_or(Provider::Local), "").endpoint(endpoint);
+    ai.0.models(&target, key).await.map_err(error)
 }
 
 #[derive(Clone, Serialize)]
@@ -52,235 +147,39 @@ struct AiChunk {
     text: String,
 }
 
-/// Règle du poste (`LOGINU_AI`).
-#[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct AiPolicy {
-    /// Aucune aide IA, quels que soient les réglages.
-    pub disabled: bool,
-    /// Seul le modèle local est permis.
-    pub local_only: bool,
-}
-
-fn policy_of(value: Option<&str>) -> AiPolicy {
-    match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
-        Some("off" | "0" | "false" | "no" | "disabled") => AiPolicy {
-            disabled: true,
-            local_only: false,
-        },
-        Some("local") => AiPolicy {
-            disabled: false,
-            local_only: true,
-        },
-        _ => AiPolicy::default(),
-    }
-}
-
-fn policy() -> AiPolicy {
-    policy_of(std::env::var("LOGINU_AI").ok().as_deref())
-}
-
-/// Fournisseur permis par la règle du poste : avec `local`, le seul modèle local (un point
-/// d'accès compatible OpenAI, même sur le réseau de l'entreprise, n'est pas local).
-fn permitted(rule: AiPolicy, provider: Provider) -> bool {
-    !rule.disabled && (!rule.local_only || provider == Provider::Local)
-}
-
-/// Règle du poste, pour masquer l'interface des aides IA.
-#[tauri::command]
-pub fn ai_policy() -> AiPolicy {
-    policy()
-}
-
-/// Fournisseurs configurés : clés présentes (sans jamais renvoyer les clés elles-mêmes).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiStatus {
-    pub anthropic_key: bool,
-    pub openai_key: bool,
-    pub gemini_key: bool,
-    pub compatible_key: bool,
-}
-
-async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, Error> + Send + 'static,
-) -> Result<T, Error> {
-    tauri::async_runtime::spawn_blocking(work)
-        .await
-        .map_err(|e| err!(AiProvider).detail(e))?
-}
-
-/// Clé d'API d'un fournisseur, dans le trousseau (`None` : absente, Copilot ou local).
-async fn ai_key(provider: Provider) -> Result<Option<String>, Error> {
-    let Some(name) = provider.key_name() else {
-        return Ok(None);
-    };
-    blocking(move || keystore::get(name)).await
-}
-
-#[tauri::command]
-pub async fn ai_status() -> CommandResult<AiStatus> {
-    let has = |provider| async move { ai_key(provider).await.map(|k| k.is_some()) };
-    Ok(AiStatus {
-        anthropic_key: has(Provider::Anthropic).await?,
-        openai_key: has(Provider::Openai).await?,
-        gemini_key: has(Provider::Gemini).await?,
-        compatible_key: has(Provider::Compatible).await?,
-    })
-}
-
-/// Enregistre la clé d'API d'un fournisseur dans le trousseau (vide ou `None` : la supprime).
-#[tauri::command]
-pub async fn set_ai_key(provider: Provider, key: Option<String>) -> CommandResult<()> {
-    let name = provider
-        .key_name()
-        .ok_or_else(|| err!(AiProvider).subject(provider.label()))?;
-    let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
-    blocking(move || match key {
-        Some(key) => keystore::set(name, &key),
-        None => keystore::delete(name),
-    })
-    .await
-}
-
-/// Vérifie la clé saisie (`key`) ou, à défaut, celle du trousseau.
-#[tauri::command]
-pub async fn ai_check(
-    ai_state: State<'_, AiState>,
-    provider: Provider,
-    key: Option<String>,
-) -> CommandResult<()> {
-    let check = async {
-        let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
-            Some(key) => key,
-            None => ai_key(provider)
-                .await?
-                .ok_or_else(|| err!(AiKeyMissing).subject(provider.label()))?,
-        };
-        ai::check_key(&ai_state.http, provider, &key).await
-    };
-    check.await
-}
-
-/// Modèles d'un serveur local, ou d'un point d'accès compatible OpenAI (`provider`), qui
-/// sert aussi à vérifier qu'il répond (et que la clé est acceptée) : clé saisie (`key`), sinon
-/// celle du trousseau.
-#[tauri::command]
-pub async fn ai_local_models(
-    ai_state: State<'_, AiState>,
-    endpoint: String,
-    provider: Option<Provider>,
-    key: Option<String>,
-) -> CommandResult<Vec<String>> {
-    let endpoint = ai::local_endpoint(Some(&endpoint))?;
-    if provider == Some(Provider::Compatible) {
-        // Test refusé comme l'envoi quand la règle du poste n'autorise que le local.
-        if !permitted(policy(), Provider::Compatible) {
-            return Err(err!(AiDisabled).subject("LOGINU_AI"));
-        }
-        let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
-            Some(key) => Some(key),
-            None => ai_key(Provider::Compatible).await?,
-        };
-        return ai::local_models(&ai_state.http, &endpoint, key.as_deref()).await;
-    }
-    ai::local_models(&ai_state.local_http, &endpoint, None).await
-}
-
 /// Envoie une demande au modèle : le texte part en flux vers l'interface ([`AI`]), la
 /// demande s'annule par `ai_cancel`.
 async fn ai_stream(
     app: &AppHandle,
-    ai_state: &AiState,
+    ai: &AiState,
     options: &AiOptions,
-    prompt: &ai::Prompt,
-    op_id: String,
-) -> Result<AiText, Error> {
-    let provider = options.provider;
-    if !permitted(policy(), provider) {
-        return Err(err!(AiDisabled).subject("LOGINU_AI"));
-    }
-    let job = op_id.clone();
-    let emit = {
-        let app = app.clone();
-        move |text: &str| {
-            let _ = app.emit(
-                AI,
-                AiChunk {
-                    op_id: op_id.clone(),
-                    text: text.to_string(),
-                },
-            );
-        }
+    prompt: &Prompt,
+    op_id: &str,
+) -> CommandResult<AiText> {
+    let emit = |text: &str| {
+        let _ = app.emit(
+            AI,
+            AiChunk {
+                op_id: op_id.to_string(),
+                text: text.to_string(),
+            },
+        );
     };
-    let model = options.model.as_str();
-    match provider {
-        Provider::Copilot => {
-            let model = model.to_string();
-            let prompt = prompt.clone();
-            ai_state
-                .jobs
-                .run(&job, |cancel| async move {
-                    tauri::async_runtime::spawn_blocking(move || {
-                        crate::copilot::complete(&model, &prompt, cancel, emit)
-                    })
-                    .await
-                    .map_err(|e| err!(AiProvider).detail(e))?
-                })
-                .await
-        }
-        Provider::Local | Provider::Compatible => {
-            let endpoint = ai::local_endpoint(options.endpoint.as_deref())?;
-            // Point d'accès compatible : par Internet (proxy du poste), avec la clé du
-            // trousseau ; modèle local : sans proxy et sans clé.
-            let (client, key) = if provider == Provider::Compatible {
-                let key = ai_key(provider)
-                    .await?
-                    .ok_or_else(|| err!(AiKeyMissing).subject(provider.label()))?;
-                (&ai_state.http, Some(key))
-            } else {
-                (&ai_state.local_http, None)
-            };
-            ai_state
-                .jobs
-                .run(&job, |cancel| async move {
-                    ai::complete_local(
-                        client,
-                        &endpoint,
-                        key.as_deref(),
-                        model,
-                        prompt,
-                        &cancel,
-                        emit,
-                    )
-                    .await
-                })
-                .await
-        }
-        _ => {
-            let key = ai_key(provider)
-                .await?
-                .ok_or_else(|| err!(AiKeyMissing).subject(provider.label()))?;
-            ai_state
-                .jobs
-                .run(&job, |cancel| async move {
-                    ai::complete(&ai_state.http, provider, &key, model, prompt, &cancel, emit).await
-                })
-                .await
-        }
-    }
+    ai.0.complete(op_id, &options.target, prompt, emit)
+        .await
+        .map_err(error)
 }
 
 /// Explication d'un évènement ; le texte arrive en flux ([`AI`]).
 #[tauri::command]
 pub async fn ai_explain(
     app: AppHandle,
-    ai_state: State<'_, AiState>,
+    ai: State<'_, AiState>,
     request: ai::ExplainRequest,
     op_id: String,
 ) -> CommandResult<AiText> {
     let prompt = ai::explain_prompt(&request);
-    ai_stream(&app, &ai_state, &request.options, &prompt, op_id).await
+    ai_stream(&app, &ai, &request.options, &prompt, &op_id).await
 }
 
 /// Filtres d'après une recherche décrite en langage naturel (JSON, vérifié ensuite par
@@ -288,80 +187,131 @@ pub async fn ai_explain(
 #[tauri::command]
 pub async fn ai_filters(
     app: AppHandle,
-    ai_state: State<'_, AiState>,
+    ai: State<'_, AiState>,
     request: ai::FilterRequest,
     op_id: String,
 ) -> CommandResult<AiText> {
     let prompt = ai::filter_prompt(&request);
-    ai_stream(&app, &ai_state, &request.options, &prompt, op_id).await
+    ai_stream(&app, &ai, &request.options, &prompt, &op_id).await
 }
 
 /// Analyse des évènements sélectionnés (ou des erreurs de la vue) ; texte en flux ([`AI`]).
 #[tauri::command]
 pub async fn ai_summary(
     app: AppHandle,
-    ai_state: State<'_, AiState>,
+    ai: State<'_, AiState>,
     request: ai::SummaryRequest,
     op_id: String,
 ) -> CommandResult<AiText> {
     let prompt = ai::summary_prompt(&request);
-    ai_stream(&app, &ai_state, &request.options, &prompt, op_id).await
+    ai_stream(&app, &ai, &request.options, &prompt, &op_id).await
 }
 
 /// GitHub Copilot CLI : installée ou non, sa version et le compte qu'elle utilisera.
 #[tauri::command]
-pub async fn copilot_status() -> crate::copilot::CopilotStatus {
-    tauri::async_runtime::spawn_blocking(crate::copilot::status)
+pub async fn copilot_status() -> CopilotStatus {
+    tauri::async_runtime::spawn_blocking(copilot::status)
         .await
         .unwrap_or_default()
 }
 
 /// Connecte GitHub Copilot CLI au compte GitHub par code : le code affiché par la CLI est
-/// transmis à l'interface (évènement `COPILOT_CODE`), qui le montre avec la page où le saisir.
+/// transmis à l'interface (évènement `COPILOT_CODE`), qui le montre avec la page où le saisir ;
+/// la commande se termine une fois l'accès autorisé.
 #[tauri::command]
 pub async fn copilot_login(app: AppHandle) -> CommandResult<()> {
     blocking(move || {
-        crate::copilot::login(|code| {
+        copilot::login(move |code| {
             let _ = app.emit(COPILOT_CODE, code);
         })
     })
     .await
 }
 
-/// Annule la connexion de Copilot CLI en cours.
+/// Annule la connexion de Copilot CLI en cours (la CLI est arrêtée).
 #[tauri::command]
 pub fn copilot_login_cancel() {
-    crate::copilot::cancel_login();
+    copilot::cancel_login();
 }
 
 /// Interrompt une demande IA en cours (le texte déjà reçu est gardé).
 #[tauri::command]
-pub fn ai_cancel(ai_state: State<'_, AiState>, op_id: String) {
-    ai_state.jobs.cancel(&op_id);
+pub fn ai_cancel(ai: State<'_, AiState>, op_id: String) {
+    ai.0.cancel(&op_id);
 }
 
 #[cfg(test)]
 mod tests {
+    use bestiaire_secrets::{MemoryStore, SecretStore};
+
     use super::*;
 
-    #[test]
-    fn regle_du_poste() {
-        assert_eq!(policy_of(None), AiPolicy::default());
-        assert!(policy_of(Some(" OFF ")).disabled);
-        assert!(policy_of(Some("0")).disabled);
-        let local = policy_of(Some("local"));
-        assert!(local.local_only && !local.disabled);
-        assert_eq!(policy_of(Some("on")), AiPolicy::default());
+    fn service(policy: &str, secrets: Arc<dyn SecretStore>) -> Ai {
+        let client = AiClient::new(AppIdentity::new("Loginu", "test")).unwrap();
+        Ai::new(client, secrets).with_policy(Policy {
+            variable: Some(POLICY_VARIABLE),
+            ..Policy::parse(Some(policy))
+        })
     }
 
     #[test]
-    fn fournisseurs_permis() {
-        let local = policy_of(Some("local"));
-        assert!(permitted(local, Provider::Local));
+    fn regle_du_poste() {
+        let local = service("local", Arc::new(MemoryStore::default())).policy();
+        assert!(local.local_only && !local.disabled);
+        assert!(local.allows(Provider::Local));
         // Un point d'accès compatible OpenAI n'est pas local.
-        assert!(!permitted(local, Provider::Compatible));
-        assert!(!permitted(local, Provider::Anthropic));
-        assert!(permitted(AiPolicy::default(), Provider::Compatible));
-        assert!(!permitted(policy_of(Some("off")), Provider::Local));
+        for provider in [Provider::Compatible, Provider::Anthropic, Provider::Copilot] {
+            let e = error(local.check(provider).unwrap_err());
+            assert_eq!(e.code, ErrorCode::AiDisabled);
+            assert_eq!(e.subject.as_deref(), Some("LOGINU_AI"));
+        }
+        let off = service("off", Arc::new(MemoryStore::default())).policy();
+        assert!(!off.allows(Provider::Local));
+        let on = service("on", Arc::new(MemoryStore::default())).policy();
+        assert!(on.allows(Provider::Compatible));
+    }
+
+    /// `LOGINU_AI=local` : la liste des modèles d'un point d'accès compatible est refusée
+    /// avant tout envoi (sa clé quitterait la machine).
+    #[test]
+    fn liste_des_modeles_compatibles_refusee_en_local() {
+        let ai = service("local", Arc::new(MemoryStore::default()));
+        let target = Target::new(Provider::Compatible, "").endpoint("https://api.mistral.ai/v1");
+        let e = tauri::async_runtime::block_on(ai.models(&target, Some("cle".into()))).unwrap_err();
+        assert_eq!(error(e).code, ErrorCode::AiDisabled);
+    }
+
+    /// Clés enregistrées par les versions précédentes (`keystore.rs` : service `loginu`,
+    /// comptes `ai:<fournisseur>`) : mêmes noms lus par le kit, valeur vide = absente.
+    #[test]
+    fn cles_deja_enregistrees() {
+        let secrets = Arc::new(MemoryStore::default());
+        secrets.set("ai:anthropic", "sk-ant-ancienne").unwrap();
+        secrets.set("ai:compatible", "cle").unwrap();
+        secrets.set("ai:gemini", "").unwrap();
+        let ai = service("on", secrets);
+        let status = ai.key_status().unwrap();
+        assert!(status.anthropic_key && status.compatible_key);
+        assert!(!status.openai_key && !status.gemini_key);
+        assert_eq!(
+            ai.key(Provider::Anthropic).unwrap().as_deref(),
+            Some("sk-ant-ancienne")
+        );
+    }
+
+    #[test]
+    fn erreurs_du_kit() {
+        for code in bestiaire_ai::ErrorCode::ALL {
+            let e = error(bestiaire_ai::Error::new(code).subject("hote").detail("d"));
+            // Même nom de code des deux côtés : les traductions de l'interface s'y retrouvent.
+            assert_eq!(
+                serde_json::to_value(e.code).unwrap(),
+                serde_json::to_value(code).unwrap()
+            );
+            assert_eq!(
+                (e.subject.as_deref(), e.detail.as_deref()),
+                (Some("hote"), Some("d"))
+            );
+        }
     }
 }

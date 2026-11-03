@@ -29,13 +29,12 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 # Position et taille de la fenêtre, reprises au démarrage suivant (comme Gitsune).
 tauri-plugin-window-state = "2"
-# Mots de passe des connexions de Datanuki (mêmes options que Datanuki) et clés d'API des
-# aides IA.
+# Mots de passe des connexions de Datanuki (mêmes options que Datanuki).
 keyring = "3"
-# Aides IA (Claude, OpenAI, Gemini, modèle local) : HTTP en flux, certificats du système ;
-# chiffrement par ring, comme le serveur (pas d'aws-lc à compiler).
-reqwest = { version = "0.13", default-features = false, features = ["json", "http2", "system-proxy", "rustls-no-provider"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Aides IA par le kit du Bestiaire : fournisseurs, flux, GitHub Copilot CLI (`bestiaire-ai`),
+# clés d'API au trousseau du système (`bestiaire-secrets`).
+bestiaire-ai.workspace = true
+bestiaire-secrets.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

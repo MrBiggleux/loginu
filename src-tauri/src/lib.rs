@@ -1,19 +1,9 @@
 //! Couche Tauri : expose le moteur `loginu-core` à l'interface via des commandes,
 //! et surveille les vues ouvertes pour le rafraîchissement automatique.
 
-/// Erreur structurée d'après son code : `err!(AiBusy).subject(…)` (déclarée avant les
-/// modules qui s'en servent).
-macro_rules! err {
-    ($code:ident) => {
-        loginu_core::Error::new(loginu_core::ErrorCode::$code)
-    };
-}
-
 mod ai;
 mod assist;
-mod copilot;
 mod datanuki;
-mod keystore;
 mod profiler;
 
 use std::path::Path;
@@ -625,8 +615,9 @@ pub fn run() {
             ingest_status: Mutex::default(),
             profilers: profiler::Profilers::default(),
         })
-        .manage(assist::AiState::new())
         .setup(|app| {
+            // Aides IA (kit du Bestiaire) : clients HTTP, trousseau, règle `LOGINU_AI`.
+            app.manage(assist::AiState::new()?);
             // Fenêtre créée (et replacée par window-state) avant `setup` : on la montre.
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();

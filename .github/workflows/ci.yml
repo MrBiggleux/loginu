@@ -59,7 +59,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
-              # Montée du kit du Bestiaire (moteur d'analyse bestiaire-logparse).
+              # Montée du kit du Bestiaire (bestiaire-logparse, bestiaire-logingest, bestiaire-ai).
               - '.gitmodules'
               - 'vendor/**'
               # Tauri y lit le numéro de version de l'application.
