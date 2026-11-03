@@ -1,38 +1,15 @@
 //! Détection automatique du format d'un fichier, ou d'un flux reçu (`stream://nom`), parmi
 //! des profils candidats. Le choix lui-même (`detect_format_bytes`) est fait par le moteur
-//! d'analyse partagé (`bestiaire-logparse`).
+//! d'analyse partagé (`bestiaire-logparse`), la lecture du début d'un fichier ou d'un flux
+//! (`detect_format`) par la réception du kit (`bestiaire-logingest`).
 
-use std::fs::File;
-use std::io::{self, Read};
-use std::path::Path;
-
+pub use bestiaire_logingest::detect_format;
 pub use bestiaire_logparse::detect_format_bytes;
 
+#[cfg(test)]
 use crate::parser::ParserConfig;
-
-/// Taille lue au début du fichier ou du flux (celle de `detect_format_bytes`).
-const SAMPLE_BYTES: u64 = 64 * 1024;
-
-/// Index du profil le plus adapté au fichier, ou `None` si aucun ne convient
-/// (l'appelant utilise alors un profil « texte brut »). Lit le début du fichier, ou du
-/// flux reçu (`stream://nom`), puis [`detect_format_bytes`].
-pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Option<usize>> {
-    let mut bytes = Vec::new();
-    match path.to_str().and_then(crate::stream::stream_name) {
-        Some(name) => {
-            let read = crate::stream::read(name, u64::MAX, 0)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
-            bytes = read.data;
-            bytes.truncate(SAMPLE_BYTES as usize);
-        }
-        None => {
-            File::open(path)?
-                .take(SAMPLE_BYTES)
-                .read_to_end(&mut bytes)?;
-        }
-    }
-    Ok(detect_format_bytes(&bytes, candidates))
-}
+#[cfg(test)]
+use std::path::Path;
 
 #[cfg(test)]
 mod tests {

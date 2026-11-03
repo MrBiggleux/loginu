@@ -20,6 +20,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use bestiaire_logingest::listen::{IngestConfig, IngestStatus};
 use loginu_core::engine;
 use loginu_core::stream::{self, StreamInfo};
 use loginu_core::{
@@ -27,7 +28,6 @@ use loginu_core::{
     FlameProfile, FolderSpec, GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig,
     Profile, Query, Related, Row, SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
 };
-use loginu_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_window_state::StateFlags;
 
@@ -42,7 +42,7 @@ struct AppState {
     /// Réception de logs par le réseau (HTTP, UDP…). Verrou asynchrone tenu pendant toute
     /// une reconfiguration : deux changements rapprochés s'appliquent l'un après l'autre,
     /// sans se disputer les ports.
-    ingest: tauri::async_runtime::Mutex<loginu_ingest::Listener>,
+    ingest: tauri::async_runtime::Mutex<bestiaire_logingest::listen::Listener>,
     /// Dernier état de l'écoute (adresse HTTP pour le compagnon .NET), lu sans attendre.
     ingest_status: Mutex<IngestStatus>,
     /// Profileurs .NET lancés (compagnon `loginu-dotnet`).

@@ -10,6 +10,8 @@ rust-version.workspace = true
 [dependencies]
 # Analyse des logs (formats, décodeur, profils) : kit du Bestiaire, sous-module vendor/bestiaire.
 bestiaire-logparse.workspace = true
+# Fichiers suivis, dossiers et flux reçus : kit du Bestiaire, sans l'écoute réseau.
+bestiaire-logingest.workspace = true
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 memchr = "2.8"
 rayon = "1.12"

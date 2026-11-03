@@ -34,9 +34,12 @@ intégrés, filtres d'un évènement, profils CPU et HAR) est repris par `loginu
 modules habituels (`loginu_core::parser`, `formats`…) ; l'interface lit `@bestiaire/log-render`
 (alias Vite / TypeScript) pour la coloration syntaxique, les niveaux, les durées, les profils
 intégrés (copie générée du Rust) et `<SyntaxText>`. Corriger là-bas, puis monter le
-sous-module. `loginu-core` garde les fichiers suivis, les flux reçus (`stream.rs`) et
-l'avancement (`progress.rs`) : leurs statiques globales relient le serveur de réception, les
-vues et la barre de progression, et restent hors du kit.
+sous-module. La réception vient aussi du kit (#75) : le crate `bestiaire-logingest` porte la
+lecture incrémentale d'un fichier ou d'un flux (`Source`, avancement branché sur
+`progress.rs` par `ProgressHook`), les dossiers suivis, le registre des flux reçus et, avec sa
+fonction `listen`, l'écoute réseau. `loginu-core` le prend sans l'écoute
+(`default-features = false`) et le reprend sous ses modules habituels (`source.rs`,
+`stream.rs`, `folder.rs`, `detect.rs`) ; il garde l'avancement (`progress.rs`) et les vues.
 
 | Module                  | Rôle                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,9 +68,10 @@ Choix techniques :
 - **Fusion** : les nouveaux évènements sont ajoutés en fin de vue s'ils sont plus récents ;
   sinon (source en retard), l'ordre est recalculé et l'interface recharge l'écran.
 
-## Réception réseau (`crates/loginu-ingest`)
+## Réception réseau (`bestiaire-logingest`, kit du Bestiaire)
 
-Serveur axum + tokio, sans dépendance à Tauri (réutilisable par un serveur Loginu) :
+Serveur axum + tokio, sans dépendance à Tauri, partagé avec le serveur Loginu et Baku (module
+`listen` du crate `bestiaire-logingest`, #75 ; anciennement `crates/loginu-ingest`) :
 `POST /ingest[/{source}]` et `POST /api/events/raw` (API d'ingestion de Seq) normalisent les
 envois JSON en une ligne par évènement ; l'écoute UDP range chaque datagramme log4j XML
 dans le flux de son application (`log4japp`) ou de son adresse. L'application de bureau
@@ -90,7 +94,7 @@ devient une ligne JSON dans le flux `otel-<service.name>`, lu par le décodeur J
 Binaire axum sans fenêtre : sert le build de l'interface (`dist/`), l'API `POST /api/{commande}`
 (les commandes de l'application de bureau, via `Engine::dispatch` de `loginu-core`), les mises à
 jour en Server-Sent Events (`GET /api/updates`), un navigateur de fichiers (`/api/list_dir`),
-l'export téléchargé (`/api/export`) et la réception de `loginu-ingest`. Les chemins des
+l'export téléchargé (`/api/export`) et la réception de `bestiaire-logingest`. Les chemins des
 arguments sont vérifiés (dossiers `--root`), un jeton protège tout sauf `/api/info`, et une
 vue que plus aucun navigateur ne maintient (`/api/keepalive`) est fermée après 3 minutes.
 HTTPS natif avec rustls. Côté interface, `src/lib/backend/http.ts` implémente le contrat

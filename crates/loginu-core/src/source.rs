@@ -1,239 +1,33 @@
 //! Une source : un fichier (ou un flux reçu par le réseau, voir `stream.rs`) lu de façon
-//! incrémentale et découpé en évènements par un [`LineDecoder`].
-
-use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+//! incrémentale et découpé en évènements par un [`LineDecoder`]. La lecture vient du kit du
+//! Bestiaire (`bestiaire_logingest::Source`, sous-module `vendor/bestiaire`) : corriger
+//! là-bas ; Loginu y branche sa barre de progression ([`ProgressHook`]).
 
 pub use crate::decoder::{Entry, LineDecoder};
-use crate::error::Result;
-use crate::parser::{Column, FormatKind, ParserConfig};
-use crate::{progress, stream};
+use bestiaire_logingest::ReadProgress;
+pub use bestiaire_logingest::SourceChange;
 
-/// Taille maximale lue d'un coup, pour limiter le pic mémoire sur les gros fichiers.
-const READ_CHUNK: u64 = 8 * 1024 * 1024;
+#[cfg(test)]
+use crate::parser::{FormatKind, ParserConfig};
+#[cfg(test)]
+use std::path::{Path, PathBuf};
 
-/// Ce qui a changé lors d'une lecture.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SourceChange {
-    /// Les évènements `first_changed..` sont nouveaux ou modifiés.
-    pub first_changed: usize,
-    /// Nombre d'évènements avant la lecture.
-    pub old_len: usize,
-    /// Le fichier a été tronqué ou remplacé : tout a été relu.
-    pub reset: bool,
-    pub columns_changed: bool,
-}
+use crate::progress;
 
-#[derive(Debug)]
-pub struct Source {
-    path: PathBuf,
-    name: String,
-    decoder: LineDecoder,
-    offset: u64,
-    size: u64,
-    /// Flux réseau : génération du tampon lu (voir `stream::read`).
-    stream_generation: u64,
-}
+/// Source lue avec la barre de progression de Loginu (avancement, annulation d'une ouverture).
+pub type Source = bestiaire_logingest::Source<ProgressHook>;
 
-impl Source {
-    /// Prépare la source (sans lire le fichier : voir [`Source::poll`]).
-    pub fn new(path: impl Into<PathBuf>, config: &ParserConfig) -> Result<Self> {
-        let path = path.into();
-        let decoder = LineDecoder::new(config)?;
-        let name = path.file_name().map_or_else(
-            || path.display().to_string(),
-            |n| n.to_string_lossy().into(),
-        );
-        Ok(Self {
-            path,
-            name,
-            decoder,
-            offset: 0,
-            size: 0,
-            stream_generation: 0,
-        })
+/// Avancement et annulation des lectures (`progress.rs`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ProgressHook;
+
+impl ReadProgress for ProgressHook {
+    fn cancelled() -> bool {
+        progress::cancelled()
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub fn config(&self) -> &ParserConfig {
-        self.decoder.config()
-    }
-
-    pub fn columns(&self) -> &[Column] {
-        self.decoder.columns()
-    }
-
-    pub fn column_index(&self, name: &str) -> Option<usize> {
-        self.decoder.column_index(name)
-    }
-
-    pub fn entries(&self) -> &[Entry] {
-        self.decoder.entries()
-    }
-
-    pub fn line_count(&self) -> u32 {
-        self.decoder.line_count()
-    }
-
-    pub fn size(&self) -> u64 {
-        self.size
-    }
-
-    /// Lit ce qui a été ajouté au fichier (ou au flux) depuis le dernier appel.
-    pub fn poll(&mut self) -> io::Result<Option<SourceChange>> {
-        if let Some(name) = self.path.to_str().and_then(stream::stream_name) {
-            let name = name.to_owned();
-            return self.poll_stream(&name);
-        }
-        if matches!(
-            self.config().format,
-            FormatKind::CpuProfile | FormatKind::Har
-        ) {
-            return self.poll_profile();
-        }
-        let mut file = File::open(&self.path)?;
-        let len = file.metadata()?.len();
-        let mut reset = false;
-        if len < self.offset {
-            // Fichier tronqué ou remplacé (rotation) : on repart de zéro.
-            self.clear()?;
-            reset = true;
-        }
-        self.size = len;
-        let old_len = self.entries().len();
-        let columns_before = self.columns().len();
-        if len == self.offset {
-            return Ok(reset.then_some(SourceChange {
-                first_changed: 0,
-                old_len: 0,
-                reset,
-                columns_changed: true,
-            }));
-        }
-
-        let mut first_changed = old_len.min(self.decoder.retract_provisional());
-
-        file.seek(SeekFrom::Start(self.offset))?;
-        let mut buffer = Vec::new();
-        while self.offset < len {
-            // Ouverture annulée par l'utilisateur : la source, incomplète, est abandonnée.
-            if progress::cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-            }
-            let want = (len - self.offset).min(READ_CHUNK);
-            buffer.clear();
-            let read = (&mut file).take(want).read_to_end(&mut buffer)?;
-            if read == 0 {
-                break;
-            }
-            self.offset += read as u64;
-            first_changed = first_changed.min(self.decoder.feed(&buffer));
-            progress::advance(read as u64, &self.name);
-        }
-        first_changed = first_changed.min(self.decoder.show_pending());
-
-        let changed = first_changed < self.entries().len() || self.entries().len() != old_len;
-        Ok((changed || reset).then_some(SourceChange {
-            first_changed: if reset { 0 } else { first_changed },
-            old_len: if reset { 0 } else { old_len },
-            reset,
-            columns_changed: reset || self.columns().len() != columns_before,
-        }))
-    }
-
-    /// Profil CPU : un document JSON, relu en entier quand il change, puis converti en
-    /// lignes JSON (une par pile et fenêtre de temps) lues comme un fichier JSON.
-    fn poll_profile(&mut self) -> io::Result<Option<SourceChange>> {
-        let mut file = File::open(&self.path)?;
-        let len = file.metadata()?.len();
-        if len == self.size && self.offset > 0 {
-            return Ok(None);
-        }
-        let had = self.offset > 0;
-        self.clear()?;
-        let mut data = Vec::with_capacity(len as usize);
-        let mut buffer = Vec::new();
-        loop {
-            if progress::cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-            }
-            buffer.clear();
-            let read = (&mut file).take(READ_CHUNK).read_to_end(&mut buffer)?;
-            if read == 0 {
-                break;
-            }
-            data.extend_from_slice(&buffer);
-            progress::advance(read as u64, &self.name);
-        }
-        let lines = if self.config().format == FormatKind::Har {
-            crate::har::convert(&data)
-        } else {
-            crate::cpu_profile::convert(&data)
-        }
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        self.size = len;
-        self.offset = len.max(1);
-        self.decoder.push_text_lines(lines);
-        Ok(Some(SourceChange {
-            first_changed: 0,
-            old_len: 0,
-            reset: had,
-            columns_changed: true,
-        }))
-    }
-
-    /// Lit ce qui a été ajouté à un flux réseau ; repart de zéro si son début a été oublié.
-    fn poll_stream(&mut self, name: &str) -> io::Result<Option<SourceChange>> {
-        let read = stream::read(name, self.stream_generation, self.offset as usize)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
-        let mut reset = false;
-        if read.generation != self.stream_generation {
-            self.clear()?;
-            self.stream_generation = read.generation;
-            reset = true;
-        }
-        self.size = read.len as u64;
-        let old_len = self.entries().len();
-        let columns_before = self.columns().len();
-        if read.data.is_empty() {
-            return Ok(reset.then_some(SourceChange {
-                first_changed: 0,
-                old_len: 0,
-                reset,
-                columns_changed: true,
-            }));
-        }
-        let mut first_changed = old_len.min(self.decoder.retract_provisional());
-        self.offset += read.data.len() as u64;
-        first_changed = first_changed.min(self.decoder.feed(&read.data));
-        first_changed = first_changed.min(self.decoder.show_pending());
-        Ok(Some(SourceChange {
-            first_changed: if reset { 0 } else { first_changed },
-            old_len: if reset { 0 } else { old_len },
-            reset,
-            columns_changed: reset || self.columns().len() != columns_before,
-        }))
-    }
-
-    /// Change de format et relit le fichier.
-    pub fn set_parser(&mut self, config: &ParserConfig) -> Result<()> {
-        *self = Self::new(self.path.clone(), config)?;
-        Ok(())
-    }
-
-    fn clear(&mut self) -> io::Result<()> {
-        let fresh = Self::new(self.path.clone(), self.config())
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        *self = fresh;
-        Ok(())
+    fn advance(bytes: u64, name: &str) {
+        progress::advance(bytes, name);
     }
 }
 

@@ -156,7 +156,7 @@ jobs:
           token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p loginu-core -p loginu-ingest -p loginu-server
+      - run: cargo test -p loginu-core -p loginu-server
 
   # Compagnon de profilage (`loginu-dotnet`) et intégrations Entity Framework.
   dotnet-windows:
