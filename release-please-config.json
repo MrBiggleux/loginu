@@ -25,7 +25,6 @@
       "extra-files": [
         { "type": "generic", "path": "src-tauri/Cargo.toml" },
         { "type": "generic", "path": "crates/loginu-core/Cargo.toml" },
-        { "type": "generic", "path": "crates/loginu-ingest/Cargo.toml" },
         { "type": "generic", "path": "crates/loginu-server/Cargo.toml" },
         { "type": "generic", "path": "dotnet/Directory.Build.props" },
         {
@@ -37,11 +36,6 @@
           "type": "toml",
           "path": "Cargo.lock",
           "jsonpath": "$.package[?(@.name.value == 'loginu-core')].version"
-        },
-        {
-          "type": "toml",
-          "path": "Cargo.lock",
-          "jsonpath": "$.package[?(@.name.value == 'loginu-ingest')].version"
         },
         {
           "type": "toml",

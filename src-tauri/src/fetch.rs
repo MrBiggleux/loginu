@@ -1,22 +1,24 @@
 //! Transport HTTP des logs ouverts par URL : le moteur (`loginu_core::remote`) garde le
-//! document et le suit, l'application lui fournit les requêtes (reqwest, proxy et
-//! certificats du système).
+//! document et le suit, l'application lui fournit les requêtes (client `bestiaire-net` du kit
+//! du Bestiaire : proxy du système, délais bornés, reprises sur 429 / 503).
 
 use std::io;
 use std::time::Duration;
 
+use bestiaire_net::reqwest::{header, StatusCode};
+use bestiaire_net::{AppIdentity, ClientConfig, HttpClient};
 use loginu_core::remote::{self, FetchRequest, FetchResponse};
-use reqwest::{header, StatusCode};
 
-/// Client HTTP des URL : proxy et certificats du système, délais bornés.
-fn client() -> reqwest::Client {
-    crate::ai::install_tls();
-    reqwest::Client::builder()
-        .user_agent(concat!("Loginu/", env!("CARGO_PKG_VERSION")))
+/// Client HTTP des URL. Le réseau local est permis : l'adresse est tapée par l'utilisateur
+/// (serveur de logs interne, `localhost`), jamais venue d'un document. Délai total large : un
+/// gros document peut mettre du temps à arriver.
+fn client() -> HttpClient {
+    ClientConfig::new(AppIdentity::new("Loginu", env!("CARGO_PKG_VERSION")))
+        .allow_local_network()
         .connect_timeout(Duration::from_secs(10))
-        .read_timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(600))
         .build()
-        .unwrap_or_default()
+        .expect("client HTTP des URL")
 }
 
 /// Installe le transport (au démarrage).
@@ -34,12 +36,13 @@ pub fn install() {
     });
 }
 
-async fn fetch(client: &reqwest::Client, request: &FetchRequest) -> io::Result<FetchResponse> {
+async fn fetch(client: &HttpClient, request: &FetchRequest) -> io::Result<FetchResponse> {
     let mut builder = client.get(&request.url);
     if request.from > 0 {
         builder = builder.header(header::RANGE, format!("bytes={}-", request.from));
     }
-    let mut response = builder.send().await.map_err(net_error)?;
+    // Statut lu ici : 416 et 206 sont attendus.
+    let mut response = client.send_unchecked(builder).await.map_err(client_error)?;
     let status = response.status();
     if status == StatusCode::RANGE_NOT_SATISFIABLE {
         return Ok(FetchResponse::RangeNotSatisfiable);
@@ -93,7 +96,17 @@ fn too_large(limit: u64) -> io::Error {
     ))
 }
 
-fn net_error(e: reqwest::Error) -> io::Error {
+/// Erreur du client (adresse refusée, délai, serveur injoignable) : code et détail gardés.
+fn client_error(e: bestiaire_net::Error) -> io::Error {
+    let kind = match e.code {
+        bestiaire_net::ErrorCode::Timeout => io::ErrorKind::TimedOut,
+        _ => io::ErrorKind::Other,
+    };
+    io::Error::new(kind, e.to_string())
+}
+
+/// Erreur pendant la lecture du corps.
+fn net_error(e: bestiaire_net::reqwest::Error) -> io::Error {
     let kind = if e.is_timeout() {
         io::ErrorKind::TimedOut
     } else {

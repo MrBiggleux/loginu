@@ -6,3 +6,6 @@ node_modules
 CHANGELOG.md
 package-lock.json
 samples
+
+# Kit du Bestiaire (sous-module, vérifié dans son propre dépôt).
+vendor

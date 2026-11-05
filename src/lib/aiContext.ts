@@ -1,7 +1,7 @@
 /**
  * Ce que les aides IA envoient au modèle, en texte : une ligne par évènement (heure, niveau,
  * source, message) et les colonnes d'un évènement. Les secrets sont masqués ensuite
- * (`redact.ts`) quand le réglage est actif.
+ * (`redact` de `@bestiaire/ai`) quand le réglage est actif.
  */
 import { SOURCE_COLUMN, TIME_COLUMN, type Column } from './types';
 

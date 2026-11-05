@@ -28,7 +28,7 @@ l'interface et chronomètre chaque opération demandée par l'interface, avec se
 cargo run --release -p loginu-core --example bench -- profils.json /tmp/bench/multi
 ```
 
-`profils.json` : les profils intégrés (`BUILTIN_PROFILES` de `src/lib/presets.ts`) en JSON,
+`profils.json` : les profils intégrés (`builtin_profiles` du moteur partagé, `BUILTIN_PROFILES`) en JSON,
 `[{ id, name, parser: { format, pattern, multiline, customColumns, defaultLevel } }]`.
 
 Résultats sur **multi** (1,2 M d'évènements), avant et après les optimisations d'octobre 2026 :

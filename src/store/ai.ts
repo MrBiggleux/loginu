@@ -1,3 +1,4 @@
+import { redact } from '@bestiaire/ai';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { t } from '../i18n';
@@ -5,7 +6,6 @@ import { eventFields, eventLine, isoLocal } from '../lib/aiContext';
 import { InvalidAnswer, parseAiFilters, replacedGroups, type AiFilters } from '../lib/aiFilters';
 import { backend } from '../lib/backend';
 import { spanCount, toSpans } from '../lib/groupLayout';
-import { redact } from '../lib/redact';
 import { uid } from '../lib/text';
 import {
   PARSER_COLUMN,
@@ -33,7 +33,8 @@ import { tabTitle, useViews, type ViewTab } from './views';
 /**
  * Aides IA de Loginu : explication d'un évènement (panneau Détail), recherche décrite en
  * langage naturel (barre d'outils) et analyse d'une sélection ou des erreurs de la vue
- * (panneau « Analyses IA », historique gardé). Les textes envoyés passent par `redact` (réglage activé par défaut).
+ * (panneau « Analyses IA », historique gardé). Les textes envoyés passent par `redact` du kit du Bestiaire
+ * (`@bestiaire/ai`, réglage activé par défaut).
  */
 
 /** Texte envoyé au modèle, secrets masqués si le réglage est actif. */

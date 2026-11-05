@@ -47,7 +47,7 @@ import { columnLabel } from '../lib/labels';
 import { sourceColor } from '../lib/presets';
 import { compileRules, levelTone, styleToCss, type RowFormat } from '../lib/rules';
 import { durationRatio, durationTone, formatDuration, SPAN_WIDTHS } from '../lib/spans';
-import { splitHighlights } from '../lib/text';
+import { Highlighted } from '@bestiaire/log-render';
 import { durationLabel, timeWindow, TIME_GROUP } from '../lib/timeWindow';
 import { groupLayout, itemAt } from '../lib/groupLayout';
 import { isMarked, normalize, toggleMark } from '../lib/marks';
@@ -73,7 +73,6 @@ import {
   type Column,
   type GroupInfo,
   type LogRow,
-  type Range16,
 } from '../lib/types';
 import { useLayout } from '../store/layout';
 import { displayedColumns, isColumnVisible, useSettings } from '../store/settings';
@@ -844,17 +843,6 @@ function CellContent({
     );
   }
   return <Highlighted text={text} ranges={row.highlights?.[column.index]} />;
-}
-
-export function Highlighted({ text, ranges }: { text: string; ranges?: Range16[] }) {
-  if (!ranges?.length) return <>{text}</>;
-  return (
-    <>
-      {splitHighlights(text, ranges).map((s, i) =>
-        s.hit ? <mark key={i}>{s.text}</mark> : s.text,
-      )}
-    </>
-  );
 }
 
 /** La ligne porte-t-elle un identifiant de trace (colonne `traceId` ou de corrélation) ? */

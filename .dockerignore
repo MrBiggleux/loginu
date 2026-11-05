@@ -4,3 +4,5 @@ target
 dist
 src-tauri/gen
 samples/live*.log
+vendor/bestiaire/target
+vendor/bestiaire/node_modules

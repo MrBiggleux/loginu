@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/loginu-core", "crates/loginu-ingest", "crates/loginu-server", "src-tauri"]
+members = ["crates/loginu-core", "crates/loginu-server", "src-tauri"]
+# Kit du Bestiaire (sous-module, docs/ARCHITECTURE.md) : son propre espace de travail.
+exclude = ["vendor"]
 resolver = "2"
 
 [workspace.package]
@@ -7,6 +9,17 @@ edition = "2021"
 license = "MIT"
 repository = "https://github.com/MrBiggleux/loginu"
 rust-version = "1.82"
+
+[workspace.dependencies]
+# Couche IA (fournisseurs, flux, GitHub Copilot CLI, masquage) et trousseau du système.
+bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }
+bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
+# Client HTTP (logs ouverts par URL) : celui des aides IA.
+bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
+bestiaire-logparse = { path = "vendor/bestiaire/crates/bestiaire-logparse" }
+# Réception des logs (sources suivies, flux, écoute réseau) : `listen` pour l'application et
+# le serveur, pas pour le moteur.
+bestiaire-logingest = { path = "vendor/bestiaire/crates/bestiaire-logingest", default-features = false }
 
 [profile.release]
 codegen-units = 1

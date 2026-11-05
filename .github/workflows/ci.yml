@@ -59,6 +59,9 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+              # Montée du kit du Bestiaire (bestiaire-logparse, bestiaire-logingest, bestiaire-ai).
+              - '.gitmodules'
+              - 'vendor/**'
               # Tauri y lit le numéro de version de l'application.
               - 'package.json'
             dotnet:
@@ -74,6 +77,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -93,6 +101,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -111,6 +124,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
@@ -131,9 +149,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p loginu-core -p loginu-ingest -p loginu-server
+      - run: cargo test -p loginu-core -p loginu-server
 
   # Compagnon de profilage (`loginu-dotnet`) et intégrations Entity Framework.
   dotnet-windows:

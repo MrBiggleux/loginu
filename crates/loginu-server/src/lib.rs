@@ -1,6 +1,6 @@
 //! Serveur Loginu : l'interface web (build Vite), l'API JSON du moteur (`POST /api/{commande}`,
 //! les mêmes commandes que l'application de bureau), les mises à jour en direct
-//! (Server-Sent Events) et la réception de logs (`loginu-ingest`).
+//! (Server-Sent Events) et la réception de logs (`bestiaire-logingest`, kit du Bestiaire).
 //!
 //! Sécurité : les fichiers lisibles sont limités aux dossiers déclarés (`--root`), et un
 //! jeton (`--token`) protège l'API et la réception quand il est défini.
@@ -189,7 +189,7 @@ pub fn router(server: Arc<Server>) -> Router {
         .route("/api/export", post(export))
         .route("/api/{command}", post(command))
         .with_state(server.clone())
-        .merge(loginu_ingest::router())
+        .merge(bestiaire_logingest::listen::router())
         // Tout est protégé par le jeton, sauf `/api/info` (l'interface y apprend s'il en faut un).
         .route_layer(middleware::from_fn_with_state(server.clone(), authorize))
         .route("/api/info", get(info).with_state(server.clone()));

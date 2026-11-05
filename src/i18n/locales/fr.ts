@@ -1329,16 +1329,23 @@ export const fr = {
       '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant',
     aiRefused: 'Le modèle a refusé de répondre ({subject})',
     aiProvider: 'Réponse inattendue de {subject}',
-    aiNetwork: '{subject} injoignable : vérifiez la connexion à Internet ou le proxy',
-    aiTimeout: 'Pas de réponse de {subject} dans le délai',
+    network: '{subject} injoignable : vérifiez la connexion à Internet ou le proxy',
+    timeout: 'Pas de réponse de {subject} dans le délai',
     aiServerUnreachable:
-      'Serveur de modèles local injoignable ({subject}) : est-il démarré ? (Réglages › IA)',
-    aiModelMissing: 'Modèle « {subject} » absent du serveur local : téléchargez-le ou chargez-le',
+      'Serveur de modèles injoignable ({subject}) : est-il démarré, et l’adresse est-elle juste ? (Réglages › IA)',
+    aiModelMissing:
+      'Modèle « {subject} » introuvable : choisissez-en un autre dans Réglages › IA (serveur local : téléchargez-le ou chargez-le)',
     aiContextExceeded:
-      'Demande trop longue pour le modèle local ({subject}) : augmentez sa fenêtre de contexte, ou sélectionnez moins de lignes',
+      'Demande trop longue pour le modèle ({subject}) : sélectionnez moins de lignes, ou augmentez la fenêtre de contexte du serveur local',
+    invalidInput: 'Demande impossible : « {subject} » manquant ou non pris en charge',
     copilotMissing: 'GitHub Copilot CLI introuvable : installez-la (Réglages › IA)',
     copilotLogin:
       'GitHub Copilot CLI n’est pas connectée : cliquez sur « Se connecter » (Réglages › IA)',
+    processFailed: 'Échec du programme {subject}',
+    io: 'Erreur de lecture ou d’écriture d’un fichier',
+    internal: 'Tâche interrompue',
+    invalidUrl: 'Adresse invalide : « {subject} »',
+    blocked: 'Adresse locale ou privée refusée ({subject})',
     unknown: 'Erreur inattendue',
     withDetail: '{message} : {detail}',
   },

@@ -45,6 +45,15 @@ Une PR de release ouverte pour un simple `docs:` ou `build:` peut attendre : ell
   Sur une PR, la CI ne vérifie que l'interface et Windows (selon les fichiers modifiés) ;
   Linux et macOS se lancent à la main : _Actions → CI → Run workflow_, en cochant les systèmes.
 
+### Secret `BESTIAIRE_TOKEN` (kit du Bestiaire)
+
+La CI et les releases lisent le sous-module privé `vendor/bestiaire` (moteur d'analyse
+`bestiaire-logparse`, rendu `@bestiaire/log-render`). Créer un jeton à grain fin
+(**Settings → Developer settings → Fine-grained tokens**) limité au dépôt
+`MrBiggleux/bestiaire`, permission **Contents : Read-only**, puis l'enregistrer dans ce dépôt :
+**Settings → Secrets and variables → Actions → New repository secret**, nom
+`BESTIAIRE_TOKEN`. Sans lui, `actions/checkout` échoue sur le sous-module.
+
 ### 2. Labels
 
 Ils sont décrits dans [`.github/labels.yml`](../.github/labels.yml) et synchronisés par le

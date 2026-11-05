@@ -48,7 +48,8 @@ pub enum ErrorCode {
     DatanukiConnectionNotFound,
     /// Trousseau du système inaccessible (détail : son message).
     KeyringFailed,
-    /* Aides IA (application de bureau, `src-tauri/src/ai.rs`) */
+    /* Aides IA (application de bureau, kit du Bestiaire `bestiaire-ai` : mêmes noms de codes,
+    conversion dans `src-tauri/src/assist.rs`) */
     /// Aides IA désactivées sur ce poste (`LOGINU_AI=off`) ou réservées au modèle local.
     AiDisabled,
     /// Aucune clé d'API enregistrée pour le fournisseur choisi (sujet : son nom).
@@ -61,22 +62,34 @@ pub enum ErrorCode {
     AiBusy,
     /// Le modèle a refusé de répondre (sujet : la catégorie du refus).
     AiRefused,
-    /// Réponse inattendue du fournisseur (statut HTTP, flux illisible).
+    /// Réponse inattendue du fournisseur (statut HTTP, flux illisible ; sujet : l'hôte).
     AiProvider,
-    /// Fournisseur injoignable (réseau, proxy, pare-feu).
-    AiNetwork,
-    /// Pas de réponse du fournisseur dans le délai.
-    AiTimeout,
-    /// Serveur de modèles local injoignable (arrêté, mauvaise adresse).
+    /// Serveur de modèles choisi injoignable (arrêté, mauvaise adresse ; sujet : l'adresse).
     AiServerUnreachable,
-    /// Modèle absent du serveur local (non téléchargé, non chargé).
+    /// Modèle inconnu du service ou absent du serveur local (sujet : le modèle).
     AiModelMissing,
-    /// Demande trop longue pour la fenêtre de contexte du modèle local.
+    /// Demande trop longue pour la fenêtre de contexte du modèle (sujet : le modèle).
     AiContextExceeded,
+    /// Demande impossible : paramètre absent ou non pris en charge (sujet : le paramètre).
+    InvalidInput,
     /// GitHub Copilot CLI introuvable.
     CopilotMissing,
     /// GitHub Copilot CLI sans connexion valide (`copilot login`).
     CopilotLogin,
+    /// Programme externe impossible à lancer ou en échec (sujet : la commande).
+    ProcessFailed,
+    /// Lecture ou écriture d'un fichier (dossier de travail de Copilot CLI).
+    Io,
+    /// Tâche interrompue (fil de travail arrêté).
+    Internal,
+    /// Adresse invalide (sujet : l'adresse).
+    InvalidUrl,
+    /// Adresse locale ou privée refusée (protection contre la SSRF ; sujet : l'hôte).
+    Blocked,
+    /// Pas de réponse dans le délai (sujet : l'hôte).
+    Timeout,
+    /// Hôte injoignable : réseau, proxy, pare-feu (sujet : l'hôte).
+    Network,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -108,6 +121,27 @@ impl Error {
     pub fn detail(mut self, detail: impl fmt::Display) -> Self {
         self.detail = Some(detail.to_string());
         self
+    }
+}
+
+/// Erreurs du moteur d'analyse partagé : mêmes codes, même sujet, même détail.
+impl From<bestiaire_logparse::Error> for Error {
+    fn from(error: bestiaire_logparse::Error) -> Self {
+        use bestiaire_logparse::ErrorCode as Kit;
+        let code = match error.code {
+            Kit::InvalidPattern => ErrorCode::InvalidPattern,
+            Kit::PatternWithoutGroup => ErrorCode::PatternWithoutGroup,
+            Kit::UnnamedColumn => ErrorCode::UnnamedColumn,
+            Kit::DuplicateColumn => ErrorCode::DuplicateColumn,
+            Kit::InvalidColumnRegex => ErrorCode::InvalidColumnRegex,
+            Kit::InvalidRegex => ErrorCode::InvalidRegex,
+            Kit::InvalidDate => ErrorCode::InvalidDate,
+        };
+        Self {
+            code,
+            subject: error.subject,
+            detail: error.detail,
+        }
     }
 }
 
@@ -158,13 +192,19 @@ impl fmt::Display for Error {
             ErrorCode::AiBusy => "AI provider busy or rate limited",
             ErrorCode::AiRefused => "the model declined to answer",
             ErrorCode::AiProvider => "unexpected answer from the AI provider",
-            ErrorCode::AiNetwork => "AI provider unreachable",
-            ErrorCode::AiTimeout => "AI provider timed out",
-            ErrorCode::AiServerUnreachable => "local model server unreachable",
-            ErrorCode::AiModelMissing => "model not available on the local server",
-            ErrorCode::AiContextExceeded => "request too long for the local model",
+            ErrorCode::AiServerUnreachable => "model server unreachable",
+            ErrorCode::AiModelMissing => "model not available",
+            ErrorCode::AiContextExceeded => "request too long for the model",
+            ErrorCode::InvalidInput => "invalid request",
             ErrorCode::CopilotMissing => "GitHub Copilot CLI not found",
             ErrorCode::CopilotLogin => "GitHub Copilot CLI is not signed in",
+            ErrorCode::ProcessFailed => "external program failed",
+            ErrorCode::Io => "file error",
+            ErrorCode::Internal => "internal error",
+            ErrorCode::InvalidUrl => "invalid address",
+            ErrorCode::Blocked => "address refused (local or private network)",
+            ErrorCode::Timeout => "timed out",
+            ErrorCode::Network => "host unreachable",
         };
         f.write_str(message)?;
         if let Some(subject) = &self.subject {
