@@ -82,9 +82,16 @@ jobs:
           LINUX: ${{ inputs.linux }}
           DOCKER: ${{ inputs.docker }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLICATION_LOCALE: ${{ vars.PUBLICATION_LOCALE }}
         run: |
           if [ "$EVENT" = push ]; then
             tag=$RELEASE_TAG WINDOWS=true MACOS=false LINUX=false DOCKER=false
+            # Installateurs compilés sur un poste (`npm run publication -- --release`,
+            # README.md) : rien à construire ici ; une exécution manuelle reste possible.
+            if [ "$PUBLICATION_LOCALE" = true ]; then
+              WINDOWS=false
+              echo "Variable PUBLICATION_LOCALE : pas de compilation automatique."
+            fi
           else
             tag=$(echo "$INPUT_TAG" | xargs)
             if [ -n "$tag" ] && ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null; then
