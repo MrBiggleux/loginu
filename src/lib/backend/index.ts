@@ -43,6 +43,8 @@ import type {
   DatanukiConnections,
   SqlResult,
   UpdateEvent,
+  UrlAuth,
+  UrlAuthKind,
   ValueCount,
   ViewInfo,
   ViewStats,
@@ -200,6 +202,13 @@ export interface Backend {
   onUpdate(handler: (event: UpdateEvent) => void): Promise<() => void>;
   /** Ouvre une page dans le navigateur (créer une clé d'API, installer un serveur local). */
   openUrl(url: string): Promise<void>;
+  /**
+   * Logs ouverts par URL : enregistre (ou, avec `null`, supprime) l'authentification jointe
+   * aux requêtes vers `host` (`hôte` ou `hôte:port`), dans le trousseau du système.
+   */
+  setUrlAuth(host: string, auth: UrlAuth | null): Promise<void>;
+  /** Pour chaque hôte, le type d'authentification enregistrée, ou `null`. */
+  urlAuthKinds(hosts: string[]): Promise<(UrlAuthKind | null)[]>;
 
   /* Aides IA (src-tauri/src/ai.rs) : clés dans le trousseau, jamais renvoyées ici. */
   /** Règle du poste (`LOGINU_AI`) ; le serveur Loginu n'en propose pas (désactivées). */

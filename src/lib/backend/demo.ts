@@ -6,6 +6,7 @@
 import type { Backend } from './index';
 import { demoAi } from './demoAi';
 import type {
+  UrlAuthKind,
   Bucket,
   ExecutionPlan,
   PlanNode,
@@ -884,6 +885,7 @@ const kindOf = (path: string) =>
 /** Réception simulée : deux flux apparaissent quand l'écoute démarre. */
 let ingest: IngestStatus | null = null;
 const demoStreams = new Map<string, StreamInfo>();
+const demoUrlAuth = new Map<string, UrlAuthKind>();
 const demoProfilers = new Map<number, ProfilerSession>();
 const demoLaunches = new Map<number, LaunchSession>();
 
@@ -1813,6 +1815,12 @@ export const demoBackend: Backend = {
   },
 
   openUrl: async (url) => void window.open(url, '_blank', 'noopener'),
+  // Authentification des URL : gardée en mémoire le temps de la session.
+  async setUrlAuth(host, auth) {
+    if (auth) demoUrlAuth.set(host.toLowerCase(), auth.kind);
+    else demoUrlAuth.delete(host.toLowerCase());
+  },
+  urlAuthKinds: async (hosts) => hosts.map((h) => demoUrlAuth.get(h.toLowerCase()) ?? null),
   ...demoAi,
 };
 

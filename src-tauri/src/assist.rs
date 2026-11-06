@@ -34,7 +34,7 @@ const POLICY_VARIABLE: &str = "LOGINU_AI";
 
 /// Service du trousseau : celui des clés déjà enregistrées par les versions précédentes
 /// (Trousseau de macOS, Gestionnaire d'identification de Windows, Secret Service).
-const KEYRING_SERVICE: &str = "loginu";
+pub const KEYRING_SERVICE: &str = "loginu";
 
 /// Service IA de l'application : clients HTTP, clés au trousseau, demandes en cours et règle
 /// du poste.

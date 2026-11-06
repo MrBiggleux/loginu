@@ -218,6 +218,9 @@ pub fn forget(url: &str) {
 pub(crate) fn url_error(url: &str, e: &io::Error) -> Error {
     match e.kind() {
         io::ErrorKind::Unsupported => Error::new(ErrorCode::UrlUnsupported).subject(url),
+        io::ErrorKind::PermissionDenied => Error::new(ErrorCode::UrlUnauthorized)
+            .subject(url)
+            .detail(e),
         _ => Error::new(ErrorCode::UrlFailed).subject(url).detail(e),
     }
 }

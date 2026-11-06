@@ -111,7 +111,28 @@ export const fr = {
     open: 'Ouvrir',
     invalid: 'Adresse invalide : saisissez une URL en http:// ou https://.',
     addToView: 'Ajouter à la vue « {view} »',
-    note: 'Le document est téléchargé, son format détecté, puis il est suivi comme un fichier : relu toutes les 5 secondes tant que la vue est en direct (seule la fin est redemandée quand le serveur le permet). Identifiants éventuels dans l’adresse : https://utilisateur:motdepasse@hôte/…',
+    note: 'Le document est téléchargé, son format détecté, puis il est suivi comme un fichier : relu toutes les 5 secondes tant que la vue est en direct (seule la fin est redemandée quand le serveur le permet).',
+    auth: 'Authentification',
+    authHint:
+      'Pour un serveur qui demande de se connecter (Bamboo, Jenkins, GitLab…). Enregistrée dans le trousseau du système pour {host}, jointe à chaque requête vers cet hôte, jamais écrite dans l’adresse ni les espaces de travail.',
+    authKind: {
+      none: 'Aucune',
+      bearer: 'Jeton personnel (Bearer)',
+      basic: 'Identifiant et mot de passe',
+    },
+    token: 'Jeton',
+    tokenPlaceholder: 'Jeton d’accès personnel',
+    user: 'Identifiant',
+    password: 'Mot de passe',
+    saved: {
+      bearer: 'Un jeton est enregistré pour {host}.',
+      basic: 'Un identifiant et un mot de passe sont enregistrés pour {host}.',
+    },
+    keep: 'Il sera utilisé tel quel ; saisissez-en un autre pour le remplacer.',
+    forget: 'Oublier',
+    forgotten: 'Authentification oubliée pour {host}',
+    credentialsMoved:
+      'Les identifiants de l’adresse ont été déplacés ici : ils seront enregistrés dans le trousseau, pas dans l’adresse.',
   },
 
   /** Espaces de travail (`.loginu.json`) et éléments récents. */
@@ -1308,6 +1329,10 @@ export const fr = {
     cancelled: 'Ouverture annulée',
     urlUnsupported: 'Les URL s’ouvrent depuis l’application de bureau : {subject}',
     urlFailed: 'Impossible de récupérer {subject}',
+    urlUnauthorized:
+      'Authentification requise ou refusée pour {subject} : ajoutez ou corrigez le jeton dans « Ouvrir une URL › Authentification »',
+    urlKeystore:
+      'Trousseau du système inaccessible : l’authentification de l’URL ne peut être ni lue ni enregistrée',
     profilerNotFound: 'Compagnon {subject} introuvable',
     datanukiConnectionNotFound:
       'Cette connexion n’existe plus dans Datanuki, ou sa base n’est pas prise en charge',

@@ -240,6 +240,16 @@ export const STREAM_SCHEME = 'stream://';
 
 export const isStreamPath = (path: string) => path.startsWith(STREAM_SCHEME);
 
+/**
+ * Authentification jointe aux requêtes vers un hôte (logs ouverts par URL) : jeton personnel
+ * (`Authorization: Bearer`) ou identifiant et mot de passe (Basic). Rangée dans le trousseau
+ * du système par l'application de bureau, jamais renvoyée à l'interface.
+ */
+export type UrlAuth =
+  { kind: 'bearer'; token: string } | { kind: 'basic'; user: string; password: string };
+
+export type UrlAuthKind = UrlAuth['kind'];
+
 /** Processus .NET auquel le profileur peut s'attacher (compagnon `loginu-dotnet`). */
 export interface DotnetProcess {
   pid: number;

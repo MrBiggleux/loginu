@@ -108,7 +108,28 @@ export const en: Messages = {
     open: 'Open',
     invalid: 'Invalid address: enter an http:// or https:// URL.',
     addToView: 'Add to the “{view}” view',
-    note: 'The document is downloaded, its format detected, then it is followed like a file: fetched again every 5 seconds while the view is live (only the end is requested when the server allows it). Credentials, if any, go in the address: https://user:password@host/…',
+    note: 'The document is downloaded, its format detected, then it is followed like a file: fetched again every 5 seconds while the view is live (only the end is requested when the server allows it).',
+    auth: 'Authentication',
+    authHint:
+      'For a server that requires signing in (Bamboo, Jenkins, GitLab…). Saved in the system keyring for {host}, sent with every request to that host, never written in the address or in workspaces.',
+    authKind: {
+      none: 'None',
+      bearer: 'Personal access token (Bearer)',
+      basic: 'Username and password',
+    },
+    token: 'Token',
+    tokenPlaceholder: 'Personal access token',
+    user: 'Username',
+    password: 'Password',
+    saved: {
+      bearer: 'A token is saved for {host}.',
+      basic: 'A username and password are saved for {host}.',
+    },
+    keep: 'It will be used as is; enter another one to replace it.',
+    forget: 'Forget',
+    forgotten: 'Authentication forgotten for {host}',
+    credentialsMoved:
+      'The credentials in the address were moved here: they will be saved in the keyring, not in the address.',
   },
 
   workspace: {
@@ -1281,6 +1302,9 @@ export const en: Messages = {
     cancelled: 'Opening cancelled',
     urlUnsupported: 'URLs can only be opened in the desktop app: {subject}',
     urlFailed: 'Cannot fetch {subject}',
+    urlUnauthorized:
+      'Authentication required or refused for {subject}: add or fix the token in “Open a URL › Authentication”',
+    urlKeystore: 'System keyring unavailable: the URL credentials can be neither read nor saved',
     profilerNotFound: 'Companion {subject} not found',
     profilerFailed: 'The .NET companion failed',
     datanukiConnectionNotFound:

@@ -33,7 +33,35 @@ export function urlName(url: string) {
   return segments.length > 1 ? segments[segments.length - 1] : (segments[0] ?? url);
 }
 
-/** Hôte d'une URL (avec son port), pour situer une source. */
+/** Hôte d'une URL (avec son port, sans identifiants), pour situer une source. */
 export function urlHost(url: string) {
-  return url.replace(URL_SCHEME, '').split(/[/?#]/)[0];
+  const authority = url.replace(URL_SCHEME, '').split(/[/?#]/)[0];
+  return authority.slice(authority.lastIndexOf('@') + 1).toLowerCase();
+}
+
+/**
+ * Identifiants collés dans l'adresse (`https://moi:secret@hôte/…`) : retirés de l'URL, pour
+ * ne jamais les garder dans les récents ni les espaces de travail ; ils rejoignent le
+ * trousseau (authentification Basic).
+ */
+export function splitCredentials(url: string): {
+  url: string;
+  user: string | null;
+  password: string | null;
+} {
+  const match = /^(https?:\/\/)([^/?#@]*)@/i.exec(url);
+  if (!match) return { url, user: null, password: null };
+  const [user, password = ''] = match[2].split(':');
+  const decode = (s: string) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  };
+  return {
+    url: match[1] + url.slice(match[0].length),
+    user: decode(user),
+    password: decode(password),
+  };
 }

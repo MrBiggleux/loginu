@@ -36,6 +36,10 @@ pub enum ErrorCode {
     UrlUnsupported,
     /// URL injoignable ou réponse en erreur (sujet : l'URL ; détail : statut, message).
     UrlFailed,
+    /// URL refusée (401, 403) ou redirigée vers une page de connexion (sujet : l'URL).
+    UrlUnauthorized,
+    /// Trousseau du système inaccessible pour l'authentification d'une URL (détail : message).
+    UrlKeystore,
     /// Profileur .NET : compagnon `loginu-dotnet` introuvable (sujet : le programme cherché).
     ProfilerNotFound,
     /// Profileur .NET : le compagnon a échoué (détail : son message).
@@ -179,6 +183,8 @@ impl fmt::Display for Error {
             ErrorCode::Cancelled => "cancelled",
             ErrorCode::UrlUnsupported => "URLs can only be opened in the desktop app",
             ErrorCode::UrlFailed => "cannot fetch URL",
+            ErrorCode::UrlUnauthorized => "authentication required or refused for URL",
+            ErrorCode::UrlKeystore => "system keyring unavailable for the URL credentials",
             ErrorCode::ProfilerNotFound => "loginu-dotnet profiler not found",
             ErrorCode::ProfilerFailed => "loginu-dotnet profiler failed",
             ErrorCode::DotnetNotFound => ".NET runtime not found",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUrlPath, normalizeUrl, urlHost, urlName } from './url';
+import { isUrlPath, normalizeUrl, splitCredentials, urlHost, urlName } from './url';
 
 describe('url', () => {
   it('reconnaît les URL', () => {
@@ -27,5 +27,24 @@ describe('url', () => {
     expect(urlName('https://exemple.com/logs/app.log?jour=1#fin')).toBe('app.log');
     expect(urlName('https://exemple.com/')).toBe('exemple.com');
     expect(urlHost('http://hote:8080/logs/app.log')).toBe('hote:8080');
+    expect(urlHost('https://moi:secret@Bamboo.Exemple.fr/x.log')).toBe('bamboo.exemple.fr');
+  });
+
+  it('retire les identifiants collés dans l’adresse', () => {
+    expect(splitCredentials('https://moi:p%40ss@hote/x.log')).toEqual({
+      url: 'https://hote/x.log',
+      user: 'moi',
+      password: 'p@ss',
+    });
+    expect(splitCredentials('https://moi@hote/x.log')).toEqual({
+      url: 'https://hote/x.log',
+      user: 'moi',
+      password: '',
+    });
+    expect(splitCredentials('https://hote/x.log?a=b@c')).toEqual({
+      url: 'https://hote/x.log?a=b@c',
+      user: null,
+      password: null,
+    });
   });
 });

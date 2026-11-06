@@ -110,7 +110,11 @@ active et émet l'évènement `view-updated`.
 
 `fetch.rs` fournit au moteur le transport HTTP des logs ouverts par URL (`loginu_core::remote`) :
 client `bestiaire-net` (proxy du système, réseau local permis : l'adresse est tapée par
-l'utilisateur), plages `Range`.
+l'utilisateur), plages `Range`. Authentification par hôte (`set_url_auth`, `url_auth_kinds`) :
+jeton personnel (`Bearer`) ou Basic, dans le trousseau (`bestiaire-secrets`, service `loginu`,
+compte `url:<hôte>`, JSON), joints à chaque requête vers cet hôte ; une réponse HTML obtenue
+après redirection (page de connexion de Bamboo, Jenkins…) ou un 401/403 donnent
+`urlUnauthorized`.
 
 `datanuki.rs` lit les connexions de Datanuki (`datanuki_connections`) : le fichier
 `connections.json` de son dossier de configuration (`io.github.mrbiggleux.datanuki`), en lecture

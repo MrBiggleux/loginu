@@ -689,6 +689,8 @@ pub fn run() {
             next_error,
             set_live,
             set_poll_interval,
+            fetch::set_url_auth,
+            fetch::url_auth_kinds,
             assist::ai_policy,
             assist::ai_status,
             assist::set_ai_key,

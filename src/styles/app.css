@@ -3345,6 +3345,35 @@ body.dragging-column * {
   font-size: 12px;
   line-height: 1.5;
 }
+.open-url-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.open-url-auth legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.open-url-auth-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.open-url-auth-row > .select {
+  flex: 1;
+}
+.open-url-auth .ai-input {
+  animation: fade-up 0.18s var(--ease);
+}
 /* « Vider le dossier » : confirmation avec la liste des fichiers supprimés. */
 .empty-folder-dialog p {
   margin: 0 0 10px;
