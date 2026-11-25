@@ -348,6 +348,9 @@ mod tests {
                         ),
                     },
                 };
+                // Une requête par connexion : sans `Connection: close`, le client garderait la
+                // connexion pour la requête suivante, et la trouverait parfois déjà fermée.
+                let head = head.replacen("\r\n", "\r\nConnection: close\r\n", 1);
                 let _ = stream.write_all(head.as_bytes());
                 let _ = stream.write_all(part);
             }
