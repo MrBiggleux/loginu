@@ -111,7 +111,7 @@ export const fr = {
     open: 'Ouvrir',
     invalid: 'Adresse invalide : saisissez une URL en http:// ou https://.',
     addToView: 'Ajouter à la vue « {view} »',
-    note: 'Le document est téléchargé, son format détecté, puis il est suivi comme un fichier : relu toutes les 5 secondes tant que la vue est en direct (seule la fin est redemandée quand le serveur le permet).',
+    note: 'Le document est téléchargé, son format détecté, puis il est suivi comme un fichier : relu toutes les 5 secondes tant que la vue est en direct (seule la fin est redemandée quand le serveur le permet ; sinon, le document est relu moins souvent).',
     auth: 'Authentification',
     authHint:
       'Pour un serveur qui demande de se connecter (Bamboo, Jenkins, GitLab…). Enregistrée dans le trousseau du système pour {host}, jointe à chaque requête vers cet hôte, jamais écrite dans l’adresse ni les espaces de travail.',
@@ -133,6 +133,8 @@ export const fr = {
     forgotten: 'Authentification oubliée pour {host}',
     credentialsMoved:
       'Les identifiants de l’adresse ont été déplacés ici : ils seront enregistrés dans le trousseau, pas dans l’adresse.',
+    inClear:
+      'Adresse en http:// : le jeton ou le mot de passe partira en clair sur le réseau, lisible par quiconque intercepte la requête. Préférez https:// si {host} le permet.',
   },
 
   /** Espaces de travail (`.loginu.json`) et éléments récents. */

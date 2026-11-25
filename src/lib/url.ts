@@ -65,3 +65,28 @@ export function splitCredentials(url: string): {
     password: decode(password),
   };
 }
+
+/** Nom d'hôte de cette machine : le trafic ne quitte pas le poste. */
+function isLoopback(hostname: string) {
+  const name = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return (
+    name === 'localhost' ||
+    name.endsWith('.localhost') ||
+    name === '::1' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(name)
+  );
+}
+
+/**
+ * Une authentification jointe à cette URL partirait-elle en clair sur le réseau ? Vrai pour
+ * `http://`, sauf vers cette machine (`localhost`, `127.x.x.x`, `::1`). Une adresse `http://`
+ * illisible compte comme en clair.
+ */
+export function sendsCredentialsInClear(url: string): boolean {
+  if (!/^http:\/\//i.test(url.trim())) return false;
+  try {
+    return !isLoopback(new URL(url.trim()).hostname);
+  } catch {
+    return true;
+  }
+}

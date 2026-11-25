@@ -108,7 +108,7 @@ export const en: Messages = {
     open: 'Open',
     invalid: 'Invalid address: enter an http:// or https:// URL.',
     addToView: 'Add to the “{view}” view',
-    note: 'The document is downloaded, its format detected, then it is followed like a file: fetched again every 5 seconds while the view is live (only the end is requested when the server allows it).',
+    note: 'The document is downloaded, its format detected, then it is followed like a file: fetched again every 5 seconds while the view is live (only the end is requested when the server allows it; otherwise the document is fetched less often).',
     auth: 'Authentication',
     authHint:
       'For a server that requires signing in (Bamboo, Jenkins, GitLab…). Saved in the system keyring for {host}, sent with every request to that host, never written in the address or in workspaces.',
@@ -130,6 +130,8 @@ export const en: Messages = {
     forgotten: 'Authentication forgotten for {host}',
     credentialsMoved:
       'The credentials in the address were moved here: they will be saved in the keyring, not in the address.',
+    inClear:
+      'This address uses http://: the token or password will travel unencrypted over the network, readable by anyone who intercepts the request. Prefer https:// if {host} supports it.',
   },
 
   workspace: {

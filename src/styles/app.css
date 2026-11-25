@@ -3374,6 +3374,26 @@ body.dragging-column * {
 .open-url-auth .ai-input {
   animation: fade-up 0.18s var(--ease);
 }
+/* Authentification envoyée en clair (http://) : avertissement aux couleurs du thème. */
+.open-url-warning {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  animation: fade-up 0.18s var(--ease);
+}
+.open-url-warning svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
 /* « Vider le dossier » : confirmation avec la liste des fichiers supprimés. */
 .empty-folder-dialog p {
   margin: 0 0 10px;
