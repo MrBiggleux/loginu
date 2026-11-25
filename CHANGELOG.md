@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.0](https://github.com/MrBiggleux/loginu/compare/v0.3.0...v0.4.0) (2026-11-25)
+
+
+### ✨ Nouveautés
+
+* **url:** authentification par hôte des logs ouverts par URL ([5221a8f](https://github.com/MrBiggleux/loginu/commit/5221a8fae73ca1efc1d3a8e0caba708f1793b9c5))
+* **ia:** fournisseur « compatible OpenAI » repris de Kodama ([971e047](https://github.com/MrBiggleux/loginu/commit/971e047de0244be4823c5ec81437bb3708f27c2b))
+* logs par URL, kit du Bestiaire, dépendances à jour et CI à la main ([#78](https://github.com/MrBiggleux/loginu/issues/78)) ([4715f27](https://github.com/MrBiggleux/loginu/commit/4715f27dd1759efeac7c95205b0ae36203e07ee8))
+* menus contextuels du panneau Sources, bouton Panneaux et connexion à Copilot par code ([#70](https://github.com/MrBiggleux/loginu/issues/70)) ([b15aed1](https://github.com/MrBiggleux/loginu/commit/b15aed1d7c593f902f7ffec8d070348af3cbc130))
+* ouvrir et suivre des logs par URL ([6c441f3](https://github.com/MrBiggleux/loginu/commit/6c441f36a762dc754295abcf0166339ca96c79bf))
+* **publication:** publier une version soi-même pour le site du Bestiaire ([3200e6d](https://github.com/MrBiggleux/loginu/commit/3200e6da294e1311552762536c0117f38540a995))
+
+
+### 🐛 Corrections
+
+* **panneaux:** message d'un panneau vide visible même réduit ([4d980dc](https://github.com/MrBiggleux/loginu/commit/4d980dcd6b7b2d5f0714f6367d3bc1519ca3069e))
+* **ia:** ne jamais vérifier une clé « compatible » chez un autre fournisseur ([d1cbe0a](https://github.com/MrBiggleux/loginu/commit/d1cbe0a037147ff6ec32368e930df5119488b392))
+
+
+### ♻️ Refonte du code
+
+* **ia:** couche IA reprise du kit du Bestiaire (bestiaire-ai, @bestiaire/ai) ([5b783b6](https://github.com/MrBiggleux/loginu/commit/5b783b6ad6070872bad7ef0e31c95825a9fbdc81))
+* **core:** décodeur par octets, détection sur des octets et profils intégrés côté moteur ([0239938](https://github.com/MrBiggleux/loginu/commit/023993800e5efd0c0d800319f3760a1ef6a3a696))
+* kit du Bestiaire fusionné avec la lecture des logs par URL ([f414b57](https://github.com/MrBiggleux/loginu/commit/f414b579c7ab3d32890115f6b8c7d40040548718))
+* **ingest:** réception des logs reprise du kit (bestiaire-logingest) ([0cbf3e2](https://github.com/MrBiggleux/loginu/commit/0cbf3e299ca774d308f034d6a43fba584bc2e907))
+
+
+### 📦 Build et dépendances
+
+* Bump Microsoft.Data.SqlClient and 5 others ([9054c34](https://github.com/MrBiggleux/loginu/commit/9054c345f68527447ad33d95321eb3c57da52d92))
+* Bump the cargo group across 1 directory with 4 updates ([4962776](https://github.com/MrBiggleux/loginu/commit/4962776aa8410d148e575debc5676bfa9bc33b59))
+* Bump the npm group across 1 directory with 9 updates ([95c255e](https://github.com/MrBiggleux/loginu/commit/95c255e82a4e3600dae79274b347c004ea6f35b8))
+* **kit:** moteur d'analyse et rendu des logs repris du kit du Bestiaire ([6e6cf01](https://github.com/MrBiggleux/loginu/commit/6e6cf013eb64b98d17d0d8de2e59616871ae3b55))
+* **dotnet:** version des compagnons .NET tenue par release-please ([#67](https://github.com/MrBiggleux/loginu/issues/67)) ([e8db2d4](https://github.com/MrBiggleux/loginu/commit/e8db2d4ad7734fae3c7a6adb07c29502162c23b3))
+
 ## [0.3.0](https://github.com/MrBiggleux/loginu/compare/v0.2.0...v0.3.0) (2026-10-25)
 
 

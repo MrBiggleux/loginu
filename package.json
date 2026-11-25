@@ -1,7 +1,7 @@
 {
   "name": "loginu",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Lecteur de logs rapide et multiplateforme, avec suivi en temps réel",
   "license": "MIT",
   "type": "module",
