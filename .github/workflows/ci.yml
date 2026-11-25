@@ -1,13 +1,14 @@
 name: CI
 
-# Vérifie les PR seulement : un push sur main a déjà été vérifié par sa PR. Les PR en
-# brouillon sont ignorées, et vérifiées dès qu'elles passent en « prête pour relecture ».
+# Lancée à la main seulement (minutes Actions comptées) : ni les commits ni les PR ne la
+# déclenchent, les vérifications se font en local (CLAUDE.md). Actions → CI → Run workflow,
+# choisir la branche et cocher les systèmes voulus ; l'interface tourne toujours.
 #
-# Sur une PR, seuls l'interface et les jobs Windows tournent. Linux et macOS se lancent à la
-# main : Actions → CI → Run workflow, choisir la branche et cocher les systèmes voulus.
+# Pour revérifier chaque PR, remettre le déclencheur (le job `changes` ne lance alors que les
+# jobs concernés par les fichiers modifiés, et ignore les PR en brouillon) :
+#   pull_request:
+#     types: [opened, synchronize, reopened, ready_for_review]
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       windows:

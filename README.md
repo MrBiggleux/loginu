@@ -274,7 +274,7 @@ npm run gen:log -- samples/live.log 5   # écrit 5 lignes/s pour tester le suivi
 npm run app:build    # installateur pour le système courant
 ```
 
-Vérifications (exécutées aussi par la CI) :
+Vérifications (à lancer avant de pousser ; la CI ne tourne qu'à la main) :
 
 ```bash
 npm run lint && npm run typecheck && npm test

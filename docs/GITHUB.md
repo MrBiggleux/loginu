@@ -7,7 +7,7 @@
 2. **Projet** : l'issue arrive dans le tableau Loginu (voir ci-dessous) et y suit les colonnes
    _Backlog → Prêt → En cours → En revue → Terminé_.
 3. **Branche + PR** : le titre de la PR suit [Conventional Commits](https://www.conventionalcommits.org/fr/)
-   (vérifié par le workflow « Titre de PR »), et sa description contient `Closes #12`.
+   (non vérifié automatiquement : il fixe la version), et sa description contient `Closes #12`.
 4. **Fusion en squash** : le titre de la PR devient le commit sur `main`.
 5. **Release automatique** : release-please met à jour une PR « chore: release x.y.z » avec le
    CHANGELOG. La fusionner crée le tag, la release GitHub, puis l'installateur et le serveur
@@ -41,9 +41,10 @@ Une PR de release ouverte pour un simple `docs:` ou `build:` peut attendre : ell
 - **Settings → Actions → General → Workflow permissions** : « Read and write permissions » et
   cocher **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
   release-please).
-- **Settings → Branches** (facultatif) : protéger `main` en exigeant les checks de la CI.
-  Sur une PR, la CI ne vérifie que l'interface et Windows (selon les fichiers modifiés) ;
-  Linux et macOS se lancent à la main : _Actions → CI → Run workflow_, en cochant les systèmes.
+- **Settings → Branches** : ne pas exiger de checks de la CI pour fusionner. Ni les commits
+  ni les PR ne la lancent (minutes Actions comptées) : les vérifications se font en local, et
+  la CI se lance à la main au besoin : _Actions → CI → Run workflow_, en cochant les systèmes.
+  Seul le workflow Release tourne de lui-même, sur `main` (release-please, installateurs).
 
 ### Secret `BESTIAIRE_TOKEN` (kit du Bestiaire)
 

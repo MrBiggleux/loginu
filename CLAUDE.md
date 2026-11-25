@@ -61,10 +61,11 @@ Voir docs/ARCHITECTURE.md.
   jamais de couleur en dur dans les composants.
 - Textes de l'interface, commentaires et docs en français.
 - Titres de PR / commits en Conventional Commits (release-please).
-- Minutes GitHub Actions comptées (dépôt privé ; Windows ×2, macOS ×10) : ouvrir les PR **en
-  brouillon** (la CI les ignore) et ne les passer en « prête pour relecture » qu'une fois le
-  travail fini et vérifié en local ; regrouper les commits avant de pousser. Sur une PR, la CI
-  ne lance que l'interface et Windows ; Linux et macOS sont manuels (_Run workflow_).
+- Minutes GitHub Actions comptées (dépôt privé ; Windows ×2, macOS ×10) : ni les commits ni
+  les PR ne lancent la CI (seul le workflow Release tourne sur `main`, pour release-please et
+  les installateurs). Tout se vérifie en local avant de pousser ; la CI reste disponible à la
+  main (_Actions → CI → Run workflow_). Le titre des PR n'est plus vérifié automatiquement :
+  le soigner (Conventional Commits) ; regrouper les commits avant de pousser.
 - Ne jamais ajouter de logs réels au dépôt ; `samples/` contient des exemples fictifs.
 - Publication locale (sans compilation sur Actions) pour le site du Bestiaire : `npm run
 publication` (`scripts/publication.mjs`, logique testée dans `scripts/lib/publication.mjs`) →
