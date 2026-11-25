@@ -81,6 +81,8 @@ export const tauriBackend: Backend = {
   onUpdate: (handler) => listen<UpdateEvent>('view-updated', (e) => handler(e.payload)),
 
   openUrl: (url) => openUrl(url),
+  setUrlAuth: (host, auth) => invoke('set_url_auth', { host, auth }),
+  urlAuthKinds: (hosts) => invoke('url_auth_kinds', { hosts }),
   aiPolicy: () => invoke('ai_policy'),
   aiStatus: () => invoke('ai_status'),
   setAiKey: (provider, key) => invoke('set_ai_key', { provider, key }),

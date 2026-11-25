@@ -14,6 +14,9 @@ export interface Shortcut {
 export const SHORTCUTS = {
   open: { key: 'O' },
   openInTab: { key: 'O', shift: true },
+  /** Ouvrir une URL (Maj : dans la vue courante). */
+  openUrl: { key: 'L' },
+  openUrlInTab: { key: 'L', shift: true },
   newTab: { key: 'T' },
   search: { key: 'F' },
   settings: { key: ',' },

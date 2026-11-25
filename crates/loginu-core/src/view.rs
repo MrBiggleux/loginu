@@ -18,13 +18,13 @@ use crate::flame::{self, FlameMode, FlameProfile, SampleInput, SpanInput};
 use crate::folder::{matching_files, scan, NamePattern};
 use crate::group::{GroupInfo, GroupPosition, GroupSpec, Groups};
 use crate::parser::{Column, ColumnKind, FormatKind, ParserConfig};
-use crate::progress;
 use crate::query::{utf16_ranges, CompiledQuery, FieldAccess, Query};
 use crate::sort::{self, SortKey};
 use crate::source::{Entry, Source};
 use crate::stats::{align, nice_step, severity, Bucket, Histogram, Severity};
 use crate::stream;
 use crate::time::format_local;
+use crate::{progress, remote};
 
 /// Colonne de la source d'origine, dans une vue multi-sources.
 pub const SOURCE_COLUMN: &str = "@source";
@@ -367,6 +367,9 @@ impl FieldAccess for Ctx<'_> {
 }
 
 fn io_error(path: &str, e: io::Error) -> Error {
+    if remote::is_url(path) && e.kind() != io::ErrorKind::Interrupted {
+        return remote::url_error(path, &e);
+    }
     let code = match e.kind() {
         io::ErrorKind::NotFound => ErrorCode::FileNotFound,
         io::ErrorKind::Interrupted => return ErrorCode::Cancelled.into(),
@@ -866,8 +869,12 @@ impl View {
         let _progress = progress::begin(paths.iter().map(String::as_str));
         for slot in &mut self.slots {
             let config = slot.source.config().clone();
-            slot.source.set_parser(&config)?;
             let path = slot.source.path().display().to_string();
+            // URL : téléchargée de nouveau.
+            if remote::is_url(&path) {
+                remote::forget(&path);
+            }
+            slot.source.set_parser(&config)?;
             match slot.source.poll() {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(io_error(&path, e)),
                 _ => {}
@@ -1585,9 +1592,9 @@ impl View {
     }
 
     fn compile(&self, query: &Query) -> Result<CompiledQuery> {
-        CompiledQuery::compile(query, |name| {
+        Ok(CompiledQuery::compile(query, |name| {
             self.columns.iter().position(|c| c.column.name == name)
-        })
+        })?)
     }
 
     fn refilter_from(&mut self, start: usize) {
@@ -2979,6 +2986,46 @@ mod tests {
         assert!(view.poll().unwrap().reset);
         assert_eq!(view.stats().total, 1);
         stream::remove(name);
+    }
+
+    #[test]
+    fn reads_and_follows_urls_like_files() {
+        use crate::remote::tests::{install_test_fetcher, refresh_now, serve};
+        install_test_fetcher();
+        let url = "https://test.invalid/journaux/app.log?jour=1";
+        let line = |t: &str, m: &str| format!("{{\"@t\":\"{t}\",\"@m\":\"{m}\"}}\n");
+        serve(url, line("2024-06-16T09:00:00Z", "a").as_bytes(), true);
+        let mut view = View::open(&[spec(Path::new(url), FormatKind::Json)]).unwrap();
+        assert_eq!(view.sources()[0].name, "app.log");
+        assert_eq!(column(&view, "message"), ["a"]);
+
+        // Ajout à la fin du document distant : lu au tour suivant.
+        let more = line("2024-06-16T09:00:00Z", "a") + &line("2024-06-16T09:00:01Z", "b");
+        serve(url, more.as_bytes(), true);
+        refresh_now(url);
+        let change = view.poll().unwrap();
+        assert!(change.changed && !change.reset);
+        assert_eq!(column(&view, "message"), ["a", "b"]);
+
+        // Document remplacé : la vue repart de zéro.
+        serve(url, line("2024-06-16T10:00:00Z", "c").as_bytes(), true);
+        refresh_now(url);
+        assert!(view.poll().unwrap().reset);
+        assert_eq!(column(&view, "message"), ["c"]);
+
+        // URL injoignable : erreur dédiée, avec l'adresse.
+        let Err(error) = View::open(&[spec(
+            Path::new("https://test.invalid/absent.log"),
+            FormatKind::Json,
+        )]) else {
+            panic!("URL absente ouverte");
+        };
+        assert_eq!(error.code, ErrorCode::UrlFailed);
+        assert_eq!(
+            error.subject.as_deref(),
+            Some("https://test.invalid/absent.log")
+        );
+        crate::remote::forget(url);
     }
 
     #[test]

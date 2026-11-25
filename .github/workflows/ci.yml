@@ -1,13 +1,14 @@
 name: CI
 
-# Vérifie les PR seulement : un push sur main a déjà été vérifié par sa PR. Les PR en
-# brouillon sont ignorées, et vérifiées dès qu'elles passent en « prête pour relecture ».
+# Lancée à la main seulement (minutes Actions comptées) : ni les commits ni les PR ne la
+# déclenchent, les vérifications se font en local (CLAUDE.md). Actions → CI → Run workflow,
+# choisir la branche et cocher les systèmes voulus ; l'interface tourne toujours.
 #
-# Sur une PR, seuls l'interface et les jobs Windows tournent. Linux et macOS se lancent à la
-# main : Actions → CI → Run workflow, choisir la branche et cocher les systèmes voulus.
+# Pour revérifier chaque PR, remettre le déclencheur (le job `changes` ne lance alors que les
+# jobs concernés par les fichiers modifiés, et ignore les PR en brouillon) :
+#   pull_request:
+#     types: [opened, synchronize, reopened, ready_for_review]
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       windows:
@@ -45,7 +46,7 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
       dotnet: ${{ steps.filter.outputs.dotnet }}
     steps:
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -59,6 +60,9 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+              # Montée du kit du Bestiaire (bestiaire-logparse, bestiaire-logingest, bestiaire-ai).
+              - '.gitmodules'
+              - 'vendor/**'
               # Tauri y lit le numéro de version de l'application.
               - 'package.json'
             dotnet:
@@ -74,6 +78,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -93,6 +102,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -111,6 +125,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - name: Dépendances système de Tauri
         run: |
           sudo apt-get update
@@ -131,9 +150,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
+          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p loginu-core -p loginu-ingest -p loginu-server
+      - run: cargo test -p loginu-core -p loginu-server
 
   # Compagnon de profilage (`loginu-dotnet`) et intégrations Entity Framework.
   dotnet-windows:

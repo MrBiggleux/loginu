@@ -192,6 +192,11 @@ export function httpBackend(info: ServerInfo): Backend {
     onFileDrop: async () => () => undefined,
 
     openUrl: async (url) => void window.open(url, '_blank', 'noopener'),
+    // Les URL s'ouvrent depuis l'application de bureau (trousseau du poste).
+    setUrlAuth: async (host) => {
+      throw { code: 'urlUnsupported', subject: host };
+    },
+    urlAuthKinds: async (hosts) => hosts.map(() => null),
     // Aides IA : celles de l'application de bureau (clés dans le trousseau du poste) ; le
     // serveur n'en propose pas, rien n'apparaît.
     ...noAi,

@@ -8,8 +8,8 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use bestiaire_logingest::listen::IngestConfig;
 use clap::Parser;
-use loginu_ingest::IngestConfig;
 use loginu_server::{router, Options, Server};
 
 /// Serveur Loginu : interface web, lecture des logs du serveur et réception par le réseau.
@@ -131,7 +131,7 @@ async fn serve() {
 
     // Réception UDP et syslog : l'écoute est gardée jusqu'à l'arrêt du serveur.
     let _ingest = if args.udp.is_some() || args.syslog.is_some() {
-        let listener = loginu_ingest::listen(&IngestConfig {
+        let listener = bestiaire_logingest::listen::listen(&IngestConfig {
             http: None,
             udp: args.udp,
             syslog: args.syslog,

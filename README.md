@@ -31,6 +31,12 @@
 - **Suivi de dossiers** : suivez un dossier (motifs `*.log;*.txt`, sous-dossiers en option) ;
   les fichiers qui y apparaissent (rotation, un fichier par jour…) sont ajoutés automatiquement
   à la vue, avec leur format détecté. Glisser un dossier dans la fenêtre le suit.
+- **Logs par URL** (application de bureau) : « Ouvrir une URL » (Ctrl+L, globe de la barre
+  de titre) télécharge un log servi en HTTP(S), détecte son format et le suit comme un
+  fichier : relu toutes les 5 s, seule la fin est redemandée quand le serveur accepte les
+  requêtes `Range` ; un document remplacé est relu en entier. Serveur qui demande de se
+  connecter (Bamboo, Jenkins, GitLab…) : jeton personnel ou identifiant et mot de passe,
+  gardés dans le trousseau du système pour cet hôte, jamais dans l'adresse.
 - **Vues multi-sources** : ouvrez plusieurs fichiers ensemble (formats différents compris), ils
   sont fusionnés et triés par heure. Un clic droit ou le panneau de détail filtrent
   **±5 s / ±30 s / ±2 min autour d'un évènement** sur toutes les sources. Un décalage horaire
@@ -256,6 +262,10 @@ l'installe tout seul au premier lancement. `npm run app` vérifie d'abord les pr
 (`npm run doctor`) et indique quoi faire s'il en manque un. Par exemple, avec un rustup
 installé par winget sans toolchain : `rustup default stable`.
 
+Le moteur d'analyse et le rendu des logs viennent du kit du Bestiaire, en sous-module
+(`vendor/bestiaire`, dépôt privé `MrBiggleux/bestiaire`) : cloner avec
+`git clone --recurse-submodules`, ou après un clone `git submodule update --init`.
+
 ```bash
 npm install
 npm run app          # application de bureau, rechargement à chaud
@@ -264,7 +274,7 @@ npm run gen:log -- samples/live.log 5   # écrit 5 lignes/s pour tester le suivi
 npm run app:build    # installateur pour le système courant
 ```
 
-Vérifications (exécutées aussi par la CI) :
+Vérifications (à lancer avant de pousser ; la CI ne tourne qu'à la main) :
 
 ```bash
 npm run lint && npm run typecheck && npm test
@@ -279,6 +289,39 @@ cargo run --release -p loginu-core --example inspect -- app.log iis.log events.x
 ```
 
 Le dossier [`samples/`](samples) contient un exemple de chaque format.
+
+### Publier une version soi-même (site du Bestiaire)
+
+Sans compilation sur GitHub Actions (ni minutes consommées) : `npm run publication` compile
+les installateurs sur ce poste et prépare le dossier attendu par le site du Bestiaire
+(`public/telechargements/loginu/`) ; `--release` les publie aussi sur GitHub.
+
+```sh
+npm run publication                                  # version de package.json
+npm run publication -- --version 0.5.0-beta.1        # préversion (package.json inchangé)
+npm run publication -- --release                     # + release GitHub, puis le site se republie
+npm run publication -- --sortie ../bestiaire/public/telechargements/loginu
+npm run publication -- --notes-seules
+```
+
+- **Résultat** : `publication/<version>/notes.md` et les installateurs (`*-setup.exe`,
+  `*.msi`, `*.dmg`, `*.AppImage`, `*.deb`, `*.rpm`), plus `publication/historique.json`, les
+  notes de toutes les versions publiées au format du site (complété à chaque publication,
+  versions de `CHANGELOG.md` comprises).
+- **Notes** : section de la version dans `CHANGELOG.md` s'il existe, sinon commits
+  (Conventional Commits) depuis le tag précédent, rangés comme le changelog des autres
+  applications (✨ Nouveautés, 🐛 Corrections…).
+- **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
+  puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
+  (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.
+- **`--release`** (GitHub CLI `gh` connecté, commit déjà poussé) : release créée avec les
+  installateurs et les notes (préversion si la version en est une), ou installateurs ajoutés
+  à une release existante ; le site du Bestiaire est prévenu et se republie (`--sans-site`
+  pour s'en passer). Avec la variable de dépôt `PUBLICATION_LOCALE` à `true` (Settings → Secrets and variables → Actions → Variables), la release créée par release-please n'est plus compilée sur Actions : `npm run publication -- --release` lui ajoute les installateurs compilés sur le poste (le serveur se publie alors par une exécution manuelle) ; les exécutions manuelles du workflow restent possibles.
+- `--sans-compilation` reprend les installateurs déjà compilés ; réglages propres à
+  l'application dans la section `publication` de `package.json` ;
+  `npm run publication -- -h` pour tout le détail. Script commun aux applications de la
+  suite (repris de Datanuki).
 
 ## Documentation
 

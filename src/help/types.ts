@@ -103,6 +103,8 @@ export interface HelpContent {
     head: [string, string];
     open: string;
     openInTab: string;
+    openUrl: string;
+    openUrlInTab: string;
     newTab: string;
     search: string;
     settings: string;

@@ -4,6 +4,7 @@ import {
   FileText,
   FolderOpen,
   FolderSearch,
+  Globe,
   History,
   Star,
   X,
@@ -12,11 +13,12 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useT } from '../i18n';
 import { backend } from '../lib/backend';
 import { baseName, dirName, shortenPath, workspaceName } from '../lib/workspaceFile';
+import { urlHost, urlName } from '../lib/url';
 import { useRecent, type RecentItem } from '../store/recent';
 import { useViews } from '../store/views';
 import { openWorkspace, resumeSession, useWorkspace } from '../store/workspace';
 
-const ICONS = { file: FileText, folder: FolderSearch, workspace: Briefcase };
+const ICONS = { file: FileText, folder: FolderSearch, url: Globe, workspace: Briefcase };
 
 /**
  * Chemins qui n'existent plus (fichier supprimé, disque débranché…), vérifiés à
@@ -177,10 +179,18 @@ function RecentRow({
         <Icon size={16} />
         <span className="text">
           <span className="name">
-            {item.kind === 'workspace' ? workspaceName(item.path) : baseName(item.path)}
+            {item.kind === 'workspace'
+              ? workspaceName(item.path)
+              : item.kind === 'url'
+                ? urlName(item.path)
+                : baseName(item.path)}
             {missing && <span className="missing-tag">{t('workspace.missingItem')}</span>}
           </span>
-          <span className="dir">{shortenPath(dirName(item.path).replace(/:\/+$/, ''))}</span>
+          <span className="dir">
+            {item.kind === 'url'
+              ? urlHost(item.path)
+              : shortenPath(dirName(item.path).replace(/:\/+$/, ''))}
+          </span>
         </span>
       </button>
       <div className="row-actions">

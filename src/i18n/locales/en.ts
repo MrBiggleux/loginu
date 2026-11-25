@@ -40,6 +40,7 @@ export const en: Messages = {
   titlebar: {
     open: 'Open',
     openHint: 'Open ({shortcut})',
+    openUrl: 'Open a URL ({shortcut})',
     newTab: 'New tab ({shortcut})',
     settings: 'Settings ({shortcut})',
     help: 'Help (F1): getting started and integration guides',
@@ -89,6 +90,8 @@ export const en: Messages = {
     text: 'Drag and drop your files or folders here, or use the buttons below. A folder is followed: its new log files are added automatically. Files opened together are merged into a single view, sorted by time: ideal to see how your applications behaved around the same event.',
     choose: 'Choose files',
     chooseFolder: 'Follow a folder',
+    openUrl: 'Open a URL',
+    openUrlHint: 'Logs served over HTTP(S): downloaded, then followed live',
     featureLive: 'Live tailing',
     featureMerge: 'Multi-source views',
     featureRegex: 'Regex columns',
@@ -97,6 +100,36 @@ export const en: Messages = {
     shortcutSearch: 'search',
     shortcutSettings: 'settings',
     demo: 'Demo mode (browser): sample logs are generated. Run {command} to open your real files.',
+  },
+
+  openUrl: {
+    title: 'Open a URL',
+    label: 'Log address (http or https)',
+    open: 'Open',
+    invalid: 'Invalid address: enter an http:// or https:// URL.',
+    addToView: 'Add to the “{view}” view',
+    note: 'The document is downloaded, its format detected, then it is followed like a file: fetched again every 5 seconds while the view is live (only the end is requested when the server allows it).',
+    auth: 'Authentication',
+    authHint:
+      'For a server that requires signing in (Bamboo, Jenkins, GitLab…). Saved in the system keyring for {host}, sent with every request to that host, never written in the address or in workspaces.',
+    authKind: {
+      none: 'None',
+      bearer: 'Personal access token (Bearer)',
+      basic: 'Username and password',
+    },
+    token: 'Token',
+    tokenPlaceholder: 'Personal access token',
+    user: 'Username',
+    password: 'Password',
+    saved: {
+      bearer: 'A token is saved for {host}.',
+      basic: 'A username and password are saved for {host}.',
+    },
+    keep: 'It will be used as is; enter another one to replace it.',
+    forget: 'Forget',
+    forgotten: 'Authentication forgotten for {host}',
+    credentialsMoved:
+      'The credentials in the address were moved here: they will be saved in the keyring, not in the address.',
   },
 
   workspace: {
@@ -124,7 +157,7 @@ export const en: Messages = {
     missingHint: 'No longer exists or is not accessible:\n{path}',
     clearRecent: 'Clear the list',
     removeRecent: 'Remove from the list',
-    kinds: { file: 'File', folder: 'Watched folder', workspace: 'Workspace' },
+    kinds: { file: 'File', folder: 'Watched folder', url: 'URL', workspace: 'Workspace' },
   },
 
   ingest: {
@@ -192,6 +225,7 @@ export const en: Messages = {
 
   progress: {
     openFile: 'Opening {name}…',
+    openUrl: 'Downloading {name} ({host})…',
     openFiles: 'Opening {count} items…',
     restore: 'Reopening tabs ({current}/{total})…',
     reading: 'Reading {name}',
@@ -717,6 +751,7 @@ export const en: Messages = {
     offset: 'Time offset (minutes)',
     isolate: 'Isolate',
     followFolder: 'Follow a folder',
+    addUrl: 'Add a URL',
     folders: 'Followed folders',
     folderHint:
       'Files matching the patterns are added, including those created later (log rotation). At most 200 files, the most recent ones.',
@@ -1265,6 +1300,11 @@ export const en: Messages = {
     accessDenied: 'Access denied: {subject} is outside the allowed folders',
     unauthorized: 'Missing or invalid access token',
     cancelled: 'Opening cancelled',
+    urlUnsupported: 'URLs can only be opened in the desktop app: {subject}',
+    urlFailed: 'Cannot fetch {subject}',
+    urlUnauthorized:
+      'Authentication required or refused for {subject}: add or fix the token in “Open a URL › Authentication”',
+    urlKeystore: 'System keyring unavailable: the URL credentials can be neither read nor saved',
     profilerNotFound: 'Companion {subject} not found',
     profilerFailed: 'The .NET companion failed',
     datanukiConnectionNotFound:
@@ -1284,15 +1324,22 @@ export const en: Messages = {
     aiBusy: '{subject} is busy or the rate limit is reached: try again in a moment',
     aiRefused: 'The model declined to answer ({subject})',
     aiProvider: 'Unexpected answer from {subject}',
-    aiNetwork: '{subject} unreachable: check the Internet connection or the proxy',
-    aiTimeout: 'No answer from {subject} in time',
+    network: '{subject} unreachable: check the Internet connection or the proxy',
+    timeout: 'No answer from {subject} in time',
     aiServerUnreachable:
-      'Local model server unreachable ({subject}): is it started? (Settings › AI)',
-    aiModelMissing: 'Model “{subject}” is not on the local server: download or load it',
+      'Model server unreachable ({subject}): is it started, and is the address right? (Settings › AI)',
+    aiModelMissing:
+      'Model “{subject}” not found: choose another one in Settings › AI (local server: download or load it)',
     aiContextExceeded:
-      'Request too long for the local model ({subject}): increase its context window, or select fewer lines',
+      'Request too long for the model ({subject}): select fewer lines, or increase the context window of the local server',
+    invalidInput: 'Request not possible: “{subject}” missing or not supported',
     copilotMissing: 'GitHub Copilot CLI not found: install it (Settings › AI)',
     copilotLogin: 'GitHub Copilot CLI is not signed in: click “Sign in” (Settings › AI)',
+    processFailed: 'Program {subject} failed',
+    io: 'File read or write error',
+    internal: 'Task interrupted',
+    invalidUrl: 'Invalid address: “{subject}”',
+    blocked: 'Local or private address refused ({subject})',
     unknown: 'Unexpected error',
     withDetail: '{message}: {detail}',
   },

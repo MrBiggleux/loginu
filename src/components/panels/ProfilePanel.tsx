@@ -135,7 +135,9 @@ export function ProfilePanel({ tab }: { tab: ViewTab; side: Zone }) {
       </header>
 
       {profile.items === 0 ? (
-        <div className="panel-empty centered">{t('profile.nothing')}</div>
+        <div className="panel-empty centered">
+          <span>{t('profile.nothing')}</span>
+        </div>
       ) : view === 'flame' ? (
         <>
           <Breadcrumb root={profile.root} focus={focus} onFocus={setFocus} />

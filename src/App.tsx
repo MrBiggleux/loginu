@@ -25,6 +25,8 @@ import { useLayout } from './store/layout';
 import { watchCompanions } from './store/notifications';
 import { useOnboarding } from './store/onboarding';
 import { useSettingsDialog } from './store/settingsDialog';
+import { useOpenUrl } from './store/openUrl';
+import { OpenUrlDialog } from './components/OpenUrlDialog';
 
 export function App() {
   const theme = useTheme();
@@ -36,6 +38,7 @@ export function App() {
   const tourOpen = useOnboarding((s) => s.tourOpen);
   const sqlOpen = useSql((s) => s.draft !== null);
   const dotnetOpen = useDotnet((s) => s.open);
+  const openUrlOpen = useOpenUrl((s) => s.open);
   // Mode focus : seulement pour un onglet qui affiche des évènements.
   const canFocus = !!tab && tab.sources.length > 0;
   const focus = useLayout((s) => s.focus) && canFocus;
@@ -77,6 +80,13 @@ export function App() {
       if (matches(e, 'open') || matches(e, 'openInTab')) {
         e.preventDefault();
         void openFiles(e.shiftKey);
+      } else if (
+        (matches(e, 'openUrl') || matches(e, 'openUrlInTab')) &&
+        backend.kind !== 'server'
+      ) {
+        e.preventDefault();
+        const { activeId } = useViews.getState();
+        useOpenUrl.getState().show(e.shiftKey ? (activeId ?? undefined) : undefined);
       } else if (matches(e, 'newTab')) {
         e.preventDefault();
         void useViews.getState().newTab();
@@ -154,6 +164,7 @@ export function App() {
           <DotnetDialog />
         </ErrorBoundary>
       )}
+      {openUrlOpen && <OpenUrlDialog />}
       <Toasts />
       {backend.kind === 'server' && <ServerFileBrowser />}
     </div>

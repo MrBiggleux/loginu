@@ -86,9 +86,9 @@ function compatibleModels(endpoint: string | undefined, key?: string | null): st
 /** Fournisseur prêt (clé enregistrée, Copilot connecté, modèle local présent), sinon l'erreur. */
 function requireAi({ provider, model, endpoint }: AiOptions) {
   if (provider === 'local') {
-    if (!localModels(endpoint).includes(model)) fail('aiModelMissing', model);
+    if (!localModels(endpoint ?? undefined).includes(model)) fail('aiModelMissing', model);
   } else if (provider === 'compatible') {
-    if (!compatibleModels(endpoint).includes(model)) fail('aiModelMissing', model);
+    if (!compatibleModels(endpoint ?? undefined).includes(model)) fail('aiModelMissing', model);
   } else if (provider === 'copilot') {
     if (!copilotLogged) fail('copilotLogin');
   } else if (!keys.has(provider)) fail('aiKeyMissing', LABELS[provider]);
@@ -260,7 +260,7 @@ export const noAi: AiCommands = {
   setAiKey: () => fail('aiDisabled'),
   aiCheck: () => fail('aiDisabled'),
   aiLocalModels: () => fail('aiDisabled'),
-  copilotStatus: async () => ({ installed: false, version: null }),
+  copilotStatus: async () => ({ installed: false, version: null, auth: null }),
   copilotLogin: () => fail('aiDisabled'),
   copilotLoginCancel: async () => undefined,
   aiExplain: () => fail('aiDisabled'),

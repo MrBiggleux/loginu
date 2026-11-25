@@ -16,17 +16,18 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '../../i18n';
+import { useLocale, useT } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import {
   COMPATIBLE_EXAMPLES,
   COPILOT_AUTO,
   COPILOT_INSTALL_URL,
   DEFAULT_MODELS,
-  KEYED_SERVICES,
+  formatPrice,
+  knownModels,
   LOCAL_SERVERS,
   localServerOf,
-  type LocalServerId,
+  providerInfo,
 } from '../../lib/assist';
 import { backend } from '../../lib/backend';
 import type { AiKeyedService, CopilotDeviceCode } from '../../lib/types';
@@ -133,7 +134,10 @@ export function AiTab() {
 /** Fournisseur à clé d'API : modèle et clé. */
 function KeyedSettings({ provider }: { provider: AiKeyedService }) {
   const t = useT();
-  const service = KEYED_SERVICES[provider];
+  const locale = useLocale();
+  // Catalogue du kit : modèles proposés (prix en dollars par million de jetons), page des clés.
+  const models = knownModels(provider);
+  const info = providerInfo(provider);
   const model = useSettings((s) => s.aiModels[provider] ?? DEFAULT_MODELS[provider]);
   const set = useSettings((s) => s.set);
   const status = useAssist((s) => s.status);
@@ -147,7 +151,7 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
 
   const saved = hasKey(status, provider);
   const typed = key.trim();
-  const tier = service.models.find((m) => m.id === model)?.tier;
+  const tier = models.find((m) => m.id === model)?.tier;
 
   /** Astuce React : une seule fonction pour les trois boutons, `busy` dit lequel tourne. */
   const run = async (kind: 'save' | 'verify' | 'remove', action: () => Promise<string>) => {
@@ -192,11 +196,12 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
           onChange={(id) =>
             set({ aiModels: { ...useSettings.getState().aiModels, [provider]: id } })
           }
-          options={service.models.map((m) => ({
+          options={models.map((m) => ({
             value: m.id,
             label: m.name,
-            // Prix d'un seul tenant (espaces insécables) s'il passe à la ligne.
-            hint: `${t(`assist.modelHints.${m.tier}`)} · ${m.price.replace(/ /g, '\u00a0')}`,
+            // Prix dans la langue de l'interface (`formatPrice` du kit), d'un seul tenant
+            // (espaces insécables) s'il passe à la ligne.
+            hint: `${t(`assist.modelHints.${m.tier}`)} · ${formatPrice(m, locale).replace(/ /g, '\u00a0')}`,
           }))}
         />
       </Setting>
@@ -229,7 +234,7 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
               autoComplete="off"
               spellCheck={false}
               value={key}
-              placeholder={service.keyPlaceholder}
+              placeholder={info.keyPlaceholder ?? undefined}
               aria-label={t('assist.key')}
               onChange={(e) => setKey(e.target.value)}
             />
@@ -247,13 +252,15 @@ function KeyedSettings({ provider }: { provider: AiKeyedService }) {
           </button>
         </form>
         <div className="ai-key-actions">
-          <button
-            type="button"
-            className="btn ghost small"
-            onClick={() => void openPage(service.keysUrl)}
-          >
-            <ExternalLink size={13} /> {t('assist.createKey')}
-          </button>
+          {info.keysUrl && (
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => void openPage(info.keysUrl ?? '')}
+            >
+              <ExternalLink size={13} /> {t('assist.createKey')}
+            </button>
+          )}
           {saved && (
             <button
               type="button"
@@ -507,7 +514,7 @@ function LocalSettings() {
   return (
     <>
       <Setting title={t('assist.local.server')} desc={t('assist.local.serverDesc')}>
-        <Select<LocalServerId | 'custom'>
+        <Select<string>
           aria-label={t('assist.local.server')}
           value={server?.id ?? 'custom'}
           style={{ width: 250 }}
@@ -520,7 +527,7 @@ function LocalSettings() {
           options={[
             ...LOCAL_SERVERS.map((s) => ({ value: s.id, label: s.name, hint: s.url })),
             // Adresse saisie à la main : choisie en tapant l'adresse, pas dans la liste.
-            { value: 'custom' as const, label: t('assist.local.custom'), disabled: true },
+            { value: 'custom', label: t('assist.local.custom'), disabled: true },
           ]}
         />
       </Setting>

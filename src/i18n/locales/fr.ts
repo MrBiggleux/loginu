@@ -42,6 +42,7 @@ export const fr = {
   titlebar: {
     open: 'Ouvrir',
     openHint: 'Ouvrir ({shortcut})',
+    openUrl: 'Ouvrir une URL ({shortcut})',
     newTab: 'Nouvel onglet ({shortcut})',
     settings: 'Réglages ({shortcut})',
     help: 'Aide (F1) : prise en main et guides d’intégration',
@@ -91,6 +92,8 @@ export const fr = {
     text: 'Glissez-déposez vos fichiers ou dossiers ici, ou utilisez les boutons ci-dessous. Un dossier est suivi : ses nouveaux fichiers de log sont ajoutés automatiquement. Plusieurs fichiers ouverts ensemble sont fusionnés dans une même vue, triés par heure : idéal pour voir comment vos applications ont réagi autour d’un même évènement.',
     choose: 'Choisir des fichiers',
     chooseFolder: 'Suivre un dossier',
+    openUrl: 'Ouvrir une URL',
+    openUrlHint: 'Logs servis en HTTP(S) : téléchargés, puis suivis en temps réel',
     featureLive: 'Suivi en temps réel',
     featureMerge: 'Vues multi-sources',
     featureRegex: 'Colonnes regex',
@@ -99,6 +102,37 @@ export const fr = {
     shortcutSearch: 'rechercher',
     shortcutSettings: 'réglages',
     demo: 'Mode démonstration (navigateur) : des logs fictifs sont générés. Lancez {command} pour ouvrir vos vrais fichiers.',
+  },
+
+  /** Logs récupérés par URL (fenêtre « Ouvrir une URL »). */
+  openUrl: {
+    title: 'Ouvrir une URL',
+    label: 'Adresse du log (http ou https)',
+    open: 'Ouvrir',
+    invalid: 'Adresse invalide : saisissez une URL en http:// ou https://.',
+    addToView: 'Ajouter à la vue « {view} »',
+    note: 'Le document est téléchargé, son format détecté, puis il est suivi comme un fichier : relu toutes les 5 secondes tant que la vue est en direct (seule la fin est redemandée quand le serveur le permet).',
+    auth: 'Authentification',
+    authHint:
+      'Pour un serveur qui demande de se connecter (Bamboo, Jenkins, GitLab…). Enregistrée dans le trousseau du système pour {host}, jointe à chaque requête vers cet hôte, jamais écrite dans l’adresse ni les espaces de travail.',
+    authKind: {
+      none: 'Aucune',
+      bearer: 'Jeton personnel (Bearer)',
+      basic: 'Identifiant et mot de passe',
+    },
+    token: 'Jeton',
+    tokenPlaceholder: 'Jeton d’accès personnel',
+    user: 'Identifiant',
+    password: 'Mot de passe',
+    saved: {
+      bearer: 'Un jeton est enregistré pour {host}.',
+      basic: 'Un identifiant et un mot de passe sont enregistrés pour {host}.',
+    },
+    keep: 'Il sera utilisé tel quel ; saisissez-en un autre pour le remplacer.',
+    forget: 'Oublier',
+    forgotten: 'Authentification oubliée pour {host}',
+    credentialsMoved:
+      'Les identifiants de l’adresse ont été déplacés ici : ils seront enregistrés dans le trousseau, pas dans l’adresse.',
   },
 
   /** Espaces de travail (`.loginu.json`) et éléments récents. */
@@ -127,7 +161,7 @@ export const fr = {
     missingHint: 'N’existe plus, ou n’est plus accessible :\n{path}',
     clearRecent: 'Effacer la liste',
     removeRecent: 'Retirer de la liste',
-    kinds: { file: 'Fichier', folder: 'Dossier suivi', workspace: 'Espace de travail' },
+    kinds: { file: 'Fichier', folder: 'Dossier suivi', url: 'URL', workspace: 'Espace de travail' },
   },
 
   /** Réception de logs par le réseau (HTTP, UDP). */
@@ -198,6 +232,7 @@ export const fr = {
   /** Ouvertures longues : indicateur d'avancement. */
   progress: {
     openFile: 'Ouverture de {name}…',
+    openUrl: 'Téléchargement de {name} ({host})…',
     openFiles: 'Ouverture de {count} éléments…',
     restore: 'Réouverture des onglets ({current}/{total})…',
     reading: 'Lecture de {name}',
@@ -735,6 +770,7 @@ export const fr = {
     offset: 'Décalage horaire (minutes)',
     isolate: 'Isoler',
     followFolder: 'Suivre un dossier',
+    addUrl: 'Ajouter une URL',
     folders: 'Dossiers suivis',
     folderHint:
       'Les fichiers correspondant aux motifs sont ajoutés, y compris ceux créés plus tard (rotation des logs). Au plus 200 fichiers, les plus récents.',
@@ -1291,6 +1327,12 @@ export const fr = {
     accessDenied: 'Accès refusé : {subject} est hors des dossiers autorisés',
     unauthorized: 'Jeton d’accès absent ou incorrect',
     cancelled: 'Ouverture annulée',
+    urlUnsupported: 'Les URL s’ouvrent depuis l’application de bureau : {subject}',
+    urlFailed: 'Impossible de récupérer {subject}',
+    urlUnauthorized:
+      'Authentification requise ou refusée pour {subject} : ajoutez ou corrigez le jeton dans « Ouvrir une URL › Authentification »',
+    urlKeystore:
+      'Trousseau du système inaccessible : l’authentification de l’URL ne peut être ni lue ni enregistrée',
     profilerNotFound: 'Compagnon {subject} introuvable',
     datanukiConnectionNotFound:
       'Cette connexion n’existe plus dans Datanuki, ou sa base n’est pas prise en charge',
@@ -1312,16 +1354,23 @@ export const fr = {
       '{subject} est saturé ou la limite de requêtes est atteinte : réessayez dans un instant',
     aiRefused: 'Le modèle a refusé de répondre ({subject})',
     aiProvider: 'Réponse inattendue de {subject}',
-    aiNetwork: '{subject} injoignable : vérifiez la connexion à Internet ou le proxy',
-    aiTimeout: 'Pas de réponse de {subject} dans le délai',
+    network: '{subject} injoignable : vérifiez la connexion à Internet ou le proxy',
+    timeout: 'Pas de réponse de {subject} dans le délai',
     aiServerUnreachable:
-      'Serveur de modèles local injoignable ({subject}) : est-il démarré ? (Réglages › IA)',
-    aiModelMissing: 'Modèle « {subject} » absent du serveur local : téléchargez-le ou chargez-le',
+      'Serveur de modèles injoignable ({subject}) : est-il démarré, et l’adresse est-elle juste ? (Réglages › IA)',
+    aiModelMissing:
+      'Modèle « {subject} » introuvable : choisissez-en un autre dans Réglages › IA (serveur local : téléchargez-le ou chargez-le)',
     aiContextExceeded:
-      'Demande trop longue pour le modèle local ({subject}) : augmentez sa fenêtre de contexte, ou sélectionnez moins de lignes',
+      'Demande trop longue pour le modèle ({subject}) : sélectionnez moins de lignes, ou augmentez la fenêtre de contexte du serveur local',
+    invalidInput: 'Demande impossible : « {subject} » manquant ou non pris en charge',
     copilotMissing: 'GitHub Copilot CLI introuvable : installez-la (Réglages › IA)',
     copilotLogin:
       'GitHub Copilot CLI n’est pas connectée : cliquez sur « Se connecter » (Réglages › IA)',
+    processFailed: 'Échec du programme {subject}',
+    io: 'Erreur de lecture ou d’écriture d’un fichier',
+    internal: 'Tâche interrompue',
+    invalidUrl: 'Adresse invalide : « {subject} »',
+    blocked: 'Adresse locale ou privée refusée ({subject})',
     unknown: 'Erreur inattendue',
     withDetail: '{message} : {detail}',
   },

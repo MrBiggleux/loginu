@@ -1,25 +1,17 @@
 //! Couche Tauri : expose le moteur `loginu-core` à l'interface via des commandes,
 //! et surveille les vues ouvertes pour le rafraîchissement automatique.
 
-/// Erreur structurée d'après son code : `err!(AiBusy).subject(…)` (déclarée avant les
-/// modules qui s'en servent).
-macro_rules! err {
-    ($code:ident) => {
-        loginu_core::Error::new(loginu_core::ErrorCode::$code)
-    };
-}
-
 mod ai;
 mod assist;
-mod copilot;
 mod datanuki;
-mod keystore;
+mod fetch;
 mod profiler;
 
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use bestiaire_logingest::listen::{IngestConfig, IngestStatus};
 use loginu_core::engine;
 use loginu_core::stream::{self, StreamInfo};
 use loginu_core::{
@@ -27,7 +19,6 @@ use loginu_core::{
     FlameProfile, FolderSpec, GroupInfo, GroupPosition, GroupSpec, Histogram, ParserConfig,
     Profile, Query, Related, Row, SourceSpec, Span, Trace, ValueCount, View, ViewInfo, ViewStats,
 };
-use loginu_ingest::{IngestConfig, IngestStatus};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_window_state::StateFlags;
 
@@ -42,7 +33,7 @@ struct AppState {
     /// Réception de logs par le réseau (HTTP, UDP…). Verrou asynchrone tenu pendant toute
     /// une reconfiguration : deux changements rapprochés s'appliquent l'un après l'autre,
     /// sans se disputer les ports.
-    ingest: tauri::async_runtime::Mutex<loginu_ingest::Listener>,
+    ingest: tauri::async_runtime::Mutex<bestiaire_logingest::listen::Listener>,
     /// Dernier état de l'écoute (adresse HTTP pour le compagnon .NET), lu sans attendre.
     ingest_status: Mutex<IngestStatus>,
     /// Profileurs .NET lancés (compagnon `loginu-dotnet`).
@@ -625,8 +616,9 @@ pub fn run() {
             ingest_status: Mutex::default(),
             profilers: profiler::Profilers::default(),
         })
-        .manage(assist::AiState::new())
         .setup(|app| {
+            // Aides IA (kit du Bestiaire) : clients HTTP, trousseau, règle `LOGINU_AI`.
+            app.manage(assist::AiState::new()?);
             // Fenêtre créée (et replacée par window-state) avant `setup` : on la montre.
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -638,6 +630,8 @@ pub fn run() {
                     .profilers
                     .set_bundled(resources.join("dotnet"));
             }
+            // Logs ouverts par URL : le moteur télécharge par ce transport.
+            fetch::install();
             spawn_watcher(app.handle().clone());
             Ok(())
         })
@@ -695,6 +689,8 @@ pub fn run() {
             next_error,
             set_live,
             set_poll_interval,
+            fetch::set_url_auth,
+            fetch::url_auth_kinds,
             assist::ai_policy,
             assist::ai_status,
             assist::set_ai_key,

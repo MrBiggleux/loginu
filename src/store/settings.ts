@@ -167,7 +167,7 @@ export interface SettingsState {
   aiCompatibleUrl: string;
   /**
    * Masquer les secrets (mots de passe, jetons, clés, chaînes de connexion, adresses
-   * e-mail) avant tout envoi au modèle (`lib/redact.ts`). Activé par défaut.
+   * e-mail) avant tout envoi au modèle (`redact` de `@bestiaire/ai`). Activé par défaut.
    */
   aiRedact: boolean;
   /** Rouvrir les onglets de la dernière session au démarrage. */

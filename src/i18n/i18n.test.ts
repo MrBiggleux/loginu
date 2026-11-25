@@ -1,3 +1,4 @@
+import { AI_ERROR_CODES } from '@bestiaire/ai';
 import { describe, expect, it } from 'vitest';
 import { describeError } from './errors';
 import { LANGUAGES, translate, type Translate } from './index';
@@ -46,5 +47,14 @@ describe('traductions', () => {
     );
     expect(describeError({ code: 'somethingNew' }, en)).toBe('Unexpected error');
     expect(describeError(new Error('boom'), en)).toBe('boom');
+  });
+
+  it('traduit chaque code d’erreur de la couche IA du kit', () => {
+    for (const language of LANGUAGES)
+      for (const code of AI_ERROR_CODES)
+        expect(
+          translate(language.code, `errors.${code}` as never),
+          `${language.code} ${code}`,
+        ).not.toBe(`errors.${code}`);
   });
 });

@@ -12,6 +12,8 @@ export const en: HelpContent = {
     head: ['Action', 'Shortcut'],
     open: 'Open files',
     openInTab: 'Add files to the current view',
+    openUrl: 'Open a URL (logs served over HTTP)',
+    openUrlInTab: 'Add a URL to the current view',
     newTab: 'New tab',
     search: 'Search the view',
     settings: 'Settings',
@@ -46,6 +48,7 @@ export const en: HelpContent = {
           items: [
             '**Open**: “Open” button ({mod} + O), or drag and drop files onto the window. Each file’s format is detected automatically.',
             '**Follow a folder**: its current and future files (rotation, one file per day) are added to the view, by pattern (`*.log;*.txt`).',
+            '**Open a URL** ({mod} + L, or the globe in the title bar): a log served over HTTP(S) is downloaded, its format detected, then it is followed like a file (fetched every 5 s; only the end is requested when the server accepts `Range` requests). Server that requires signing in (Bamboo, Jenkins, GitLab…): the “Authentication” section of the dialog, a personal access token or a username and password, kept in the system keyring for that host.',
             '**Merge**: files opened together form a single view sorted by time, ideal to follow a request across services. The “Source” column tells where each line comes from.',
             '**Tabs**: one view per tab; right-click to rename, group or color them.',
           ],
@@ -916,6 +919,7 @@ log { source(s_src); destination(d_loginu); };`,
         points: [
           '**Several files** make a single view, merged by time.',
           '**A followed folder** also adds its future files (rotation, one file per day).',
+          '**A URL** ({mod} + L): a log served over HTTP(S), followed live too.',
         ],
         actions: [
           { action: 'open', label: 'Open files…' },

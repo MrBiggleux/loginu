@@ -1,6 +1,19 @@
 // Types partagés avec le moteur Rust (crates/loginu-core). Les noms suivent le
 // `#[serde(rename_all = "camelCase")]` côté Rust.
 
+import type {
+  AiChunk,
+  AiKeyedService,
+  AiKeyStatus,
+  AiOptions,
+  AiPolicy,
+  AiProvider,
+  AiText,
+  CopilotAuth,
+  CopilotStatus,
+  DeviceCode,
+} from '@bestiaire/ai';
+
 export const RAW_COLUMN = '@raw';
 export const LINE_COLUMN = '@line';
 /** Texte complet de l'évènement, propriétés comprises (comme la recherche plein texte). */
@@ -226,6 +239,16 @@ export interface Progress {
 export const STREAM_SCHEME = 'stream://';
 
 export const isStreamPath = (path: string) => path.startsWith(STREAM_SCHEME);
+
+/**
+ * Authentification jointe aux requêtes vers un hôte (logs ouverts par URL) : jeton personnel
+ * (`Authorization: Bearer`) ou identifiant et mot de passe (Basic). Rangée dans le trousseau
+ * du système par l'application de bureau, jamais renvoyée à l'interface.
+ */
+export type UrlAuth =
+  { kind: 'bearer'; token: string } | { kind: 'basic'; user: string; password: string };
+
+export type UrlAuthKind = UrlAuth['kind'];
 
 /** Processus .NET auquel le profileur peut s'attacher (compagnon `loginu-dotnet`). */
 export interface DotnetProcess {
@@ -599,81 +622,26 @@ export interface SqlResult {
   database?: string;
 }
 
-/* Aides IA (application de bureau : src-tauri/src/ai.rs, assist.rs) */
+/*
+ * Aides IA (application de bureau : src-tauri/src/ai.rs, assist.rs) : types du contrat de
+ * `bestiaire-ai` (kit du Bestiaire), sérialisés tels quels par les commandes de Loginu.
+ */
 
 /**
  * Fournisseur d'IA : Claude, OpenAI, Gemini (clé d'API), GitHub Copilot (sa CLI), modèle
  * local (serveur compatible OpenAI : LM Studio, Ollama…, sans clé) ou point d'accès
- * compatible OpenAI (Azure OpenAI, Mistral, OpenRouter…, avec sa clé ; repris de Kodama).
+ * compatible OpenAI (Azure OpenAI, Mistral, OpenRouter…, avec sa clé).
  */
-export type AiService = 'anthropic' | 'openai' | 'gemini' | 'copilot' | 'local' | 'compatible';
-
-/** Fournisseur à clé d'API (choix du modèle dans une liste connue). */
-export type AiKeyedService = Exclude<AiService, 'copilot' | 'local' | 'compatible'>;
+export type AiService = AiProvider;
+export type { AiChunk, AiKeyedService, AiOptions, AiPolicy, AiText, CopilotAuth, CopilotStatus };
 
 /** Clés enregistrées (les clés elles-mêmes ne quittent jamais le moteur). */
-export interface AiStatus {
-  anthropicKey: boolean;
-  openaiKey: boolean;
-  geminiKey: boolean;
-  compatibleKey: boolean;
-}
-
-/** GitHub Copilot CLI : installée (trouvée) ou non, et sa version. */
-export interface CopilotStatus {
-  installed: boolean;
-  version: string | null;
-  /**
-   * Identification que la CLI utilisera, lue sur la machine sans requête (`null` ou absente :
-   * aucune, connexion à faire). Ne dit pas si le jeton est encore accepté.
-   */
-  auth?: CopilotAuth | null;
-}
-
-export interface CopilotAuth {
-  /** Variable d'environnement, `copilot login` ou session de GitHub CLI. */
-  source: 'env' | 'login' | 'gh';
-  login: string | null;
-  /** Hôte, ou nom de la variable d'environnement. */
-  detail: string | null;
-}
+export type AiStatus = AiKeyStatus;
 
 /** Code à saisir sur GitHub pour connecter Copilot CLI (flux « device code »). */
-export interface CopilotDeviceCode {
-  code: string;
-  /** Page où le saisir (`https://github.com/login/device`). */
-  url: string;
-}
+export type CopilotDeviceCode = DeviceCode;
 
-/** Règle du poste (`LOGINU_AI`) : aides désactivées, ou modèle local seulement. */
-export interface AiPolicy {
-  disabled: boolean;
-  localOnly: boolean;
-}
-
-/** Morceau de texte reçu pour la demande `opId` (évènement `loginu://ai`). */
-export interface AiChunk {
-  opId: string;
-  text: string;
-}
-
-/** Réponse complète, et si elle a été interrompue. */
-export interface AiText {
-  text: string;
-  cancelled: boolean;
-}
-
-/** Fournisseur, modèle et langue d'une demande. */
-export interface AiOptions {
-  provider: AiService;
-  model: string;
-  /** Adresse du serveur, pour un modèle local ou un point d'accès compatible OpenAI. */
-  endpoint?: string;
-  /** Langue de la réponse, en anglais (« French »). */
-  language: string;
-}
-
-/** Évènement à expliquer (secrets masqués par `lib/redact.ts`). */
+/** Évènement à expliquer (secrets masqués par `redact` de `@bestiaire/ai`). */
 export interface AiExplainRequest extends AiOptions {
   source: string;
   format: string;

@@ -1,120 +1,37 @@
-//! Détection automatique du format d'un fichier parmi des profils candidats.
+//! Détection automatique du format d'un fichier, d'un flux reçu (`stream://nom`) ou d'un
+//! document récupéré par URL, parmi des profils candidats. Le choix lui-même
+//! (`detect_format_bytes`) est fait par le moteur d'analyse partagé (`bestiaire-logparse`),
+//! la lecture du début d'un fichier ou d'un flux par la réception du kit
+//! (`bestiaire-logingest`), celle d'une URL par `remote.rs`.
 
-use std::collections::HashMap;
-use std::fs::File;
-use std::io::{self, Read};
+use std::io;
 use std::path::Path;
-use std::sync::Mutex;
 
-use regex::Regex;
+pub use bestiaire_logparse::detect_format_bytes;
 
-use crate::parser::{FormatKind, ParserConfig};
+use crate::parser::ParserConfig;
+use crate::remote;
 
-const SAMPLE_BYTES: u64 = 64 * 1024;
-const SAMPLE_LINES: usize = 200;
+/// Taille lue au début d'une URL (celle de `detect_format_bytes`).
+const SAMPLE_BYTES: usize = 64 * 1024;
 
-/// Score d'un profil sur un échantillon de lignes (0 à 1).
-fn score(config: &ParserConfig, text: &str, lines: &[&str]) -> f64 {
-    let start = text.trim_start();
-    match config.format {
-        FormatKind::Log4jXml => f64::from(u8::from(start.starts_with("<log4j:event"))),
-        FormatKind::W3c => {
-            let w3c = start.starts_with('#') && lines.iter().any(|l| l.starts_with("#Fields:"));
-            f64::from(u8::from(w3c))
-        }
-        // Un profil CPU est aussi un objet JSON : il revient au format « Profil CPU ».
-        FormatKind::Json if crate::cpu_profile::detect(text) || crate::har::detect(text) => 0.0,
-        FormatKind::Json => crate::formats::json_ratio(lines),
-        FormatKind::CpuProfile => f64::from(u8::from(crate::cpu_profile::detect(text))),
-        FormatKind::Har => f64::from(u8::from(crate::har::detect(text))),
-        FormatKind::Syslog5424 => ratio(lines, crate::formats::is_syslog_line),
-        FormatKind::Logfmt => ratio(lines, crate::formats::is_logfmt_line),
-        FormatKind::Cri => ratio(lines, crate::formats::is_cri_line),
-        FormatKind::JournalExport => {
-            f64::from(u8::from(crate::formats::is_journal_export(start, lines)))
-        }
-        FormatKind::Regex => {
-            // Un profil sans motif reconnaît tout : il ne sert que de repli.
-            if config.pattern.trim().is_empty() || lines.is_empty() {
-                return 0.0;
-            }
-            let Some(regex) = compiled(&config.pattern) else {
-                return 0.0;
-            };
-            let matched = lines.iter().filter(|l| regex.is_match(l)).count();
-            let ratio = matched as f64 / lines.len() as f64;
-            // Un fichier commence par un début d'évènement : déterminant pour les formats
-            // en blocs, dont seule une ligne sur cinquante peut correspondre.
-            if regex.is_match(lines[0]) {
-                0.5 + ratio / 2.0
-            } else {
-                ratio / 2.0
-            }
-        }
-    }
-}
-
-/// Motif compilé, gardé d'un appel à l'autre : l'ouverture de dizaines de fichiers teste
-/// chaque fois les mêmes profils (une regex se clone sans être recompilée).
-fn compiled(pattern: &str) -> Option<Regex> {
-    static CACHE: Mutex<Option<HashMap<String, Option<Regex>>>> = Mutex::new(None);
-    let mut cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
-    let cache = cache.get_or_insert_with(HashMap::new);
-    if cache.len() > 256 {
-        cache.clear();
-    }
-    cache
-        .entry(pattern.to_owned())
-        .or_insert_with(|| Regex::new(pattern).ok())
-        .clone()
-}
-
-/// Part des lignes reconnues par un décodeur.
-fn ratio(lines: &[&str], recognized: impl Fn(&str) -> bool) -> f64 {
-    if lines.is_empty() {
-        return 0.0;
-    }
-    lines.iter().filter(|l| recognized(l)).count() as f64 / lines.len() as f64
-}
-
-/// Index du profil le plus adapté au fichier, ou `None` si aucun ne convient
-/// (l'appelant utilise alors un profil « texte brut »).
+/// Index du profil le plus adapté, ou `None` si aucun ne convient (l'appelant utilise alors
+/// un profil « texte brut »). Une URL est téléchargée si elle ne l'est pas encore.
 pub fn detect_format(path: &Path, candidates: &[ParserConfig]) -> io::Result<Option<usize>> {
-    let mut bytes = Vec::new();
-    match path.to_str().and_then(crate::stream::stream_name) {
-        Some(name) => {
-            let read = crate::stream::read(name, u64::MAX, 0)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stream not found"))?;
-            bytes = read.data;
-            bytes.truncate(SAMPLE_BYTES as usize);
+    match path.to_str().filter(|p| remote::is_url(p)) {
+        Some(url) => {
+            let mut bytes = remote::read(url, 0, 0)?.data;
+            bytes.truncate(SAMPLE_BYTES);
+            Ok(detect_format_bytes(&bytes, candidates))
         }
-        None => {
-            File::open(path)?
-                .take(SAMPLE_BYTES)
-                .read_to_end(&mut bytes)?;
-        }
+        None => bestiaire_logingest::detect_format(path, candidates),
     }
-    let text = crate::encoding::sample_text(&bytes);
-    let lines: Vec<&str> = text
-        .lines()
-        .map(|l| l.trim_end_matches('\r'))
-        .filter(|l| !l.trim().is_empty())
-        .take(SAMPLE_LINES)
-        .collect();
-
-    let mut best: Option<(usize, f64)> = None;
-    for (index, config) in candidates.iter().enumerate() {
-        let s = score(config, &text, &lines);
-        if s > 0.3 && best.is_none_or(|(_, b)| s > b) {
-            best = Some((index, s));
-        }
-    }
-    Ok(best.map(|(index, _)| index))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parser::FormatKind;
 
     fn regex(pattern: &str, multiline: bool) -> ParserConfig {
         ParserConfig {
@@ -165,8 +82,8 @@ mod tests {
         assert_eq!(detect("nothing recognizable\nat all\n"), None);
     }
 
-    /// Les exemples de `samples/` sont attribués au bon format intégré (motifs copiés de
-    /// `src/lib/presets.ts`, dans le même ordre), sans confusion entre eux.
+    /// Les exemples de `samples/` sont attribués au bon format intégré (motifs de
+    /// `profiles.rs`, dans le même ordre), sans confusion entre eux.
     #[test]
     fn detects_dotnet_samples_among_builtin_formats() {
         let candidates = [
@@ -225,50 +142,12 @@ mod tests {
         assert_eq!(detect_format(&bsd, &candidates).unwrap(), Some(1));
     }
 
-    /// Profils intégrés lus dans `src/lib/presets.ts`, dans leur ordre : (id, configuration).
-    /// Seuls le format, le motif et le mode multi-lignes comptent pour la détection.
+    /// Profils intégrés, dans leur ordre : (id, configuration).
     fn builtin_profiles() -> Vec<(String, ParserConfig)> {
-        let presets = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/presets.ts"),
-        )
-        .unwrap();
-        let start = presets.find("export const BUILTIN_PROFILES").unwrap();
-        let end = presets.find("export const DEFAULT_RULES").unwrap();
-        let id = Regex::new(r"id: (?:'([^']+)'|RAW_PROFILE_ID)").unwrap();
-        let format = Regex::new(r"format: '(\w+)'").unwrap();
-        let pattern = Regex::new(r"pattern: String\.raw`([^`]*)`").unwrap();
-        presets[start..end]
-            .split("profile({")
-            .skip(1)
-            .map(|block| {
-                let name = id.captures(block).unwrap();
-                let name = name.get(1).map_or("raw", |m| m.as_str()).to_owned();
-                let kind = format
-                    .captures(block)
-                    .map_or("regex", |c| c.get(1).unwrap().as_str());
-                let config = ParserConfig {
-                    format: serde_json::from_value(serde_json::Value::String(kind.into())).unwrap(),
-                    pattern: pattern
-                        .captures(block)
-                        .map(|c| c[1].to_owned())
-                        .unwrap_or_default(),
-                    multiline: block.contains("multiline: true"),
-                    ..Default::default()
-                };
-                (name, config)
-            })
+        crate::profiles::builtin_profiles()
+            .into_iter()
+            .map(|p| (p.id, p.parser))
             .collect()
-    }
-
-    #[test]
-    fn builtin_patterns_compile_in_the_engine() {
-        let profiles = builtin_profiles();
-        assert!(profiles.len() > 20, "{}", profiles.len());
-        for (name, config) in &profiles {
-            if !config.pattern.is_empty() {
-                assert!(Regex::new(&config.pattern).is_ok(), "{name}");
-            }
-        }
     }
 
     /// Chaque exemple de `samples/` est attribué au bon format intégré, avec tous les

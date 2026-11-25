@@ -82,9 +82,16 @@ jobs:
           LINUX: ${{ inputs.linux }}
           DOCKER: ${{ inputs.docker }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLICATION_LOCALE: ${{ vars.PUBLICATION_LOCALE }}
         run: |
           if [ "$EVENT" = push ]; then
             tag=$RELEASE_TAG WINDOWS=true MACOS=false LINUX=false DOCKER=false
+            # Installateurs compilés sur un poste (`npm run publication -- --release`,
+            # README.md) : rien à construire ici ; une exécution manuelle reste possible.
+            if [ "$PUBLICATION_LOCALE" = true ]; then
+              WINDOWS=false
+              echo "Variable PUBLICATION_LOCALE : pas de compilation automatique."
+            fi
           else
             tag=$(echo "$INPUT_TAG" | xargs)
             if [ -n "$tag" ] && ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null; then
@@ -134,6 +141,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.tag }}
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
 
       - name: Dépendances système (Linux)
         if: matrix.platform == 'ubuntu-22.04'
@@ -207,6 +217,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.tag }}
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -261,6 +274,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.tag }}
+          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         if: needs.plan.outputs.publish == 'true'
