@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isUrlPath, normalizeUrl, splitCredentials, urlHost, urlName } from './url';
+import {
+  isUrlPath,
+  normalizeUrl,
+  sendsCredentialsInClear,
+  splitCredentials,
+  urlHost,
+  urlName,
+} from './url';
 
 describe('url', () => {
   it('reconnaît les URL', () => {
@@ -46,5 +53,22 @@ describe('url', () => {
       user: null,
       password: null,
     });
+  });
+
+  it('repère une authentification qui partirait en clair', () => {
+    expect(sendsCredentialsInClear('http://bamboo.exemple.fr/download/app.log')).toBe(true);
+    expect(sendsCredentialsInClear('HTTP://10.0.0.12:8085/x.log')).toBe(true);
+    expect(sendsCredentialsInClear('http://[2001:db8::1]/x.log')).toBe(true);
+    // Chiffré, ou vers cette machine : rien ne passe en clair sur le réseau.
+    expect(sendsCredentialsInClear('https://bamboo.exemple.fr/download/app.log')).toBe(false);
+    expect(sendsCredentialsInClear('http://localhost:8080/app.log')).toBe(false);
+    expect(sendsCredentialsInClear('http://LocalHost/app.log')).toBe(false);
+    expect(sendsCredentialsInClear('http://logs.localhost/app.log')).toBe(false);
+    expect(sendsCredentialsInClear('http://127.0.0.1:5000/logs')).toBe(false);
+    expect(sendsCredentialsInClear('http://127.1/logs')).toBe(false);
+    expect(sendsCredentialsInClear('http://[::1]:5000/logs')).toBe(false);
+    // Nom qui ressemble à une adresse locale sans en être une.
+    expect(sendsCredentialsInClear('http://127.0.0.1.exemple.fr/x.log')).toBe(true);
+    expect(sendsCredentialsInClear('http://localhost.exemple.fr/x.log')).toBe(true);
   });
 });

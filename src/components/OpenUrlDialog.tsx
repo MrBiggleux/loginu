@@ -1,9 +1,9 @@
-import { Globe, KeyRound, Link, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { Globe, KeyRound, Link, ShieldCheck, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { backend } from '../lib/backend';
 import type { UrlAuth, UrlAuthKind } from '../lib/types';
-import { normalizeUrl, splitCredentials, urlHost } from '../lib/url';
+import { normalizeUrl, sendsCredentialsInClear, splitCredentials, urlHost } from '../lib/url';
 import { useOpenUrl } from '../store/openUrl';
 import { useRecent } from '../store/recent';
 import { tabTitle, useActiveTab, useViews } from '../store/views';
@@ -46,6 +46,8 @@ export function OpenUrlDialog() {
 
   const typed = kind === 'bearer' ? !!token.trim() : kind === 'basic' ? !!user.trim() : false;
   const willForget = !!saved && kind === 'none';
+  // Authentification saisie ou enregistrée, envoyée vers une adresse non chiffrée.
+  const inClear = !!url && kind !== 'none' && sendsCredentialsInClear(url);
 
   const onText = (value: string) => {
     // Identifiants collés dans l'adresse : déplacés vers le trousseau, jamais gardés dedans.
@@ -218,6 +220,12 @@ export function OpenUrlDialog() {
                 />
               </label>
             </div>
+          )}
+          {inClear && (
+            <p className="open-url-warning" role="alert">
+              <TriangleAlert size={14} aria-hidden />
+              <span>{t('openUrl.inClear', { host })}</span>
+            </p>
           )}
           <p className="note">
             {moved && kind === 'basic'
