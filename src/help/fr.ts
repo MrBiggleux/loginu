@@ -49,7 +49,7 @@ export const fr: HelpContent = {
           items: [
             '**Ouvrir** : bouton « Ouvrir » ({mod} + O), ou glisser-déposer des fichiers sur la fenêtre. Le format de chaque fichier est détecté automatiquement.',
             '**Suivre un dossier** : ses fichiers actuels et futurs (rotation, nouveau fichier par jour) sont ajoutés à la vue, selon un motif (`*.log;*.txt`).',
-            '**Ouvrir une URL** ({mod} + L, ou le globe de la barre de titre) : un log servi en HTTP(S) est téléchargé, son format détecté, puis il est suivi comme un fichier (relu toutes les 5 s ; seule la fin est redemandée quand le serveur accepte les requêtes `Range`). Serveur qui demande de se connecter (Bamboo, Jenkins, GitLab…) : section « Authentification » de la fenêtre, jeton personnel ou identifiant et mot de passe, gardés dans le trousseau du système pour cet hôte.',
+            '**Ouvrir une URL** ({mod} + L, ou le globe de la barre de titre) : un log servi en HTTP(S) est téléchargé, son format détecté, puis il est suivi comme un fichier (relu toutes les 5 s ; seule la fin est redemandée quand le serveur accepte les requêtes `Range`, sinon le document est relu moins souvent, selon sa taille et tant qu’il ne change pas). Serveur qui demande de se connecter (Bamboo, Jenkins, GitLab…) : section « Authentification » de la fenêtre, jeton personnel ou identifiant et mot de passe, gardés dans le trousseau du système pour cet hôte.',
             '**Fusionner** : plusieurs fichiers ouverts ensemble forment une seule vue, triée par heure. Idéal pour suivre une requête d’un service à l’autre. La colonne « Source » indique d’où vient chaque ligne.',
             '**Onglets** : une vue par onglet ; clic droit pour les renommer, les regrouper ou les colorer.',
           ],
