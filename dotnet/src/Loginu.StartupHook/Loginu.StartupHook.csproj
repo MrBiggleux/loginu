@@ -17,7 +17,7 @@
       Version de .NET Core 3.0 : le hook se lie à une version égale ou plus récente, jamais
       plus ancienne.
     -->
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="4.6.0" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="4.7.1" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>
