@@ -300,7 +300,7 @@ les installateurs sur ce poste et prépare le dossier attendu par le site du Bes
 
 ```sh
 npm run publication                                  # version de package.json
-npm run publication -- --version 0.5.0-beta.1        # préversion (package.json inchangé)
+npm run publication -- --version 0.5.0-beta.1        # préversion
 npm run publication -- --release                     # + release GitHub, puis le site se republie
 npm run publication -- --sortie ../bestiaire/public/telechargements/loginu
 npm run publication -- --notes-seules
@@ -313,6 +313,12 @@ npm run publication -- --notes-seules
 - **Notes** : section de la version dans `CHANGELOG.md` s'il existe, sinon commits
   (Conventional Commits) depuis le tag précédent, rangés comme le changelog des autres
   applications (✨ Nouveautés, 🐛 Corrections…).
+- **Version** : `--version` est écrite le temps de la compilation dans `package.json` et
+  `Cargo.toml` (version vue par l'interface et par le moteur), puis ces fichiers sont remis en
+  l'état, même après une erreur ou un Ctrl+C.
+- **Signatures** : avec la clé privée des mises à jour (`TAURI_SIGNING_PRIVATE_KEY_PATH`, son
+  chemin, ou `TAURI_SIGNING_PRIVATE_KEY`, son contenu, et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`),
+  chaque installateur reçoit son `.sig`, publié à côté ; sans clé, simple avertissement.
 - **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
   puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
   (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.

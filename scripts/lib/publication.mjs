@@ -92,6 +92,34 @@ export function estInstallateur(nom) {
   return /(-setup\.exe|\.msi|\.dmg|\.AppImage|\.deb|\.rpm|-portable\.zip)$/i.test(nom);
 }
 
+/**
+ * Fichiers du programme de mise à jour de Tauri (`bundle.createUpdaterArtifacts`) : signature
+ * d'un installateur (`<installateur>.sig`) et archive macOS `*.app.tar.gz` avec sa signature.
+ */
+export function estArtefactMiseAJour(nom) {
+  return /(\.sig|\.app\.tar\.gz)$/i.test(nom);
+}
+
+/**
+ * Nom publié d'une archive macOS de mise à jour : Tauri l'écrit sans version ni architecture
+ * (`Kagiryu.app.tar.gz`), le site les lit dans le nom (`Kagiryu_1.2.0_aarch64.app.tar.gz`).
+ * Les autres fichiers gardent leur nom.
+ */
+export function nomMiseAJour(nom, version, architecture) {
+  const trouve = /^(.*?)\.app\.tar\.gz(\.sig)?$/i.exec(nom);
+  if (!trouve || porteLaVersion(nom, version)) return nom;
+  return `${trouve[1]}_${version}_${architecture}.app.tar.gz${trouve[2] ?? ''}`;
+}
+
+/** Architecture des noms de Tauri pour une cible (`--target`) ou, sans cible, ce poste. */
+export function architectureTauri(cible, archDuPoste) {
+  if (cible) {
+    if (cible.startsWith('universal')) return 'universal';
+    return cible.startsWith('aarch64') ? 'aarch64' : 'x64';
+  }
+  return archDuPoste === 'arm64' ? 'aarch64' : 'x64';
+}
+
 /** Texte des réglages avec ses `{clé}` remplacées (`v{version}` → `v1.2.0`). */
 export function gabarit(texte, valeurs) {
   return texte.replace(/\{(\w+)\}/g, (tout, cle) => (cle in valeurs ? valeurs[cle] : tout));
@@ -164,4 +192,88 @@ export function fusionnerHistorique(base, ajouts) {
   for (const entree of [...(Array.isArray(base) ? base : []), ...ajouts])
     if (entree && MOTIF_VERSION.test(entree.version ?? '')) parVersion.set(entree.version, entree);
   return [...parVersion.values()].sort((a, b) => comparerVersions(b.version, a.version));
+}
+
+/**
+ * `package.json` avec sa version remplacée (première clé `"version"`, celle du paquet), mise
+ * en forme gardée. `null` sans version.
+ */
+export function versionDuPaquet(texte, version) {
+  const motif = /^(\s*"version"\s*:\s*")[^"]*(")/m;
+  return motif.test(texte) ? texte.replace(motif, `$1${version}$2`) : null;
+}
+
+/**
+ * `Cargo.toml` avec la version de `[package]` ou de `[workspace.package]` remplacée
+ * (commentaire de fin de ligne gardé, `version.workspace = true` laissé tel quel). `null`
+ * s'il n'en a pas.
+ */
+export function versionDeCargo(texte, version) {
+  let section = '';
+  let change = false;
+  const lignes = texte.split('\n').map((ligne) => {
+    const titre = /^\s*\[([^\]]+)\]\s*(?:#.*)?$/.exec(ligne);
+    if (titre) section = titre[1].trim();
+    if (change || (section !== 'package' && section !== 'workspace.package')) return ligne;
+    const trouve = /^(\s*version\s*=\s*")[^"]*(".*)$/.exec(ligne);
+    if (!trouve) return ligne;
+    change = true;
+    return `${trouve[1]}${version}${trouve[2]}`;
+  });
+  return change ? lignes.join('\n') : null;
+}
+
+/**
+ * Clé privée des mises à jour (minisign, `tauri signer generate`) fournie par l'environnement,
+ * comme pour `tauri signer sign` : son contenu (`TAURI_SIGNING_PRIVATE_KEY`) ou son chemin
+ * (`TAURI_SIGNING_PRIVATE_KEY_PATH`). Le mot de passe passe par
+ * `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+ */
+export function cleDeSignature(env) {
+  return Boolean(
+    env.TAURI_SIGNING_PRIVATE_KEY?.trim() || env.TAURI_SIGNING_PRIVATE_KEY_PATH?.trim(),
+  );
+}
+
+/** Signature minisign d'un installateur, publiée à côté de lui (`App_0.2.0_x64-setup.exe.sig`). */
+export const nomSignature = (nom) => `${nom}.sig`;
+
+const CLE_PRIVEE =
+  'TAURI_SIGNING_PRIVATE_KEY_PATH (chemin de la clé) ou TAURI_SIGNING_PRIVATE_KEY (contenu)';
+
+/**
+ * Signature des mises à jour : que faire selon la clé privée (`clePrivee` : fournie ou non),
+ * le réglage `signature` (`exigee`, sauf `--sans-signature`) et la clé publique compilée dans
+ * l'application (variable nommée par le réglage `clePublique`). `erreur` : une application qui
+ * exige des signatures serait publiée sans elles.
+ */
+export function signatureDesMisesAJour({ clePrivee, exigee = false, nomClePublique, clePublique }) {
+  if (!clePrivee) {
+    if (nomClePublique && clePublique)
+      return {
+        signer: false,
+        erreur:
+          `${nomClePublique} est définie mais pas la clé privée (${CLE_PRIVEE}) : l'application` +
+          ' exigerait des signatures que cette version ne publierait pas.',
+      };
+    if (exigee)
+      return {
+        signer: false,
+        erreur:
+          `Clé de signature des mises à jour absente : ${CLE_PRIVEE} ;` +
+          ' --sans-signature pour publier sans.',
+      };
+    return {
+      signer: false,
+      avertissement: 'pas de clé de signature, installateurs non signés.',
+    };
+  }
+  if (nomClePublique && !clePublique)
+    return {
+      signer: true,
+      avertissement:
+        `${nomClePublique} vide : installateurs signés, mais la clé publique n'est pas compilée` +
+        ' (mises à jour vérifiées par leur empreinte seule).',
+    };
+  return { signer: true };
 }
