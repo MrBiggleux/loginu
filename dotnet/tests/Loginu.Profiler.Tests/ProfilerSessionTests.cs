@@ -26,7 +26,7 @@ public class ProfilerSessionTests
 
         Assert.True(session.Samples > 0);
         var frames = sink.Lines
-            .Select(l => JsonDocument.Parse(l).RootElement.GetProperty("frames").GetString()!)
+            .Select(l => JsonElement.Parse(l).GetProperty("frames").GetString()!)
             .ToList();
         Assert.Contains(frames, f => f.Contains($"{nameof(ProfilerSessionTests)}.{nameof(Spin)}", StringComparison.Ordinal));
     }

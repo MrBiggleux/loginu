@@ -45,7 +45,7 @@ public sealed class CompanionCommandsTests : IDisposable
         Assert.Contains("$env:LOGINU_URL = \"http://localhost:5341\"", LoginuEnvironment.Format(variables, "powershell"), StringComparison.Ordinal);
         Assert.Contains("set LOGINU_URL=http://localhost:5341", LoginuEnvironment.Format(variables, "cmd"), StringComparison.Ordinal);
         Assert.Contains("export LOGINU_URL='http://localhost:5341'", LoginuEnvironment.Format(variables, "bash"), StringComparison.Ordinal);
-        var json = JsonDocument.Parse(LoginuEnvironment.Format(variables, "json")).RootElement;
+        var json = JsonElement.Parse(LoginuEnvironment.Format(variables, "json"));
         Assert.Equal(@"C:\Loginu\hook\Loginu.StartupHook.dll", json.GetProperty("DOTNET_STARTUP_HOOKS").GetString());
         var launch = LoginuEnvironment.Format(variables, "launchSettings");
         Assert.StartsWith("\"environmentVariables\": {", launch, StringComparison.Ordinal);
@@ -61,7 +61,7 @@ public sealed class CompanionCommandsTests : IDisposable
         forwarder.Add("   at Acme.Program.Main()", "stderr");
         forwarder.Add("", "stdout");
 
-        var events = forwarder.Take(all: true).Select(l => JsonDocument.Parse(l).RootElement).ToList();
+        var events = forwarder.Take(all: true).Select(l => JsonElement.Parse(l)).ToList();
         Assert.Equal(2, events.Count);
         Assert.Equal("INFO", events[0].GetProperty("level").GetString());
         Assert.Equal("Microsoft.Hosting.Lifetime[14]", events[0].GetProperty("logger").GetString());

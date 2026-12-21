@@ -18,7 +18,7 @@ public class StackAggregatorTests
         aggregator.Add(new Sample(T0, 2, load, 1));
         aggregator.Add(new Sample(T0.AddMilliseconds(150), 1, load, 1));
 
-        var lines = aggregator.Drain().Select(l => JsonDocument.Parse(l).RootElement).ToList();
+        var lines = aggregator.Drain().Select(l => JsonElement.Parse(l)).ToList();
         Assert.Equal(3, lines.Count);
         var first = lines[0];
         Assert.Equal("2026-10-19T07:41:02.000Z", first.GetProperty("timestamp").GetString());

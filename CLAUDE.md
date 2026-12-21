@@ -83,7 +83,7 @@ See docs/ARCHITECTURE.md.
   - Code comments are in French so far: follow the language of the surrounding file. A few
     "React tip" comments (« astuce React : … ») are welcome (the author is learning React).
 - PR titles / commits in Conventional Commits (release-please), in English; the PR title is
-  checked by `pr-title.yml` (`pull_request_target`, never checks out the pull request's code).
+  checked by `pr-title.yml` (`pull_request`: GitHub blocks `pull_request_target` on public repositories).
 - Public repository, maintained by its author alone (CONTRIBUTING.md: outside pull requests
   are not merged; SECURITY.md: private vulnerability reports). License GPL-3.0-or-later
   (versions up to 0.4.0 were MIT); `dotnet/` (libraries running inside the user's applications)

@@ -63,16 +63,16 @@ public sealed class SqlRunnerTests
     [Fact]
     public async Task Signale_les_erreurs_en_json()
     {
-        var unknown = JsonDocument.Parse(await SqlRunner.RunAsync(new SqlRequest { Provider = "mysql", ConnectionString = "x" })).RootElement;
+        var unknown = JsonElement.Parse(await SqlRunner.RunAsync(new SqlRequest { Provider = "mysql", ConnectionString = "x" }));
         Assert.Contains("mysql", unknown.GetProperty("error").GetString(), StringComparison.Ordinal);
 
         // Serveur injoignable : l'erreur du pilote, sans exception.
-        var unreachable = JsonDocument.Parse(await SqlRunner.RunAsync(new SqlRequest
+        var unreachable = JsonElement.Parse(await SqlRunner.RunAsync(new SqlRequest
         {
             Provider = "postgres",
             ConnectionString = "Host=127.0.0.1;Port=1;Username=x;Timeout=2",
             Sql = "SELECT 1",
-        })).RootElement;
+        }));
         Assert.False(string.IsNullOrEmpty(unreachable.GetProperty("error").GetString()));
     }
 }
