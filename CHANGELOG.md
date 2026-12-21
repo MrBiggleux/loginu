@@ -3,126 +3,126 @@
 ## [0.4.0](https://github.com/MrBiggleux/loginu/compare/v0.3.0...v0.4.0) (2026-11-25)
 
 
-### ✨ Nouveautés
+### ✨ New features
 
-* **url:** authentification par hôte des logs ouverts par URL ([5221a8f](https://github.com/MrBiggleux/loginu/commit/5221a8fae73ca1efc1d3a8e0caba708f1793b9c5))
-* **ia:** fournisseur « compatible OpenAI » repris de Kodama ([971e047](https://github.com/MrBiggleux/loginu/commit/971e047de0244be4823c5ec81437bb3708f27c2b))
-* logs par URL, kit du Bestiaire, dépendances à jour et CI à la main ([#78](https://github.com/MrBiggleux/loginu/issues/78)) ([4715f27](https://github.com/MrBiggleux/loginu/commit/4715f27dd1759efeac7c95205b0ae36203e07ee8))
-* menus contextuels du panneau Sources, bouton Panneaux et connexion à Copilot par code ([#70](https://github.com/MrBiggleux/loginu/issues/70)) ([b15aed1](https://github.com/MrBiggleux/loginu/commit/b15aed1d7c593f902f7ffec8d070348af3cbc130))
-* ouvrir et suivre des logs par URL ([6c441f3](https://github.com/MrBiggleux/loginu/commit/6c441f36a762dc754295abcf0166339ca96c79bf))
-* **publication:** publier une version soi-même pour le site du Bestiaire ([3200e6d](https://github.com/MrBiggleux/loginu/commit/3200e6da294e1311552762536c0117f38540a995))
-
-
-### 🐛 Corrections
-
-* **panneaux:** message d'un panneau vide visible même réduit ([4d980dc](https://github.com/MrBiggleux/loginu/commit/4d980dcd6b7b2d5f0714f6367d3bc1519ca3069e))
-* **ia:** ne jamais vérifier une clé « compatible » chez un autre fournisseur ([d1cbe0a](https://github.com/MrBiggleux/loginu/commit/d1cbe0a037147ff6ec32368e930df5119488b392))
+* **url:** per-host authentication for logs opened by URL ([5221a8f](https://github.com/MrBiggleux/loginu-archive/commit/5221a8fae73ca1efc1d3a8e0caba708f1793b9c5))
+* **ai:** “OpenAI-compatible” provider taken from Kodama ([971e047](https://github.com/MrBiggleux/loginu-archive/commit/971e047de0244be4823c5ec81437bb3708f27c2b))
+* logs by URL, Bestiaire kit, up-to-date dependencies and manual CI ([#78](https://github.com/MrBiggleux/loginu-archive/issues/78)) ([4715f27](https://github.com/MrBiggleux/loginu-archive/commit/4715f27dd1759efeac7c95205b0ae36203e07ee8))
+* context menus of the Sources panel, Panels button and Copilot sign-in with a device code ([#70](https://github.com/MrBiggleux/loginu-archive/issues/70)) ([b15aed1](https://github.com/MrBiggleux/loginu-archive/commit/b15aed1d7c593f902f7ffec8d070348af3cbc130))
+* open and follow logs by URL ([6c441f3](https://github.com/MrBiggleux/loginu-archive/commit/6c441f36a762dc754295abcf0166339ca96c79bf))
+* **publication:** publish a version yourself for the Bestiaire site ([3200e6d](https://github.com/MrBiggleux/loginu-archive/commit/3200e6da294e1311552762536c0117f38540a995))
 
 
-### ♻️ Refonte du code
+### 🐛 Fixes
 
-* **ia:** couche IA reprise du kit du Bestiaire (bestiaire-ai, @bestiaire/ai) ([5b783b6](https://github.com/MrBiggleux/loginu/commit/5b783b6ad6070872bad7ef0e31c95825a9fbdc81))
-* **core:** décodeur par octets, détection sur des octets et profils intégrés côté moteur ([0239938](https://github.com/MrBiggleux/loginu/commit/023993800e5efd0c0d800319f3760a1ef6a3a696))
-* kit du Bestiaire fusionné avec la lecture des logs par URL ([f414b57](https://github.com/MrBiggleux/loginu/commit/f414b579c7ab3d32890115f6b8c7d40040548718))
-* **ingest:** réception des logs reprise du kit (bestiaire-logingest) ([0cbf3e2](https://github.com/MrBiggleux/loginu/commit/0cbf3e299ca774d308f034d6a43fba584bc2e907))
+* **panels:** empty panel message stays visible even in a small panel ([4d980dc](https://github.com/MrBiggleux/loginu-archive/commit/4d980dcd6b7b2d5f0714f6367d3bc1519ca3069e))
+* **ai:** never check an “OpenAI-compatible” key with another provider ([d1cbe0a](https://github.com/MrBiggleux/loginu-archive/commit/d1cbe0a037147ff6ec32368e930df5119488b392))
 
 
-### 📦 Build et dépendances
+### ♻️ Refactoring
 
-* Bump Microsoft.Data.SqlClient and 5 others ([9054c34](https://github.com/MrBiggleux/loginu/commit/9054c345f68527447ad33d95321eb3c57da52d92))
-* Bump the cargo group across 1 directory with 4 updates ([4962776](https://github.com/MrBiggleux/loginu/commit/4962776aa8410d148e575debc5676bfa9bc33b59))
-* Bump the npm group across 1 directory with 9 updates ([95c255e](https://github.com/MrBiggleux/loginu/commit/95c255e82a4e3600dae79274b347c004ea6f35b8))
-* **kit:** moteur d'analyse et rendu des logs repris du kit du Bestiaire ([6e6cf01](https://github.com/MrBiggleux/loginu/commit/6e6cf013eb64b98d17d0d8de2e59616871ae3b55))
-* **dotnet:** version des compagnons .NET tenue par release-please ([#67](https://github.com/MrBiggleux/loginu/issues/67)) ([e8db2d4](https://github.com/MrBiggleux/loginu/commit/e8db2d4ad7734fae3c7a6adb07c29502162c23b3))
+* **ai:** AI layer taken from the Bestiaire kit (bestiaire-ai, @bestiaire/ai) ([5b783b6](https://github.com/MrBiggleux/loginu-archive/commit/5b783b6ad6070872bad7ef0e31c95825a9fbdc81))
+* **core:** byte decoder, detection on bytes and built-in profiles in the engine ([0239938](https://github.com/MrBiggleux/loginu-archive/commit/023993800e5efd0c0d800319f3760a1ef6a3a696))
+* Bestiaire kit merged with reading logs by URL ([f414b57](https://github.com/MrBiggleux/loginu-archive/commit/f414b579c7ab3d32890115f6b8c7d40040548718))
+* **ingest:** log reception taken from the kit (bestiaire-logingest) ([0cbf3e2](https://github.com/MrBiggleux/loginu-archive/commit/0cbf3e299ca774d308f034d6a43fba584bc2e907))
+
+
+### 📦 Build and dependencies
+
+* Bump Microsoft.Data.SqlClient and 5 others ([9054c34](https://github.com/MrBiggleux/loginu-archive/commit/9054c345f68527447ad33d95321eb3c57da52d92))
+* Bump the cargo group across 1 directory with 4 updates ([4962776](https://github.com/MrBiggleux/loginu-archive/commit/4962776aa8410d148e575debc5676bfa9bc33b59))
+* Bump the npm group across 1 directory with 9 updates ([95c255e](https://github.com/MrBiggleux/loginu-archive/commit/95c255e82a4e3600dae79274b347c004ea6f35b8))
+* **kit:** log parsing engine and rendering taken from the Bestiaire kit ([6e6cf01](https://github.com/MrBiggleux/loginu-archive/commit/6e6cf013eb64b98d17d0d8de2e59616871ae3b55))
+* **dotnet:** .NET companions' version maintained by release-please ([#67](https://github.com/MrBiggleux/loginu-archive/issues/67)) ([e8db2d4](https://github.com/MrBiggleux/loginu-archive/commit/e8db2d4ad7734fae3c7a6adb07c29502162c23b3))
 
 ## [0.3.0](https://github.com/MrBiggleux/loginu/compare/v0.2.0...v0.3.0) (2026-10-25)
 
 
 ### ⚠ BREAKING CHANGES
 
-* l'image Docker devient ghcr.io/mrbiggleux/loginu-server et les binaires loginu-server / loginu-dotnet ; les paquets .NET s'appellent Loginu.* (namespaces et types renommés : AddLoggy → AddLoginu, LoggySqlOptions → LoginuSqlOptions).
+* the Docker image becomes ghcr.io/mrbiggleux/loginu-server and the binaries loginu-server / loginu-dotnet; the .NET packages are named Loginu.* (namespaces and types renamed: AddLoggy → AddLoginu, LoggySqlOptions → LoginuSqlOptions).
 
-### ✨ Nouveautés
+### ✨ New features
 
-* aides IA, thèmes à contraste élevé, accent sarcelle et nom Loginu partout ([#61](https://github.com/MrBiggleux/loginu/issues/61)) ([5f0748d](https://github.com/MrBiggleux/loginu/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
-* **ia:** historique des analyses dans un panneau dédié ([5f0748d](https://github.com/MrBiggleux/loginu/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
-* icône Loginu sur fond sarcelle, CI allégée (sans macOS Intel) ([#58](https://github.com/MrBiggleux/loginu/issues/58)) ([dc87baf](https://github.com/MrBiggleux/loginu/commit/dc87bafd4e17a98c93a1bd89767df1e65401b4c7))
+* AI helpers, high contrast themes, teal accent and the Loginu name everywhere ([#61](https://github.com/MrBiggleux/loginu-archive/issues/61)) ([5f0748d](https://github.com/MrBiggleux/loginu-archive/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
+* **ai:** history of analyses in a panel of its own ([5f0748d](https://github.com/MrBiggleux/loginu-archive/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
+* Loginu icon on a teal background, lighter CI (no Intel macOS) ([#58](https://github.com/MrBiggleux/loginu-archive/issues/58)) ([dc87baf](https://github.com/MrBiggleux/loginu-archive/commit/dc87bafd4e17a98c93a1bd89767df1e65401b4c7))
 
 ## [0.2.0](https://github.com/MrBiggleux/loggy/compare/v0.1.0...v0.2.0) (2026-10-20)
 
 
-### ✨ Nouveautés
+### ✨ New features
 
-* accueil au démarrage avec espaces de travail et fichiers récents ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* aide intégrée, prise en main et guides d'intégration ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* annulation des ouvertures longues ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* assistant « Application .NET » — requêtes EF Core et EF6, console et profil d'une application sans modifier son code ([6dc24d8](https://github.com/MrBiggleux/loggy/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
-* avancement des ouvertures longues (barre de progression) ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* chronologie au-dessus de la grille des logs ([#22](https://github.com/MrBiggleux/loggy/issues/22)) ([61d4a4a](https://github.com/MrBiggleux/loggy/commit/61d4a4af2373b45ae924e10933a96ea11bf4c208))
-* colonnes de corrélation choisies d'un clic ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* coloration syntaxique du panneau Détail (JSON, piles d'appels, exceptions, valeurs) ([6dc24d8](https://github.com/MrBiggleux/loggy/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
-* espaces de travail, session restaurée et éléments récents ([#4](https://github.com/MrBiggleux/loggy/issues/4)) ([40f7ac3](https://github.com/MrBiggleux/loggy/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
-* export de la vue filtrée et copie de plusieurs lignes ([#8](https://github.com/MrBiggleux/loggy/issues/8)) ([40f7ac3](https://github.com/MrBiggleux/loggy/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
-* favoris parmi les fichiers, dossiers et espaces de travail récents ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* format ERRORLOG de SQL Server et lecture des fichiers UTF-16 ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* format journalctl -o export ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* format journalctl -o json-pretty et objets JSON indentés sur plusieurs lignes ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* format journalctl -o short-iso et rsyslog à date ISO ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* format journald (journalctl -o json) ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* format Syslog RFC 5424 ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* formats Docker, Kubernetes CRI, logfmt, GELF et journaux de serveurs ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* formats log4net et console ASP.NET Core ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* groupes d'onglets et regroupement des entrées par colonne ([#20](https://github.com/MrBiggleux/loggy/issues/20)) ([f1abdf1](https://github.com/MrBiggleux/loggy/commit/f1abdf13a6d940725842171780222663a46ac828))
-* import des profils CPU (speedscope, Chrome trace, cpuprofile) ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
-* infobulle avec le chemin complet des éléments récents ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* lecture des fichiers en Windows-1252 ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* lignes Docker coupées au-delà de 16 Ko recollées ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* loggy-dotnet run, env et ef6 install, compagnon livré avec l'application ([6dc24d8](https://github.com/MrBiggleux/loggy/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
-* menu contextuel sur les en-têtes de colonnes de la grille ([4452189](https://github.com/MrBiggleux/loggy/commit/44521892108b835bc9800394b3630b5a1bc414b6))
-* mode focus de la liste des évènements ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* niveaux harmonisés pour tous les formats ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* panneau Détail adaptatif, séparateur réglable ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* panneau Profil, flame graph des traces et statistiques par endpoint ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
-* panneau Trace, cascade d'une requête ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* panneaux superposés dans une même zone d'ancrage ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* profileur CPU .NET en direct (compagnon loggy-dotnet) ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
-* réception de logs par HTTP et UDP, et format JSON (une ligne par évènement) ([#1](https://github.com/MrBiggleux/loggy/issues/1)) ([40f7ac3](https://github.com/MrBiggleux/loggy/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
-* réception OpenTelemetry (OTLP/HTTP) des traces et des logs ([41a8330](https://github.com/MrBiggleux/loggy/commit/41a8330ba8390474e60ac4e143b7c50fa8fea2b2))
-* réception syslog réseau en UDP et en TCP ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* requêtes SQL d'Entity Framework (EF Core et EF6) dans Loggy ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
-* serveur Loggy avec interface web, en HTTP ou HTTPS ([#24](https://github.com/MrBiggleux/loggy/issues/24)) ([40f7ac3](https://github.com/MrBiggleux/loggy/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
-* spans OpenTelemetry dans la grille (durée, règles, ordre) ([41a8330](https://github.com/MrBiggleux/loggy/commit/41a8330ba8390474e60ac4e143b7c50fa8fea2b2))
-* suivre un identifiant de corrélation à travers les sources ([#3](https://github.com/MrBiggleux/loggy/issues/3)) ([40f7ac3](https://github.com/MrBiggleux/loggy/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
-* thèmes complets (Darcula, IntelliJ, One Dark, Nord, Solarized, GitHub) en clair et en sombre ([6dc24d8](https://github.com/MrBiggleux/loggy/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
-* zone d'ancrage en bas de la fenêtre, sur toute la largeur ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-
-
-### 🐛 Corrections
-
-* démarrage de l'application sur une machine sans toolchain Rust par défaut ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
-* filtre « sources masquées » compact et toujours supprimable ([1d22b96](https://github.com/MrBiggleux/loggy/commit/1d22b9690b8837e6895eff0ecfca65073f5d67a3))
-* le fond des lignes couvre toute la largeur quand la grille est étroite ([40f7ac3](https://github.com/MrBiggleux/loggy/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
-* les deux colonnes de l'accueil ont la même hauteur ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* les entrées des menus contextuels ne débordent plus quand la valeur est longue ([4452189](https://github.com/MrBiggleux/loggy/commit/44521892108b835bc9800394b3630b5a1bc414b6))
-* liste « fait partie de » sur la colonne de corrélation, avec recherche ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* Loggy.Sql sans dépendance NuGet, déployable tel quel sous .NET Framework ([6dc24d8](https://github.com/MrBiggleux/loggy/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
-* navigation dans l'aide sous Windows (WebView2) ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
-* TraceId et SpanId de Serilog CLEF reliés aux traces ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* un groupe de panneaux fusionné reprend toute la largeur de sa zone ([22185ea](https://github.com/MrBiggleux/loggy/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
-* un onglet vide affiche l'accueil en plein écran, sans les panneaux ([5f40059](https://github.com/MrBiggleux/loggy/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
-* une erreur d'affichage n'efface plus toute la fenêtre ([3feca01](https://github.com/MrBiggleux/loggy/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* start page with workspaces and recent files ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* built-in help, getting started and integration guides ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* cancel long openings ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* “.NET application” wizard — EF Core and EF6 queries, console and profile of an application without changing its code ([6dc24d8](https://github.com/MrBiggleux/loginu-archive/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
+* progress of long openings (progress bar) ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* timeline above the log grid ([#22](https://github.com/MrBiggleux/loginu-archive/issues/22)) ([61d4a4a](https://github.com/MrBiggleux/loginu-archive/commit/61d4a4af2373b45ae924e10933a96ea11bf4c208))
+* correlation columns chosen in one click ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* syntax highlighting in the Details panel (JSON, stack traces, exceptions, values) ([6dc24d8](https://github.com/MrBiggleux/loginu-archive/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
+* workspaces, restored session and recent items ([#4](https://github.com/MrBiggleux/loginu-archive/issues/4)) ([40f7ac3](https://github.com/MrBiggleux/loginu-archive/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
+* export of the filtered view and copy of several rows ([#8](https://github.com/MrBiggleux/loginu-archive/issues/8)) ([40f7ac3](https://github.com/MrBiggleux/loginu-archive/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
+* favorites among recent files, folders and workspaces ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* SQL Server ERRORLOG format and reading of UTF-16 files ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* journalctl -o export format ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* journalctl -o json-pretty format and indented JSON objects over several lines ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* journalctl -o short-iso format and rsyslog with ISO dates ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* journald format (journalctl -o json) ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* Syslog RFC 5424 format ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* Docker, Kubernetes CRI, logfmt, GELF and server log formats ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* log4net and ASP.NET Core console formats ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* tab groups and grouping of entries by column ([#20](https://github.com/MrBiggleux/loginu-archive/issues/20)) ([f1abdf1](https://github.com/MrBiggleux/loginu-archive/commit/f1abdf13a6d940725842171780222663a46ac828))
+* import of CPU profiles (speedscope, Chrome trace, cpuprofile) ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* tooltip with the full path of recent items ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* reading of Windows-1252 files ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* Docker lines split beyond 16 KB joined back together ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* loggy-dotnet run, env and ef6 install, companion shipped with the application ([6dc24d8](https://github.com/MrBiggleux/loginu-archive/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
+* context menu on the grid's column headers ([4452189](https://github.com/MrBiggleux/loginu-archive/commit/44521892108b835bc9800394b3630b5a1bc414b6))
+* focus mode of the event list ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* levels harmonized across all formats ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* adaptive Details panel, adjustable splitter ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* Profile panel, flame graph of traces and statistics per endpoint ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* Trace panel, waterfall of a request ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* panels stacked in the same dock zone ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* live .NET CPU profiler (loggy-dotnet companion) ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* log reception over HTTP and UDP, and JSON format (one line per event) ([#1](https://github.com/MrBiggleux/loginu-archive/issues/1)) ([40f7ac3](https://github.com/MrBiggleux/loginu-archive/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
+* OpenTelemetry reception (OTLP/HTTP) of traces and logs ([41a8330](https://github.com/MrBiggleux/loginu-archive/commit/41a8330ba8390474e60ac4e143b7c50fa8fea2b2))
+* network syslog reception over UDP and TCP ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* Entity Framework SQL queries (EF Core and EF6) in Loggy ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* Loggy server with a web interface, over HTTP or HTTPS ([#24](https://github.com/MrBiggleux/loginu-archive/issues/24)) ([40f7ac3](https://github.com/MrBiggleux/loginu-archive/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
+* OpenTelemetry spans in the grid (duration, rules, order) ([41a8330](https://github.com/MrBiggleux/loginu-archive/commit/41a8330ba8390474e60ac4e143b7c50fa8fea2b2))
+* follow a correlation identifier across sources ([#3](https://github.com/MrBiggleux/loginu-archive/issues/3)) ([40f7ac3](https://github.com/MrBiggleux/loginu-archive/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
+* complete themes (Darcula, IntelliJ, One Dark, Nord, Solarized, GitHub) in light and dark ([6dc24d8](https://github.com/MrBiggleux/loginu-archive/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
+* dock zone at the bottom of the window, across the full width ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
 
 
-### 📦 Build et dépendances
+### 🐛 Fixes
 
-* Bump @types/node ([#26](https://github.com/MrBiggleux/loggy/issues/26)) ([80cb5af](https://github.com/MrBiggleux/loggy/commit/80cb5af694b5d88f3d36f154746593594a78b366))
-* Bump the cargo group across 1 directory with 2 updates ([#45](https://github.com/MrBiggleux/loggy/issues/45)) ([ad8acf9](https://github.com/MrBiggleux/loggy/commit/ad8acf942dbb652b180ca1fdfabb57c471da575a))
-* les intégrations Entity Framework gardent EF Core 8 comme version minimale ([444ecf4](https://github.com/MrBiggleux/loggy/commit/444ecf441ee2a0a2ba36b5e900e322553a044a61))
-* TraceEvent 4.0 pour le profileur .NET ([444ecf4](https://github.com/MrBiggleux/loggy/commit/444ecf441ee2a0a2ba36b5e900e322553a044a61))
+* application startup on a machine without a default Rust toolchain ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* compact “hidden sources” filter that can always be removed ([1d22b96](https://github.com/MrBiggleux/loginu-archive/commit/1d22b9690b8837e6895eff0ecfca65073f5d67a3))
+* row backgrounds cover the full width when the grid is narrow ([40f7ac3](https://github.com/MrBiggleux/loginu-archive/commit/40f7ac34c0b4880a1945cbcd2e1abecdd3a2f7aa))
+* both columns of the start page have the same height ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* context menu entries no longer overflow when the value is long ([4452189](https://github.com/MrBiggleux/loginu-archive/commit/44521892108b835bc9800394b3630b5a1bc414b6))
+* “is one of” list on the correlation column, with search ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* Loggy.Sql without NuGet dependencies, deployable as is on .NET Framework ([6dc24d8](https://github.com/MrBiggleux/loginu-archive/commit/6dc24d85fbf20c40f815487637dc95ea20df2794))
+* navigation in the help on Windows (WebView2) ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+* Serilog CLEF TraceId and SpanId linked to traces ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* a merged panel group takes the full width of its zone again ([22185ea](https://github.com/MrBiggleux/loginu-archive/commit/22185eacc91ed998b066394c964c30b5dbb5ddc8))
+* an empty tab shows the start page full screen, without the panels ([5f40059](https://github.com/MrBiggleux/loginu-archive/commit/5f400599df71075a0b61295f457b283ac6ea1cb3))
+* a rendering error no longer blanks the whole window ([3feca01](https://github.com/MrBiggleux/loginu-archive/commit/3feca01963a141262799e2a6499c4a97f19987c7))
+
+
+### 📦 Build and dependencies
+
+* Bump @types/node ([#26](https://github.com/MrBiggleux/loginu-archive/issues/26)) ([80cb5af](https://github.com/MrBiggleux/loginu-archive/commit/80cb5af694b5d88f3d36f154746593594a78b366))
+* Bump the cargo group across 1 directory with 2 updates ([#45](https://github.com/MrBiggleux/loginu-archive/issues/45)) ([ad8acf9](https://github.com/MrBiggleux/loginu-archive/commit/ad8acf942dbb652b180ca1fdfabb57c471da575a))
+* Entity Framework integrations keep EF Core 8 as the minimum version ([444ecf4](https://github.com/MrBiggleux/loginu-archive/commit/444ecf441ee2a0a2ba36b5e900e322553a044a61))
+* TraceEvent 4.0 for the .NET profiler ([444ecf4](https://github.com/MrBiggleux/loginu-archive/commit/444ecf441ee2a0a2ba36b5e900e322553a044a61))
 
 ## 0.1.0 (2026-10-19)
 
 
-### ✨ Nouveautés
+### ✨ New features
 
-* première version de Loggy, lecteur de logs multiplateforme ([#11](https://github.com/MrBiggleux/loggy/issues/11)) ([eff47b7](https://github.com/MrBiggleux/loggy/commit/eff47b7e68e31ef76ad36d5056c5211dcd9815cf))
+* first version of Loggy, a cross-platform log viewer ([#11](https://github.com/MrBiggleux/loginu-archive/issues/11)) ([eff47b7](https://github.com/MrBiggleux/loginu-archive/commit/eff47b7e68e31ef76ad36d5056c5211dcd9815cf))

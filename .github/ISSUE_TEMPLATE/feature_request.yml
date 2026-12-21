@@ -1,21 +1,21 @@
-name: ✨ Fonctionnalité
-description: Proposer une nouvelle fonctionnalité ou une amélioration
-labels: ['type: feature', 'à trier']
+name: ✨ Feature
+description: Suggest a new feature or an improvement
+labels: ['type: feature', 'triage']
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Besoin
-      description: Quel problème cette fonctionnalité résout-elle ? Dans quel contexte ?
+      label: Need
+      description: What problem does this feature solve? In what context?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Solution envisagée
-      description: Comportement attendu, maquette, exemple…
+      label: Proposed solution
+      description: Expected behavior, mockup, example…
   - type: dropdown
     id: area
     attributes:
-      label: Zone
-      options: [Interface, Moteur (lecture / filtres), Formats de log, Intégrations, Autre]
+      label: Area
+      options: [Interface, Engine (reading / filters), Log formats, Integrations, Other]

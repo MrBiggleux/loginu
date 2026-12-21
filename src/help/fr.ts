@@ -347,7 +347,13 @@ export const fr: HelpContent = {
       title: 'Notes de version',
       summary: 'Ce qui a changé dans chaque version de Loginu.',
       keywords: 'nouveautés version changelog mise à jour corrections historique',
-      blocks: [{ type: 'releases' }],
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les notes s’affichent dans la langue de l’interface ; une version pas encore traduite reste en anglais.',
+        },
+        { type: 'releases' },
+      ],
     },
     overview: {
       title: 'Choisir son intégration',
@@ -893,6 +899,7 @@ log { source(s_src); destination(d_loginu); };`,
     isNew: 'Nouveau',
     note: '',
     empty: 'Aucune note de version pour le moment.',
+    untranslated: 'Pas encore traduite : texte d’origine en anglais.',
     sections: {
       '✨': 'Nouveautés',
       '🐛': 'Corrections',

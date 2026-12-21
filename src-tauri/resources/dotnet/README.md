@@ -1,12 +1,13 @@
-# Compagnon .NET livré avec Loginu
+# .NET companion shipped with Loginu
 
-Ce dossier reçoit `loginu-dotnet` publié (profileur, `run`, `env`, `ef6`), avec ses dossiers
-`hook/` (startup hook) et `ef6/` (intercepteur EF6 pour .NET Framework). Il est copié dans les
-ressources de l'application (`dotnet/`), où Loginu le lance par `dotnet loginu-dotnet.dll`.
+This folder receives the published `loginu-dotnet` (profiler, `run`, `env`, `ef6`), with its
+`hook/` (startup hook) and `ef6/` (EF6 interceptor for .NET Framework) folders. It is copied
+into the application's resources (`dotnet/`), where Loginu starts it with
+`dotnet loginu-dotnet.dll`.
 
 ```bash
 npm run dotnet:bundle   # dotnet publish dotnet/src/Loginu.Profiler -o src-tauri/resources/dotnet
 ```
 
-La construction des installateurs (`.github/workflows/release.yml`) le fait avant
-`tauri build`. Seul ce fichier est suivi par git.
+The installer build (`.github/workflows/release.yml`) does this before `tauri build`. Only this
+file is tracked by git.

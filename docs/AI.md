@@ -1,100 +1,97 @@
-# Aides IA
+# AI assistance
 
-Facultatives et **désactivées par défaut** : tant que l'interrupteur de Réglages › IA est
-éteint, aucun bouton lié à l'IA n'apparaît et rien n'est envoyé. La couche des fournisseurs
-(transport, GitHub Copilot CLI, clés, règle du poste, catalogue des modèles, masquage) vient
-du kit du Bestiaire (`bestiaire-ai`, `@bestiaire/ai`, sous-module `vendor/bestiaire`),
-partagée avec Gitsune et Makeneko : une correction se fait dans le dépôt `bestiaire`, puis le
-sous-module est monté. Loginu garde ses consignes, ses commandes, ses réglages et
-l'historique des analyses.
+Optional and **disabled by default**: while the switch in Settings › AI is off, no AI-related
+button appears and nothing is sent. The provider layer (transport, GitHub Copilot CLI, keys,
+machine policy, model catalog, masking) comes from the Bestiaire kit (`bestiaire-ai`,
+`@bestiaire/ai`, submodule `vendor/bestiaire`), shared with Gitsune and Makeneko: a fix goes
+into the `bestiaire` repository, then the submodule is bumped. Loginu keeps its own prompts,
+commands, settings and analysis history.
 
-## Ce que font les aides
+## What the assistants do
 
-| Aide                          | Où                                           | Envoyé                                                                                                  |
-| ----------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Explication d'un évènement    | Panneau Détail, bouton « Expliquer »         | Fichier, format, colonnes non vides, texte complet de l'évènement, les 10 évènements qui le précèdent   |
-| Recherche en langage naturel  | Bouton ✨ de la barre d'outils (⌘K / Ctrl+K) | Description, noms des colonnes et 12 valeurs fréquentes des 12 premières, période de la vue, maintenant |
-| Analyse de la sélection       | Barre de sélection « Analyser », bouton ✨   | Une ligne par évènement sélectionné (heure, niveau, source, message), 400 au plus, question éventuelle  |
-| Analyse des erreurs de la vue | Bouton ✨                                    | Les erreurs et avertissements de la vue filtrée (400 au plus), même forme                               |
+| Assistant                 | Where                              | Sent                                                                                       |
+| ------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| Explain an event          | Details panel, “Explain” button    | File, format, non-empty columns, full text of the event, the 10 events before it           |
+| Natural-language search   | ✨ toolbar button (⌘K / Ctrl+K)    | Description, column names and 12 frequent values of the first 12, period of the view, now  |
+| Analyse the selection     | Selection bar “Analyse”, ✨ button | One line per selected event (time, level, source, message), 400 at most, optional question |
+| Analyse the view's errors | ✨ button                          | The errors and warnings of the filtered view (400 at most), same shape                     |
 
-- **Secrets masqués** (Réglages › IA, activé par défaut) : `redact` de `@bestiaire/ai`
-  (mêmes motifs que `redact` du crate, cas communs testés dans le kit) remplace par
-  `••••••` mots de passe et jetons écrits `clé=valeur` ou en JSON, jetons `Bearer`, JWT,
-  identifiants d'une adresse, clés d'API reconnaissables (Anthropic, OpenAI, GitHub, Slack,
-  AWS, Google), clés privées PEM, et la personne d'une adresse e-mail (le domaine reste).
-- **Filtres vérifiés** (`lib/aiFilters.ts`) : le modèle répond en JSON (colonnes, opérateurs,
-  valeurs, `from` / `to`) ; colonnes inconnues, opérateurs, regex et dates sont vérifiés. Une
-  réponse invalide est renvoyée une fois au modèle avec son erreur. Les filtres proposés
-  s'affichent en puces et ne s'appliquent qu'après « Appliquer » : les niveaux rejoignent les
-  puces de la barre d'outils (groupe `levels`), la période le groupe `time-window`.
-- **Analyse** : au-delà de 400 évènements, le début et la fin de la sélection sont envoyés
-  (`[… N events in between not sent]`). Chaque question ajoute un échange dans le panneau
-  « Analyses IA » ; le modèle reçoit à nouveau les évènements, pas les échanges précédents.
-- **Historique des analyses** : gardé sur le poste (stockage local de l'application, clé
-  `loginu-analyses`), 30 analyses au plus ; les lignes envoyées ne sont gardées que pour les
-  5 plus récentes (nouvelles questions possibles), les autres se relisent seulement. Rien
-  n'est renvoyé au modèle sans nouvelle demande ; la corbeille du panneau supprime une
-  analyse.
-- Les réponses arrivent au fil de l'eau (évènement `loginu://ai`) et s'arrêtent à tout moment
-  (`ai_cancel`). Une explication est gardée pendant la session (revenir sur l'évènement la
-  retrouve).
+- **Masked secrets** (Settings › AI, on by default): `redact` from `@bestiaire/ai` (same
+  patterns as the crate's `redact`, common cases tested in the kit) replaces with `••••••`
+  passwords and tokens written as `key=value` or in JSON, `Bearer` tokens, JWTs, credentials
+  in a URL, recognizable API keys (Anthropic, OpenAI, GitHub, Slack, AWS, Google), PEM
+  private keys, and the local part of an email address (the domain stays).
+- **Checked filters** (`lib/aiFilters.ts`): the model answers in JSON (columns, operators,
+  values, `from` / `to`); unknown columns, operators, regexes and dates are checked. An
+  invalid answer is sent back to the model once with its error. Suggested filters show as
+  chips and only apply after “Apply”: levels join the toolbar chips (`levels` group), the
+  period the `time-window` group.
+- **Analysis**: beyond 400 events, the start and end of the selection are sent
+  (`[… N events in between not sent]`). Each question adds an exchange to the “AI analyses”
+  panel; the model receives the events again, not the previous exchanges.
+- **Analysis history**: kept on the machine (the application's local storage, key
+  `loginu-analyses`), 30 analyses at most; the lines sent are only kept for the 5 most recent
+  (new questions possible), the others are read-only. Nothing is sent back to the model
+  without a new request; the panel's trash button deletes an analysis.
+- Answers are streamed (`loginu://ai` event) and can be stopped at any time (`ai_cancel`). An
+  explanation is kept for the session (going back to the event shows it again).
 
-## Fournisseurs
+## Providers
 
-Dans l'ordre des réglages (catalogue du kit) :
+In the order of the settings (kit catalog):
 
-| Fournisseur    | Accès                                                                                                 |
-| -------------- | ----------------------------------------------------------------------------------------------------- |
-| Claude         | Clé d'API Anthropic (Messages API)                                                                    |
-| ChatGPT        | Clé d'API OpenAI (Responses API, `store: false`)                                                      |
-| Gemini         | Clé d'API Google (`streamGenerateContent`)                                                            |
-| GitHub Copilot | Abonnement, par la CLI `copilot` (installée, puis connectée par code depuis Réglages, compte affiché) |
-| Modèle local   | Serveur compatible OpenAI : LM Studio (1234), Ollama (11434), Jan, llama.cpp                          |
-| Compatible     | Point d'accès « Chat Completions » choisi (Azure OpenAI, Mistral, OpenRouter…), clé personnelle       |
+| Provider          | Access                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| Claude            | Anthropic API key (Messages API)                                                                         |
+| ChatGPT           | OpenAI API key (Responses API, `store: false`)                                                           |
+| Gemini            | Google API key (`streamGenerateContent`)                                                                 |
+| GitHub Copilot    | Subscription, through the `copilot` CLI (installed, then signed in by code from Settings, account shown) |
+| Local model       | OpenAI-compatible server: LM Studio (1234), Ollama (11434), Jan, llama.cpp                               |
+| OpenAI compatible | Chosen “Chat Completions” endpoint (Azure OpenAI, Mistral, OpenRouter…), personal key                    |
 
-Les clés sont rangées dans le trousseau du système (service `loginu`, comptes `ai:anthropic`,
-`ai:openai`, `ai:gemini`, `ai:compatible` ; `KeyringStore` de `bestiaire-secrets`, les mêmes
-noms qu'avant : les clés déjà enregistrées restent lues), jamais dans un fichier ni renvoyées
-à l'interface. Un modèle local reçoit moins de contexte (24 000 caractères au lieu de 60 000).
-Les prix des modèles s'affichent dans la langue de l'interface (`formatPrice`).
+Keys are stored in the system keychain (service `loginu`, accounts `ai:anthropic`,
+`ai:openai`, `ai:gemini`, `ai:compatible`; `KeyringStore` from `bestiaire-secrets`, the same
+names as before: keys already saved are still read), never in a file nor sent back to the
+interface. A local model receives less context (24,000 characters instead of 60,000). Model
+prices are shown in the interface language (`formatPrice`).
 
-Le fournisseur « compatible OpenAI » (repris de Kodama) parle la même API que le modèle
-local (« Chat Completions »), avec l'adresse choisie dans Réglages › IA (`aiCompatibleUrl`) et
-la clé du trousseau en `Authorization: Bearer` ; il passe par le client Internet (proxy du
-poste), pas par le client sans proxy du modèle local. « Tester » liste ses modèles
-(`GET /models`) avec la clé saisie, sinon celle du trousseau ; une réponse 401 ou 403 devient
-l'erreur « clé refusée ».
+The “OpenAI compatible” provider (taken from Kodama) speaks the same API as the local model
+(“Chat Completions”), with the address chosen in Settings › AI (`aiCompatibleUrl`) and the
+keychain key as `Authorization: Bearer`; it goes through the Internet client (the machine's
+proxy), not through the local model's proxy-less client. “Test” lists its models
+(`GET /models`) with the key typed in, otherwise the one in the keychain; a 401 or 403 answer
+becomes the “API key rejected” error.
 
-Le kit reprend sur 429 / 503 / 529 avant d'afficher « saturé » (`Retry-After` respecté),
-signale un flux coupé avant la fin, reconnaît un modèle inconnu ou une demande trop longue
-pour tous les fournisseurs, et nomme l'hôte de l'adresse dans les erreurs d'un serveur
-choisi (`localhost:1234`). GitHub Copilot CLI tourne dans un dossier vide propre à chaque
-demande, supprimé ensuite (jamais un dossier temporaire partagé, où un autre compte de la
-machine pourrait déposer des instructions) ; Loginu ne voit jamais le jeton GitHub.
+The kit retries on 429 / 503 / 529 before showing “busy” (`Retry-After` honored), reports a
+stream cut before the end, recognizes an unknown model or a request that is too long for every
+provider, and names the address's host in the errors of a chosen server (`localhost:1234`).
+GitHub Copilot CLI runs in an empty folder specific to each request, deleted afterwards (never
+a shared temporary folder, where another account on the machine could drop instructions);
+Loginu never sees the GitHub token.
 
-## Poste géré et serveur
+## Managed machine and server
 
-La variable d'environnement `LOGINU_AI` l'emporte sur les réglages :
+The `LOGINU_AI` environment variable overrides the settings:
 
-- `off` (ou `0`, `false`, `no`, `disabled`) : aides IA désactivées, rien n'apparaît ;
-- `local` : seul le modèle local est permis, rien ne quitte la machine (un point d'accès
-  compatible OpenAI est refusé, liste de ses modèles comprise).
+- `off` (or `0`, `false`, `no`, `disabled`): AI assistance disabled, nothing appears;
+- `local`: only the local model is allowed, nothing leaves the machine (an OpenAI-compatible
+  endpoint is refused, including listing its models).
 
-Le serveur Loginu (`loginu-server`) ne propose pas d'aides IA : elles appartiennent à
-l'application de bureau, où sont les clés de chacun (`http.ts` : règle « désactivées »).
+The Loginu server (`loginu-server`) does not offer AI assistance: it belongs to the desktop
+application, where each user's keys live (`http.ts`: “disabled” policy).
 
 ## Code
 
-- `src-tauri/src/ai.rs` : consignes de Loginu (explication, filtres, analyse), écrites avec
-  `bestiaire_ai::prompt` (`bounded`, `bounded_lines`, `MASK_RULE`) ; `assist.rs` : commandes
-  Tauri, enveloppes du service `bestiaire_ai::Ai` (aiguillage, flux, annulation, règle du
-  poste, clés, GitHub Copilot CLI par `bestiaire_ai::copilot`), conversion des erreurs.
-- Interface : `lib/assist.ts` (réexporte le catalogue de `@bestiaire/ai` : fournisseurs,
-  modèles, prix, serveurs locaux, langue de la consigne), `lib/aiContext.ts` (lignes
-  envoyées), `lib/aiFilters.ts`, `lib/aiMarkdown.ts` ;
-  `store/assist.ts` (règle, clés, flux), `store/ai.ts` (explication, recherche, analyse) ;
-  composants `components/ai/` et `components/settings/AiTab.tsx` ; démo `lib/backend/demoAi.ts`.
-- Erreurs : codes du kit (`ai*`, `copilot*`, `invalidInput`, `processFailed`, `io`,
-  `internal`, `invalidUrl`, `blocked`, `timeout`, `network`) repris sous le même nom dans
-  `crates/loginu-core/src/error.rs` et traduits par l'interface (`i18n.test.ts` vérifie
+- `src-tauri/src/ai.rs`: Loginu's prompts (explanation, filters, analysis), written with
+  `bestiaire_ai::prompt` (`bounded`, `bounded_lines`, `MASK_RULE`); `assist.rs`: Tauri
+  commands, wrappers around the `bestiaire_ai::Ai` service (routing, streaming, cancellation,
+  machine policy, keys, GitHub Copilot CLI through `bestiaire_ai::copilot`), error conversion.
+- Interface: `lib/assist.ts` (re-exports the `@bestiaire/ai` catalog: providers, models,
+  prices, local servers, prompt language), `lib/aiContext.ts` (lines sent),
+  `lib/aiFilters.ts`, `lib/aiMarkdown.ts`; `store/assist.ts` (policy, keys, streaming),
+  `store/ai.ts` (explanation, search, analysis); components `components/ai/` and
+  `components/settings/AiTab.tsx`; demo `lib/backend/demoAi.ts`.
+- Errors: kit codes (`ai*`, `copilot*`, `invalidInput`, `processFailed`, `io`, `internal`,
+  `invalidUrl`, `blocked`, `timeout`, `network`) taken under the same name in
+  `crates/loginu-core/src/error.rs` and translated by the interface (`i18n.test.ts` checks
   `AI_ERROR_CODES`).

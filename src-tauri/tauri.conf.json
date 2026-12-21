@@ -34,14 +34,17 @@
     "resources": {
       "resources/dotnet/": "dotnet/"
     },
-    "shortDescription": "Lecteur de logs rapide",
-    "longDescription": "Loginu est un lecteur de logs multiplateforme : suivi en temps réel, filtres par colonne, recherche, colonnes regex et mise en forme conditionnelle.",
+    "shortDescription": "Fast log viewer",
+    "longDescription": "Loginu is a cross-platform log viewer: live tailing, column filters, search, regex columns and conditional formatting.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

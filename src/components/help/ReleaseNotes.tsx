@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useLocale } from '../../i18n';
-import { helpContent, RELEASES } from '../../help';
+import { helpContent, releaseNotesIn } from '../../help';
 import { APP_VERSION, compareVersions } from '../../lib/releaseNotes';
 import { useOnboarding } from '../../store/onboarding';
 import { useSettings } from '../../store/settings';
@@ -14,9 +14,11 @@ export function ReleaseNotes() {
   const { releases: text } = helpContent(language);
   const previous = useOnboarding((s) => s.previousVersion);
   const locale = useLocale();
-  // Une version de développement plus récente que le changelog : toutes les notes.
-  const shown = RELEASES.filter((r) => compareVersions(r.version, APP_VERSION) <= 0);
-  const list = shown.length ? shown : RELEASES;
+  // Dans la langue de l'interface (anglais à défaut de traduction de la version).
+  const releases = releaseNotesIn(language);
+  // Une version de développement plus ancienne que le changelog : toutes les notes.
+  const shown = releases.filter((r) => compareVersions(r.version, APP_VERSION) <= 0);
+  const list = shown.length ? shown : releases;
   if (!list.length) return <p>{text.empty}</p>;
 
   const sectionTitle = (title: string) => {
@@ -53,6 +55,9 @@ export function ReleaseNotes() {
               <div className="spacer" />
               <time dateTime={release.date ?? undefined}>{date(release.date)}</time>
             </header>
+            {release.untranslated && text.untranslated && (
+              <p className="release-untranslated">{text.untranslated}</p>
+            )}
             {release.sections.map((section) => (
               <div key={section.title} className="release-section">
                 <h4>{sectionTitle(section.title)}</h4>

@@ -1,92 +1,99 @@
-# Organisation GitHub : issues, Projects et releases
+# GitHub organization: issues, Projects and releases
 
-## Cycle de vie d'une évolution
+The repository is public and maintained by its author alone ([CONTRIBUTING.md](../CONTRIBUTING.md):
+outside pull requests are not merged; [SECURITY.md](../SECURITY.md): private vulnerability
+reports). Actions logs are public: never print a secret, a host name or log data in a workflow.
 
-1. **Issue** : un besoin = une issue, créée depuis un modèle (bug, fonctionnalité, nouveau
-   format). Labels `type:`, `zone:`, `priorité:` ; une issue neuve porte `à trier`.
-2. **Projet** : l'issue arrive dans le tableau Loginu (voir ci-dessous) et y suit les colonnes
-   _Backlog → Prêt → En cours → En revue → Terminé_.
-3. **Branche + PR** : le titre de la PR suit [Conventional Commits](https://www.conventionalcommits.org/fr/)
-   (non vérifié automatiquement : il fixe la version), et sa description contient `Closes #12`.
-4. **Fusion en squash** : le titre de la PR devient le commit sur `main`.
-5. **Release automatique** : release-please met à jour une PR « chore: release x.y.z » avec le
-   CHANGELOG. La fusionner crée le tag, la release GitHub, puis l'installateur et le serveur
-   Windows y sont attachés ; macOS, Linux et l'image Docker s'ajoutent à la main (ci-dessous).
-   Prérequis : **Settings → Actions → General → Workflow permissions → « Allow GitHub Actions
-   to create and approve pull requests »**, sans quoi release-please ne peut pas ouvrir sa PR.
-   La première version est `0.1.0` (`initial-version` dans `release-please-config.json`).
-   Les tags sont de la forme `v0.2.0` (`include-component-in-tag: false`). La v0.1.0 a été
-   publiée sous le tag `loginu-v0.1.0` : `bootstrap-sha` (commit de cette release) indique à
-   release-please où reprendre tant qu'aucun tag `vX.Y.Z` n'existe. Il est sans effet ensuite.
+## Life cycle of a change
 
-| Préfixe du titre                 | Effet sur la version (avant 1.0) | Section du CHANGELOG |
-| -------------------------------- | -------------------------------- | -------------------- |
-| `feat: …`                        | 0.1.0 → 0.2.0                    | ✨ Nouveautés        |
-| `fix: …`, `perf: …`              | 0.1.0 → 0.1.1                    | 🐛 / ⚡              |
-| `feat!: …` ou `BREAKING CHANGE:` | 0.1.0 → 0.2.0 (1.0 ensuite)      |                      |
-| `docs:`, `refactor:`, `build:`   | 0.1.0 → 0.1.1                    | 📚 / ♻️ / 📦         |
-| `ci:`, `test:`, `chore:`         | aucune release à elles seules    | masquées             |
+1. **Issue**: one need = one issue, created from a template (bug, feature, new log format).
+   Labels `type:`, `area:`, `priority:`; a new issue carries `triage`.
+2. **Project**: the issue lands in the Loginu board (see below) and moves through the columns
+   _Backlog → Ready → In progress → In review → Done_.
+3. **Branch + pull request**: the pull request title follows
+   [Conventional Commits](https://www.conventionalcommits.org/) (checked by `pr-title.yml`: it
+   sets the version), and its description contains `Closes #12`. The CI (`ci.yml`) checks the
+   pull request on Windows, Linux and macOS, except drafts.
+4. **Squash merge**: the pull request title becomes the commit on `main`.
+5. **Automatic release**: release-please keeps a "chore(main): release x.y.z" pull request up
+   to date with the CHANGELOG. Merging it creates the tag and the GitHub release; the installers
+   and the server of every system (Windows, macOS Apple Silicon, Linux) and the server's Docker
+   image are then built and attached (`release.yml`). Prerequisite: **Settings → Actions →
+   General → Workflow permissions → "Allow GitHub Actions to create and approve pull
+   requests"**, otherwise release-please cannot open its pull request. Tags look like `v0.2.0`
+   (`include-component-in-tag: false`). v0.1.0 was published under the tag `loggy-v0.1.0`:
+   `bootstrap-sha` (that release's commit) told release-please where to start as long as no
+   `vX.Y.Z` tag existed. It has no effect any more.
 
-release-please propose une release dès qu'un commit apparaît dans le CHANGELOG : seules les
-sections masquées (`"hidden": true` dans `release-please-config.json`) n'en déclenchent pas.
-Une PR de release ouverte pour un simple `docs:` ou `build:` peut attendre : elle se met à jour
-à chaque commit sur `main`. Pour une PR qui ne doit pas figurer au CHANGELOG, préférer `chore:`.
+| Title prefix                     | Effect on the version (before 1.0) | CHANGELOG section |
+| -------------------------------- | ---------------------------------- | ----------------- |
+| `feat: …`                        | 0.1.0 → 0.2.0                      | ✨ New features   |
+| `fix: …`, `perf: …`              | 0.1.0 → 0.1.1                      | 🐛 / ⚡           |
+| `feat!: …` or `BREAKING CHANGE:` | 0.1.0 → 0.2.0 (1.0 later)          |                   |
+| `docs:`, `refactor:`, `build:`   | 0.1.0 → 0.1.1                      | 📚 / ♻️ / 📦      |
+| `ci:`, `test:`, `chore:`         | no release on their own            | hidden            |
 
-## Mise en place (une seule fois)
+release-please offers a release as soon as a commit shows in the CHANGELOG: only the hidden
+sections (`"hidden": true` in `release-please-config.json`) do not trigger one. A release pull
+request opened for a mere `docs:` or `build:` can wait: it is updated on every commit to `main`.
+For a pull request that must not appear in the CHANGELOG, prefer `chore:`.
 
-### 1. Réglages du dépôt
+Commit messages, pull request titles and descriptions, and the CHANGELOG are written in English.
 
-- **Settings → General → Pull Requests** : n'autoriser que **Squash merging**, avec « Default
-  commit message : Pull request title ». Cocher « Automatically delete head branches ».
-- **Settings → Actions → General → Workflow permissions** : « Read and write permissions » et
-  cocher **« Allow GitHub Actions to create and approve pull requests »** (indispensable à
-  release-please).
-- **Settings → Branches** : ne pas exiger de checks de la CI pour fusionner. Ni les commits
-  ni les PR ne la lancent (minutes Actions comptées) : les vérifications se font en local, et
-  la CI se lance à la main au besoin : _Actions → CI → Run workflow_, en cochant les systèmes.
-  Seul le workflow Release tourne de lui-même, sur `main` (release-please, installateurs).
+## Setup (once)
 
-### Secret `BESTIAIRE_TOKEN` (kit du Bestiaire)
+### 1. Repository settings
 
-La CI et les releases lisent le sous-module privé `vendor/bestiaire` (moteur d'analyse
-`bestiaire-logparse`, rendu `@bestiaire/log-render`). Créer un jeton à grain fin
-(**Settings → Developer settings → Fine-grained tokens**) limité au dépôt
-`MrBiggleux/bestiaire`, permission **Contents : Read-only**, puis l'enregistrer dans ce dépôt :
-**Settings → Secrets and variables → Actions → New repository secret**, nom
-`BESTIAIRE_TOKEN`. Sans lui, `actions/checkout` échoue sur le sous-module.
+- **Settings → General → Features**: Issues on; Wiki, Projects (of the repository),
+  Discussions off.
+- **Settings → General → Pull Requests**: allow **Squash merging** only, with "Default commit
+  message: Pull request title". Tick "Automatically delete head branches".
+- **Settings → Actions → General**:
+  - "Fork pull request workflows from outside collaborators": **Require approval for all
+    external contributors**;
+  - Workflow permissions: **Read repository contents and packages permissions** (each workflow
+    asks for what it needs) and tick **"Allow GitHub Actions to create and approve pull
+    requests"** (needed by release-please).
+- **Settings → Rules → Rulesets**: protect `main` (no deletion, no force push); the CI checks
+  may be made required.
+- **Settings → Advanced Security**: Dependabot alerts and security updates, secret scanning and
+  push protection, private vulnerability reporting, CodeQL (default setup).
+
+No secret is needed: the Bestiaire kit (`vendor/bestiaire`, public repository) is read without
+a token. Repository variable `PUBLICATION_LOCALE` (`true`): installers are built on a workstation
+(`npm run publication -- --release`) and `release.yml` builds nothing for a new release.
 
 ### 2. Labels
 
-Ils sont décrits dans [`.github/labels.yml`](../.github/labels.yml) et synchronisés par le
-workflow « Labels » à chaque modification sur `main` (ou à la main : _Actions → Labels → Run workflow_).
+They are described in [`.github/labels.yml`](../.github/labels.yml) and synchronized by the
+"Labels" workflow on every change on `main` (or by hand: _Actions → Labels → Run workflow_).
+`aliases` rename a former label in place (issues keep it).
 
-### 3. Projet (GitHub Projects)
+### 3. Project (GitHub Projects)
 
-1. Sur votre profil : **Projects → New project → Board**, nommé « Loginu ».
-2. Colonnes (champ _Status_) : `Backlog`, `Prêt`, `En cours`, `En revue`, `Terminé`.
-3. Ajouter les champs :
-   - **Version** (_Iteration_ ou _Single select_ : `0.2`, `0.3`…) pour planifier les versions ;
-   - **Priorité** (_Single select_) si vous préférez ce champ aux labels ;
-   - **Taille** (_Single select_ : S, M, L).
-4. **Workflows** du projet (menu `⋯` → Workflows) :
-   - _Auto-add to project_ : filtre `repo:MrBiggleux/loginu is:issue,pr is:open` ;
-   - _Item closed_ → Status `Terminé` ; _Pull request merged_ → Status `Terminé` ;
+1. On your profile: **Projects → New project → Board**, named "Loginu".
+2. Columns (_Status_ field): `Backlog`, `Ready`, `In progress`, `In review`, `Done`.
+3. Add the fields:
+   - **Version** (_Iteration_ or _Single select_: `0.2`, `0.3`…) to plan the versions;
+   - **Priority** (_Single select_) if you prefer this field to the labels;
+   - **Size** (_Single select_: S, M, L).
+4. Project **Workflows** (`⋯` menu → Workflows):
+   - _Auto-add to project_: filter `repo:MrBiggleux/loginu is:issue,pr is:open`;
+   - _Item closed_ → Status `Done`; _Pull request merged_ → Status `Done`;
    - _Item added to project_ → Status `Backlog`.
-5. Vues conseillées : **Tableau** par Status, **Feuille** groupée par Version, **Roadmap**
-   sur le champ Version.
+5. Suggested views: **Board** by Status, **Table** grouped by Version, **Roadmap** on the
+   Version field.
 
-### 4. Jalons (milestones)
+### 4. Milestones
 
-Créez un jalon par version visée (**Issues → Milestones → New milestone** : `v0.2.0`,
-`v0.3.0`…) et rattachez-y les issues. Le pourcentage d'avancement d'une version est alors
-visible d'un coup d'œil.
+Create one milestone per planned version (**Issues → Milestones → New milestone**: `v0.5.0`,
+`v0.6.0`…) and attach the issues to it. A version's progress is then visible at a glance.
 
-## Compléter une release, ou construire sans publier
+## Complete a release, or build without publishing
 
-_Actions → Release → Run workflow_, en cochant les systèmes voulus (Windows, macOS, Linux,
-image Docker) :
+_Actions → Release → Run workflow_, ticking the systems wanted (Windows, macOS, Linux, Docker
+image):
 
-- avec un **tag** (`v0.3.0`) : l'installateur et le serveur de chaque système coché sont
-  attachés à cette release existante, et l'image Docker est publiée sur GHCR ;
-- **sans tag** : rien n'est publié, les fichiers construits restent dans les artefacts du
-  workflow.
+- with a **tag** (`v0.5.0`): the installers and the server of each ticked system are attached
+  to that existing release, and the Docker image is published on GHCR;
+- **without a tag**: nothing is published, the built files stay in the workflow's artifacts.

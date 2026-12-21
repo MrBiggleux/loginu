@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  # `contents: read` : nécessaire à actions/checkout sur un dépôt privé.
+  # `contents: read`: actions/checkout reads the labels file.
   contents: read
   issues: write
 
@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: EndBug/label-sync@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: EndBug/label-sync@52074158190acb45f3077f9099fea818aa43f97a # v2.3.3
         with:
           config-file: .github/labels.yml
-          # Les labels absents du fichier sont conservés.
+          # Labels missing from the file are kept.
           delete-other-labels: false

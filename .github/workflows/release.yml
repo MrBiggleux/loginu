@@ -1,13 +1,18 @@
-# Publication automatique des versions :
-# 1. release-please lit les commits de `main` (Conventional Commits) et tient à jour une
-#    PR « chore(main): release x.y.z » (CHANGELOG + numéros de version) ;
-# 2. quand cette PR est fusionnée, il crée le tag et la release GitHub ;
-# 3. l'installateur et le serveur Windows sont alors construits et attachés.
+# Automatic releases:
+# 1. release-please reads the commits of `main` (Conventional Commits) and keeps a
+#    "chore(main): release x.y.z" pull request up to date (CHANGELOG + version numbers);
+# 2. when that pull request is merged, it creates the tag and the GitHub release;
+# 3. the installers and the server of every system (Windows, macOS Apple Silicon, Linux) and
+#    the server's Docker image are then built and attached (public repository: standard
+#    runners cost nothing). macOS builds are not signed by Apple: Gatekeeper asks for a
+#    confirmation on the first launch.
 #
-# macOS, Linux et l'image Docker du serveur se lancent à la main (minutes Actions comptées :
-# Windows ×2, macOS ×10) : Actions → Release → Run workflow, cocher les systèmes et indiquer
-# le tag de la release à compléter (`v0.3.0`) ; sans tag, rien n'est publié et les fichiers
-# construits restent dans les artefacts du workflow.
+# Except for a local publication (`npm run publication -- --release`): when the repository
+# variable PUBLICATION_LOCALE is `true`, nothing is built for a new release.
+#
+# Manual run: Actions → Release → Run workflow, tick the systems and give the tag of the
+# release to complete (`v0.5.0`); without a tag nothing is published and the built files stay
+# in the workflow's artifacts.
 name: Release
 
 on:
@@ -16,23 +21,23 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag de la release à compléter (ex. v0.3.0) ; vide : construire sans publier'
+        description: 'Tag of the release to complete (e.g. v0.5.0); empty: build without publishing'
         type: string
         default: ''
       windows:
-        description: 'Windows (installateur et serveur)'
+        description: 'Windows (installers and server)'
         type: boolean
-        default: false
+        default: true
       macos:
-        description: 'macOS Apple Silicon (installateur et serveur)'
+        description: 'macOS Apple Silicon (installer and server)'
         type: boolean
-        default: false
+        default: true
       linux:
-        description: 'Linux (installateur et serveur)'
+        description: 'Linux (installers and server)'
         type: boolean
-        default: false
+        default: true
       docker:
-        description: 'Image Docker du serveur'
+        description: "Server's Docker image"
         type: boolean
         default: false
 
@@ -51,14 +56,14 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v5
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # Systèmes à construire, tag à publier : Windows seul pour une nouvelle version, ce qui est
-  # coché pour un lancement manuel.
+  # Systems to build, tag to publish: every system for a new release, those ticked for a
+  # manual run.
   plan:
     needs: release-please
     if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
@@ -85,17 +90,17 @@ jobs:
           PUBLICATION_LOCALE: ${{ vars.PUBLICATION_LOCALE }}
         run: |
           if [ "$EVENT" = push ]; then
-            tag=$RELEASE_TAG WINDOWS=true MACOS=false LINUX=false DOCKER=false
-            # Installateurs compilés sur un poste (`npm run publication -- --release`,
-            # README.md) : rien à construire ici ; une exécution manuelle reste possible.
+            tag=$RELEASE_TAG WINDOWS=true MACOS=true LINUX=true DOCKER=true
+            # Installers built on a workstation (`npm run publication -- --release`,
+            # README.md): nothing to build here; a manual run is still possible.
             if [ "$PUBLICATION_LOCALE" = true ]; then
-              WINDOWS=false
-              echo "Variable PUBLICATION_LOCALE : pas de compilation automatique."
+              WINDOWS=false MACOS=false LINUX=false DOCKER=false
+              echo "PUBLICATION_LOCALE variable: no automatic build."
             fi
           else
             tag=$(echo "$INPUT_TAG" | xargs)
             if [ -n "$tag" ] && ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null; then
-              echo "::error::Aucune release pour le tag « $tag »."
+              echo "::error::No release for the tag \"$tag\"."
               exit 1
             fi
           fi
@@ -125,12 +130,12 @@ jobs:
             echo "servers=$servers"
             echo "docker=$DOCKER"
           } >> "$GITHUB_OUTPUT"
-          echo "Tag : ${tag:-aucun (artefacts seulement)} — installateurs : $installers — Docker : $DOCKER"
+          echo "Tag: ${tag:-none (artifacts only)} — installers: $installers — Docker: $DOCKER"
 
   build:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.installers != '[]' }}
-    name: Installateur ${{ matrix.name }}
+    name: Installers ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -138,45 +143,44 @@ jobs:
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.tag }}
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          # Bestiaire kit (public submodule `vendor/bestiaire`).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
 
-      - name: Dépendances système (Linux)
+      - name: System dependencies (Linux)
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: '. -> target'
 
       - run: npm ci
 
-      # Compagnon .NET (profileur, startup hook des requêtes SQL, intercepteur EF6) livré
-      # dans les ressources de l'application : une DLL portable, lancée par `dotnet`.
-      - uses: actions/setup-dotnet@v6
+      # .NET companion (profiler, SQL queries startup hook, EF6 interceptor) shipped in the
+      # application's resources: a portable DLL, started by `dotnet`.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
-      - name: Compagnon .NET
+      - name: .NET companion
         run: npm run dotnet:bundle
 
-      - name: Construire et publier
+      - name: Build and publish
         if: needs.plan.outputs.publish == 'true'
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -185,13 +189,13 @@ jobs:
           releaseDraft: false
           args: ${{ matrix.args }}
 
-      - name: Construire seulement
+      - name: Build only
         if: needs.plan.outputs.publish != 'true'
         run: npx tauri build ${{ matrix.args }}
 
-      - name: Artefacts
+      - name: Artifacts
         if: needs.plan.outputs.publish != 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: loginu-${{ matrix.platform }}-${{ strategy.job-index }}
           path: |
@@ -206,7 +210,7 @@ jobs:
   server:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.servers != '[]' }}
-    name: Serveur ${{ matrix.name }}
+    name: Server ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -214,25 +218,24 @@ jobs:
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.tag }}
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          # Bestiaire kit (public submodule `vendor/bestiaire`).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: npm ci
       - run: npm run build
       - run: cargo build --release --locked -p loginu-server --target ${{ matrix.target }}
 
-      # Archive : l'exécutable et l'interface (dossier `web`, trouvé automatiquement).
+      # Archive: the executable and the UI (`web` folder, found automatically).
       - name: Archive
         shell: bash
         run: |
@@ -249,7 +252,7 @@ jobs:
             echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
           fi
 
-      - name: Publier
+      - name: Publish
         if: needs.plan.outputs.publish == 'true'
         shell: bash
         env:
@@ -257,9 +260,9 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: gh release upload "$TAG" "$ASSET" --clobber
 
-      - name: Artefact
+      - name: Artifact
         if: needs.plan.outputs.publish != 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.ASSET }}
           path: ${{ env.ASSET }}
@@ -267,24 +270,23 @@ jobs:
   docker:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.docker == 'true' }}
-    name: Image Docker du serveur
+    name: Server's Docker image
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.tag }}
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`, secret BESTIAIRE_TOKEN).
+          # Bestiaire kit (public submodule `vendor/bestiaire`).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: needs.plan.outputs.publish == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Étiquettes
+      - name: Tags
         id: meta
         shell: bash
         env:
@@ -296,7 +298,7 @@ jobs:
           else
             echo "tags=$image:dev" >> "$GITHUB_OUTPUT"
           fi
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: ${{ needs.plan.outputs.publish == 'true' }}

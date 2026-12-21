@@ -1,53 +1,64 @@
-# Labels du dépôt, synchronisés par .github/workflows/labels.yml.
+# Repository labels, synchronized by .github/workflows/labels.yml. `aliases`: former names,
+# renamed in place (issues keep their labels).
 # Type
 - name: 'type: bug'
   color: 'd73a4a'
-  description: 'Quelque chose ne fonctionne pas'
+  description: 'Something does not work'
 - name: 'type: feature'
   color: '7c5cff'
-  description: 'Nouvelle fonctionnalité'
-- name: 'type: amélioration'
+  description: 'New feature'
+- name: 'type: enhancement'
   color: 'a2eeef'
-  description: 'Amélioration d’une fonctionnalité existante'
+  description: 'Improvement of an existing feature'
+  aliases: ['type: amélioration']
 - name: 'type: performance'
   color: 'fbca04'
-  description: 'Vitesse, mémoire, gros fichiers'
+  description: 'Speed, memory, large files'
 - name: 'type: documentation'
   color: '0075ca'
   description: 'Documentation'
 - name: 'type: maintenance'
   color: 'cfd3d7'
-  description: 'Dépendances, CI, outillage'
-# Zone
-- name: 'zone: moteur'
+  description: 'Dependencies, CI, tooling'
+# Area
+- name: 'area: engine'
   color: 'f97316'
-  description: 'crates/loginu-core : lecture, parsing, filtres'
-- name: 'zone: interface'
+  description: 'crates/loginu-core: reading, parsing, filters'
+  aliases: ['zone: moteur']
+- name: 'area: ui'
   color: '14b8a6'
-  description: 'Interface React'
-- name: 'zone: formats'
+  description: 'React interface'
+  aliases: ['zone: interface']
+- name: 'area: formats'
   color: 'ec4899'
-  description: 'Prise en charge d’un format de log'
-- name: 'zone: intégrations'
+  description: 'Support for a log format'
+  aliases: ['zone: formats']
+- name: 'area: integrations'
   color: '3b82f6'
-  description: 'Serveur d’ingestion, Entity Framework, connecteurs'
-- name: 'zone: ci/release'
+  description: 'Ingestion server, Entity Framework, connectors'
+  aliases: ['zone: intégrations']
+- name: 'area: ci/release'
   color: '6b7280'
   description: 'GitHub Actions, packaging, releases'
-# Priorité
-- name: 'priorité: haute'
+  aliases: ['zone: ci/release']
+# Priority
+- name: 'priority: high'
   color: 'b60205'
-- name: 'priorité: moyenne'
+  aliases: ['priorité: haute']
+- name: 'priority: medium'
   color: 'd93f0b'
-- name: 'priorité: basse'
+  aliases: ['priorité: moyenne']
+- name: 'priority: low'
   color: 'c2e0c6'
-# Divers
+  aliases: ['priorité: basse']
+# Misc
 - name: 'good first issue'
   color: '7057ff'
-  description: 'Idéal pour commencer'
-- name: 'à trier'
+  description: 'Good for newcomers'
+- name: 'triage'
   color: 'ededed'
-  description: 'Nouvelle issue à qualifier'
+  description: 'New issue to qualify'
+  aliases: ['à trier']
 - name: 'dependencies'
   color: '0366d6'
-  description: 'Mise à jour de dépendances (Dependabot)'
+  description: 'Dependency updates (Dependabot)'

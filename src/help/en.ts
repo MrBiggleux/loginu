@@ -346,7 +346,13 @@ export const en: HelpContent = {
       title: 'Release notes',
       summary: 'What changed in each version of Loginu.',
       keywords: 'new version changelog update fixes history what’s new',
-      blocks: [{ type: 'releases' }],
+      blocks: [
+        {
+          type: 'p',
+          text: 'Release notes are shown in the language of the interface; a version not translated yet stays in English.',
+        },
+        { type: 'releases' },
+      ],
     },
     overview: {
       title: 'Choosing an integration',
@@ -888,8 +894,9 @@ log { source(s_src); destination(d_loginu); };`,
   releases: {
     installed: 'Installed version',
     isNew: 'New',
-    note: 'Release notes are written in French.',
+    note: '',
     empty: 'No release notes yet.',
+    untranslated: '',
     sections: {
       '✨': 'New features',
       '🐛': 'Fixes',

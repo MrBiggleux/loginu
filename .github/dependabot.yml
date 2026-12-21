@@ -1,6 +1,6 @@
 version: 2
-# Mises à jour mensuelles : chaque PR Dependabot, et chacun de ses rebases, relance la CI.
-# Les mises à jour de sécurité (si activées dans les paramètres du dépôt) n'attendent pas.
+# Monthly updates: each Dependabot PR, and each of its rebases, runs the CI again.
+# Security updates (if enabled in the repository settings) do not wait.
 updates:
   - package-ecosystem: npm
     directory: /
@@ -12,8 +12,8 @@ updates:
       npm:
         patterns: ['*']
     ignore:
-      # TypeScript 7 (réécriture native) n'a plus l'API JavaScript dont dépend
-      # typescript-eslint (qui exige typescript < 6.1) : à retirer quand il le supportera.
+      # TypeScript 7 (native rewrite) no longer has the JavaScript API typescript-eslint
+      # depends on (it requires typescript < 6.1): remove once it supports it.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
   - package-ecosystem: cargo
@@ -35,10 +35,10 @@ updates:
       nuget:
         patterns: ['*']
     ignore:
-      # Les bibliothèques publiées (Loginu.Sql, Loginu.EntityFrameworkCore) référencent la plus
-      # petite version prise en charge : l'imposer plus haute mettrait à niveau EF Core ou
-      # System.* chez l'utilisateur (un fournisseur EF Core 8, Npgsql par exemple, casse avec
-      # EF Core 9). Les correctifs restent proposés ; le test Sqlite suit la même version.
+      # The published libraries (Loginu.Sql, Loginu.EntityFrameworkCore) reference the lowest
+      # supported version: requiring a higher one would upgrade EF Core or System.* in the
+      # user's application (an EF Core 8 provider, Npgsql for example, breaks with EF Core 9).
+      # Patch updates are still offered; the Sqlite test follows the same version.
       - dependency-name: 'Microsoft.EntityFrameworkCore*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'System.*'
@@ -49,13 +49,13 @@ updates:
       interval: monthly
     commit-message:
       prefix: ci
-    # Une seule PR par mois pour toutes les actions.
+    # A single PR per month for all actions.
     groups:
       actions:
         patterns: ['*']
     ignore:
-      # tauri-action v1 réécrit le nom et le texte des releases existantes : sans
-      # `releaseBody`, il effacerait les notes écrites par release-please. À reprendre en
-      # même temps que la publication des installateurs.
+      # tauri-action v1 rewrites the name and body of existing releases: without
+      # `releaseBody`, it would erase the notes written by release-please. To revisit
+      # together with the publishing of the installers.
       - dependency-name: tauri-apps/tauri-action
         update-types: ['version-update:semver-major']

@@ -5603,6 +5603,11 @@ body.dragging-column * {
 .release-installed {
   color: var(--ok);
 }
+.release-untranslated {
+  margin: 4px 0 6px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
 .release-section h4 {
   margin: 10px 0 4px;
   font-size: 13px;

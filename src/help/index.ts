@@ -3,7 +3,8 @@
 import { en } from './en';
 import { fr } from './fr';
 import changelog from '../../CHANGELOG.md?raw';
-import { parseChangelog } from '../lib/releaseNotes';
+import { parseChangelog, releasesIn, type Release } from '../lib/releaseNotes';
+import changelogFr from './changelog/fr.md?raw';
 import { HELP_TOPICS, type HelpBlock, type HelpContent, type HelpTopicId } from './types';
 
 export {
@@ -15,8 +16,17 @@ export {
   type TourStep,
 } from './types';
 
-/** Notes de version de l'application (CHANGELOG.md, lu au build). */
+/** Notes de version de l'application (CHANGELOG.md, en anglais, lu au build). */
 export const RELEASES = parseChangelog(changelog);
+
+/** Traductions du changelog (l'anglais est l'original). */
+export const TRANSLATED_RELEASES: Partial<Record<string, Release[]>> = {
+  fr: parseChangelog(changelogFr, ' : '),
+};
+
+/** Notes de version dans la langue de l'interface (anglais faute de traduction). */
+export const releaseNotesIn = (language: string) =>
+  releasesIn(language, RELEASES, TRANSLATED_RELEASES);
 
 const CONTENT: Record<string, HelpContent> = { fr, en };
 
@@ -39,8 +49,12 @@ export const fill = (text: string, values: HelpValues) =>
     String(values[key]),
   );
 
-/** Texte brut d'un bloc, pour la recherche. */
-function blockText(block: HelpBlock): string {
+/** Langue d'un contenu d'aide (pour lire les notes de version dans la même langue). */
+const languageOf = (content: HelpContent) =>
+  Object.keys(CONTENT).find((code) => CONTENT[code] === content) ?? 'fr';
+
+/** Texte brut d'un bloc, pour la recherche (notes de version dans `language`). */
+function blockText(block: HelpBlock, language: string): string {
   switch (block.type) {
     case 'p':
     case 'h':
@@ -57,7 +71,9 @@ function blockText(block: HelpBlock): string {
     case 'tour':
       return block.label;
     case 'releases':
-      return RELEASES.flatMap((r) => [r.version, ...r.sections.flatMap((s) => s.items)]).join(' ');
+      return releaseNotesIn(language)
+        .flatMap((r) => [r.version, ...r.sections.flatMap((s) => s.items)])
+        .join(' ');
     case 'shortcuts':
       return '';
   }
@@ -77,11 +93,17 @@ export const normalize = (text: string) =>
 export function searchTopics(content: HelpContent, query: string): HelpTopicId[] {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [...HELP_TOPICS];
+  const language = languageOf(content);
   const scored = HELP_TOPICS.flatMap((id) => {
     const topic = content.topics[id];
     const title = normalize(topic.title);
     const all = normalize(
-      [topic.title, topic.summary, topic.keywords ?? '', ...topic.blocks.map(blockText)].join(' '),
+      [
+        topic.title,
+        topic.summary,
+        topic.keywords ?? '',
+        ...topic.blocks.map((b) => blockText(b, language)),
+      ].join(' '),
     );
     if (!words.every((w) => all.includes(w))) return [];
     return [{ id, inTitle: words.some((w) => title.includes(w)) }];

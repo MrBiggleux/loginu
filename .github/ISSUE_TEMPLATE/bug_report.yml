@@ -1,39 +1,39 @@
 name: 🐛 Bug
-description: Signaler un comportement incorrect
-labels: ['type: bug', 'à trier']
+description: Report incorrect behavior
+labels: ['type: bug', 'triage']
 body:
   - type: textarea
     id: description
     attributes:
-      label: Que se passe-t-il ?
-      description: Décrivez le problème et ce que vous attendiez.
+      label: What happens?
+      description: Describe the problem and what you expected.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Étapes pour reproduire
+      label: Steps to reproduce
       placeholder: |
-        1. Ouvrir le fichier…
-        2. Filtrer sur…
+        1. Open the file…
+        2. Filter on…
         3. …
     validations:
       required: true
   - type: textarea
     id: sample
     attributes:
-      label: Extrait de log (anonymisé)
-      description: Quelques lignes suffisent pour reproduire un problème de format. Retirez les données sensibles.
+      label: Log excerpt (anonymized)
+      description: A few lines are enough to reproduce a format problem. Remove sensitive data.
       render: text
   - type: dropdown
     id: os
     attributes:
-      label: Système
+      label: System
       options: [Windows, macOS, Linux]
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version de Loginu
-      placeholder: ex. 0.2.0
+      label: Loginu version
+      placeholder: e.g. 0.2.0

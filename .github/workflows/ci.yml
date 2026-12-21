@@ -1,28 +1,20 @@
 name: CI
 
-# Lancée à la main seulement (minutes Actions comptées) : ni les commits ni les PR ne la
-# déclenchent, les vérifications se font en local (CLAUDE.md). Actions → CI → Run workflow,
-# choisir la branche et cocher les systèmes voulus ; l'interface tourne toujours.
+# Checks of pull requests and of main, on Windows, Linux and macOS (public repository: standard
+# runners cost nothing). Pull requests from a fork wait for the owner's approval (repository
+# setting) and get no secret; none is needed (the Bestiaire kit submodule is public).
 #
-# Pour revérifier chaque PR, remettre le déclencheur (le job `changes` ne lance alors que les
-# jobs concernés par les fichiers modifiés, et ignore les PR en brouillon) :
-#   pull_request:
-#     types: [opened, synchronize, reopened, ready_for_review]
+# - `changes` selects the jobs from the changed files (a manual run checks everything);
+# - draft pull requests are skipped (the jobs start when marked "Ready for review");
+# - a new run cancels the running one of the same branch; time limit per job;
+# - Rust caches saved by main only (a pull request reads them).
+
 on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
-    inputs:
-      windows:
-        description: 'Windows (moteur Rust complet, .NET)'
-        type: boolean
-        default: true
-      linux:
-        description: 'Linux (moteur Rust complet, .NET)'
-        type: boolean
-        default: false
-      macos:
-        description: "macOS (moteur, sans l'application Tauri)"
-        type: boolean
-        default: false
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -30,24 +22,25 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-  # Ne lance que les jobs concernés par les fichiers modifiés de la PR : sur un dépôt privé,
-  # une minute Windows compte double et une minute macOS dix fois. Un job ignoré compte
-  # comme réussi pour les vérifications obligatoires.
   changes:
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
-    name: Fichiers modifiés
+    name: Changed files
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      pull-requests: read
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-      dotnet: ${{ steps.filter.outputs.dotnet }}
+      # Manual run: everything is checked.
+      frontend: ${{ github.event_name == 'workflow_dispatch' || steps.frontend.outputs.frontend }}
+      rust: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rust }}
+      dotnet: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.dotnet }}
     steps:
-      - uses: dorny/paths-filter@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Engine and .NET companions: one file from any of these lists is enough.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             workflow: &workflow
@@ -60,127 +53,108 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
-              # Montée du kit du Bestiaire (bestiaire-logparse, bestiaire-logingest, bestiaire-ai).
+              # Bestiaire kit bump (bestiaire-logparse, bestiaire-logingest, bestiaire-ai).
               - '.gitmodules'
               - 'vendor/**'
-              # Tauri y lit le numéro de version de l'application.
+              # Tauri reads the application's version number there.
               - 'package.json'
             dotnet:
               - *workflow
               - 'dotnet/**'
+      # UI: any file that is not Rust nor .NET (Prettier also checks docs and YAML).
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: frontend
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          predicate-quantifier: every
+          filters: |
+            frontend:
+              - '**'
+              - '!**/*.rs'
+              - '!**/Cargo.toml'
+              - '!Cargo.lock'
+              - '!dotnet/**'
 
-  # Toujours lancé, sous Linux : ces vérifications ne dépendent pas du système et y coûtent
-  # deux fois moins que sous Windows ; `format:check` couvre tout le dépôt.
   frontend:
-    if: ${{ !github.event.pull_request.draft }}
-    name: Interface (lint, types, tests, build)
+    name: UI (format, lint, types, tests, build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Bestiaire kit (public submodule `vendor/bestiaire`: `@bestiaire/*` packages).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
 
-  rust-windows:
+  # Full engine and application checks on each desktop system.
+  rust:
+    name: Rust engine on ${{ matrix.name }} (fmt, clippy, tests)
     needs: changes
-    if: ${{ !cancelled() && (inputs.windows || needs.changes.outputs.rust == 'true') }}
-    name: Moteur Rust sur Windows (fmt, clippy, tests)
-    runs-on: windows-latest
-    timeout-minutes: 30
+    if: needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Windows
+            os: windows-latest
+          - name: macOS
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
+          # Bestiaire kit (public submodule `vendor/bestiaire`: `bestiaire-*` crates).
           submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Tauri system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      # La macro `generate_context!` de Tauri exige que le dossier de l'interface existe.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Tauri's `generate_context!` macro requires the UI folder to exist.
       - run: mkdir -p dist && touch dist/index.html
         shell: bash
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  rust-linux:
-    if: ${{ inputs.linux }}
-    name: Moteur Rust sur Linux (fmt, clippy, tests)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
-          submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
-      - name: Dépendances système de Tauri
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      - run: mkdir -p dist && touch dist/index.html
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-
-  rust-macos:
-    if: ${{ inputs.macos }}
-    name: Moteur sur macOS
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # Kit du Bestiaire (sous-module privé `vendor/bestiaire`) : jeton à grain fin limité
-          # au dépôt `bestiaire`, Contents en lecture seule (secret BESTIAIRE_TOKEN).
-          submodules: true
-          token: ${{ secrets.BESTIAIRE_TOKEN }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p loginu-core -p loginu-server
-
-  # Compagnon de profilage (`loginu-dotnet`) et intégrations Entity Framework.
-  dotnet-windows:
+  # Profiling companion (`loginu-dotnet`) and Entity Framework integrations.
+  dotnet:
+    name: .NET on ${{ matrix.name }}
     needs: changes
-    if: ${{ !cancelled() && (inputs.windows || needs.changes.outputs.dotnet == 'true') }}
-    name: .NET sur Windows
-    runs-on: windows-latest
+    if: needs.changes.outputs.dotnet == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 8.0.x
-      - run: dotnet test dotnet/Loginu.sln --configuration Release
-
-  dotnet-linux:
-    if: ${{ inputs.linux }}
-    name: .NET sur Linux
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
       - run: dotnet test dotnet/Loginu.sln --configuration Release

@@ -5,13 +5,13 @@
 <h1 align="center">Loginu</h1>
 
 <p align="center">
-  Lecteur de logs rapide et multiplateforme (Windows, macOS, Linux), avec suivi en temps réel,<br/>
-  vues multi-sources, filtres par colonne, colonnes regex et mise en forme conditionnelle.
+  Fast, cross-platform log viewer (Windows, macOS, Linux), with live tailing,<br/>
+  multi-source views, column filters, regex columns and conditional formatting.
 </p>
 
 <p align="center"><sub>
-  <em>Log</em> + <em>inu</em> (犬, chien) : un shiba détective qui suit la piste dans vos logs.
-  Anciennement <strong>Loggy</strong>.
+  <em>Log</em> + <em>inu</em> (犬, dog): a detective shiba that follows the trail in your logs.
+  Formerly <strong>Loggy</strong>.
 </sub></p>
 
 <p align="center">
@@ -19,327 +19,352 @@
   <a href="https://github.com/MrBiggleux/loginu/releases"><img src="https://img.shields.io/github/v/release/MrBiggleux/loginu?include_prereleases&label=version" alt="Version" /></a>
 </p>
 
+<p align="center">
+  <strong>English</strong> · <a href="README.fr.md">Français</a>
+</p>
+
 ---
 
-## Fonctionnalités
+## Features
 
-- **Rapide** : moteur en Rust, lecture incrémentale et traitements parallélisés ; l'interface
-  n'affiche que les lignes visibles. Ordre de grandeur : ~150 Mo/s au chargement, recherche
-  sur 3 millions de lignes en ~0,2 s (mesures et banc d'essai : [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
-- **Rafraîchissement automatique** : seuls les octets ajoutés sont relus ; rotation et troncature
-  des fichiers détectées. Défilement automatique optionnel, pause par vue.
-- **Suivi de dossiers** : suivez un dossier (motifs `*.log;*.txt`, sous-dossiers en option) ;
-  les fichiers qui y apparaissent (rotation, un fichier par jour…) sont ajoutés automatiquement
-  à la vue, avec leur format détecté. Glisser un dossier dans la fenêtre le suit.
-- **Logs par URL** (application de bureau) : « Ouvrir une URL » (Ctrl+L, globe de la barre
-  de titre) télécharge un log servi en HTTP(S), détecte son format et le suit comme un
-  fichier : relu toutes les 5 s, seule la fin est redemandée quand le serveur accepte les
-  requêtes `Range` ; un document remplacé est relu en entier. Un serveur qui ignore `Range`
-  renvoie tout le document : il est alors relu moins souvent (selon sa taille, et de plus en
-  plus rarement, jusqu'à 1 min, tant qu'il ne change pas). Serveur qui demande de se
-  connecter (Bamboo, Jenkins, GitLab…) : jeton personnel ou identifiant et mot de passe,
-  gardés dans le trousseau du système pour cet hôte, jamais dans l'adresse.
-- **Vues multi-sources** : ouvrez plusieurs fichiers ensemble (formats différents compris), ils
-  sont fusionnés et triés par heure. Un clic droit ou le panneau de détail filtrent
-  **±5 s / ±30 s / ±2 min autour d'un évènement** sur toutes les sources. Un décalage horaire
-  par source corrige les horloges ou fuseaux différents.
-- **Formats détectés automatiquement** :
-  - texte découpé par regex : log4j/logback, log4net, console ASP.NET Core (message en retrait,
-    portées `=>`, niveaux `info`/`fail`…), ERRORLOG de SQL Server (n° d'erreur et gravité en
-    colonnes), Spring Boot, Python `logging`, Serilog, NLog, accès HTTP, erreurs Nginx et
-    Apache, PostgreSQL (DETAIL, HINT, STATEMENT rattachés), MySQL 8, CBS / DISM (Windows),
-    syslog BSD… ;
-  - fichiers en UTF-8, en UTF-16 (repéré par son BOM, comme le ERRORLOG de SQL Server) ou en
-    Windows-1252 (anciennes applications Windows : chaque ligne qui n'est pas de l'UTF-8 valide
-    est lue en Windows-1252) ;
-  - **log4j / log4net XML** (`<log4j:event>`), propriétés comprises (`log4net:HostName`, `correlationId`…) ;
-  - **JSON, un évènement par ligne** (ou par objet indenté sur plusieurs lignes, qui commence
-    par une ligne `{` seule) : Serilog CLEF (`@t`, `@mt`…), Serilog.Sinks.Http, pino et bunyan
-    (niveaux numériques), GELF (Graylog), **Docker json-file** (la ligne de l'application,
-    souvent elle-même en JSON ou en logfmt, est décodée ; les lignes coupées au-delà de 16 Ko
-    sont recollées), **journald** (`journalctl -o json`, `-o json-pretty` ou `-o json-seq` :
-    priorité, programme, unité systemd ; ajouter `--all` pour garder les champs de plus de
-    4 Ko) ; les autres clés deviennent des propriétés ;
-  - **journalctl -o short-iso** (et `short-iso-precise`), et les fichiers rsyslog à date ISO :
-    `date hôte programme[pid]: message`, lignes de suite et marqueurs `-- Boot … --`
-    compris ; le niveau est lu en tête du message quand il y figure (`fail: …`, `[WARN] …`) ;
-  - **export du journal systemd** (`journalctl -o export`, le format de
-    `systemd-journal-remote`) : mêmes colonnes que journald en JSON, champs binaires compris
-    (message sur plusieurs lignes, couleurs ANSI retirées) ;
-  - **Kubernetes CRI** (containerd, CRI-O : `horodatage stdout F …`, lignes partielles
-    recollées, contenu JSON ou logfmt décodé) et **logfmt** (`time=… level=info msg="…"`) ;
-  - **W3C étendu** : IIS (niveau déduit du code HTTP), HTTPERR (raison du rejet) et pare-feu
-    Windows (`pfirewall.log` : heures locales, connexions bloquées en avertissement) ;
-  - **Syslog RFC 5424** (`<165>1 2026-10-19T09:41:02Z hôte app …`) : niveau et facility déduits
-    de la priorité, données structurées `[id param="valeur"]` en colonnes `id:param` (un
-    `traceId` y est reconnu par la corrélation) ;
-  - **Exception Management .NET** (blocs `------- Exception Log Entry -------`) ;
-  - **profils CPU** : speedscope (`dotnet-trace convert --format speedscope`, py-spy, rbspy),
-    Chrome trace (`traceEvents`) et profil V8 (`.cpuprofile`, `node --cpu-prof`). Les piles
-    sont cumulées par fenêtre de 100 ms et par thread, et s'affichent dans le panneau Profil
-    (flame graph, arbre d'appels) ; un profil daté se place sur la chronologie.
-  - **traces réseau des navigateurs (HAR)** : l'export de l'onglet Réseau des DevTools
-    (Chrome, Edge, Firefox, Safari), de Fiddler ou de Playwright ; une requête par ligne,
-    avec sa durée, son statut (4xx en avertissement, 5xx et requêtes bloquées en erreur), ses
-    en-têtes, ses étapes et ses corps texte. Un `traceparent` ou un `X-Correlation-Id` la
-    relie aux logs du serveur.
-- **Onglets et panneaux ancrables** : un bouton **+** ouvre un onglet vide à remplir
-  (double-clic pour le renommer, clic droit pour son menu). Les onglets se réordonnent par
-  glisser-déposer et se rangent dans des **groupes d'onglets** nommés et colorés, repliables,
-  comme dans Chrome ou Edge. Les panneaux (Sources, Détail, Statistiques, Trace) s'ancrent à gauche, à
-  droite, sous la grille ou en bas de la fenêtre (toute la largeur, comme dans Visual Studio)
-  par glisser-déposer : en onglet d'un autre panneau, ou superposés dans une même
-  zone (par exemple Détail et Statistiques l'un au-dessus de l'autre à droite). Ils se
-  redimensionnent sans limite fixe (la grille garde de quoi rester lisible) et se replient ; la
-  disposition est mémorisée. Le **mode focus** (⇧⌘F /
-  Ctrl+Maj+F, ou le bouton de la barre d'outils) affiche la liste des évènements seule sur
-  toute la fenêtre ; Échap ou le même bouton ramène la disposition.
-- **Panneau Sources** : fichiers de la vue groupés par format, ajout/retrait, format et
-  décalage horaire par fichier, masquage d'une source ou de **tout un format (filtre par parser)**.
-- **Panneau Statistiques** : chiffres clés de la vue filtrée (évènements, erreurs,
-  avertissements, période), **chronologie** des évènements (un clic ou un glisser filtre la
-  période), répartition par niveau, par source et valeurs les plus fréquentes d'une colonne.
-- **Évènements multi-lignes** : piles d'appels et messages longs rattachés à leur évènement.
-- **Chronologie au-dessus de la grille** : histogramme des évènements (erreurs et
-  avertissements en évidence) ; un glisser filtre la période et la chronologie se recentre
-  dessus. Masquable depuis la barre d'outils.
-- **Regroupement des entrées** selon une colonne (niveau, source, logger…) : groupes
-  repliables avec leur nombre d'évènements, triés par nombre, valeur ou première apparition ;
-  ils suivent les filtres et les nouvelles lignes.
-- **Sélection multiple et export** : Maj + clic sélectionne une plage, ⌘ / Ctrl + clic ajoute
-  ou retire une ligne (Maj + flèches, ⌘A / Ctrl+A) ; ⌘C / Ctrl+C copie le texte complet des
-  évènements. La vue filtrée, ou les lignes sélectionnées, s'exporte en texte brut ou en CSV
-  (colonnes affichées, lisible par Excel).
-- **Identifiants de corrélation** : un clic droit sur une valeur → « Suivre cet identifiant »
-  filtre les évènements de toutes les sources qui la contiennent (propriétés comprises). Les
-  colonnes équivalentes (`correlationId`, `X-Correlation-Id`, `traceId`…, réglables) sont
-  réunies dans une colonne « Corrélation », et le détail d'un évènement liste les autres
-  évènements de même identifiant avec leur décalage dans le temps.
-- **Réception de logs par le réseau** (réglages → Réception réseau) : HTTP `POST /ingest`
-  (JSON, lignes JSON, tableaux) et `/api/events/raw`, compatible avec le sink Seq de Serilog
-  (port 5341 par défaut) ; UDP en log4j XML (log4net `UdpAppender`, NLog) ; **syslog** en UDP
-  et en TCP sur le même port (514 par défaut ; RFC 5424 et RFC 3164 : rsyslog, syslog-ng,
-  équipements réseau, serveurs Linux). Chaque émetteur devient un flux, ouvert dans une vue
-  comme un fichier et fusionnable avec des fichiers locaux ; mémoire bornée par flux.
-- **Traces et logs OpenTelemetry** (OTLP/HTTP, port 4318, protobuf ou JSON) : une
-  application .NET avec `AddOtlpExporter` envoie ses requêtes, appels HTTP, requêtes SQL et
-  logs à Loginu, un flux par service. Chaque span devient un évènement avec sa durée (barre
-  et unité lisible, filtre « > 500 ms »), son statut et son `traceId`, relié aux logs par la
-  corrélation ; règles « Spans lents » et « Erreurs HTTP » intégrées. Le panneau **Trace**
-  montre la cascade d'une requête : spans imbriqués sur une ligne de temps, logs à leur
-  instant, chemin critique, zoom. Le panneau **Profil** cumule les spans de la période et des
-  filtres de la vue : flame graph (zoom, recherche, couleurs par type ou par service), arbre
-  d'appels (temps total, temps propre, p95) et statistiques par endpoint (moyenne, p50, p95,
-  erreurs, requêtes les plus lentes). Voir [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
-- **Profileur .NET en direct** : le compagnon `loginu-dotnet` ([dotnet/](dotnet/README.md))
-  s'attache à une application .NET sans la redémarrer (EventPipe, sans droits
-  d'administrateur) et envoie ses piles d'appels à Loginu ; le panneau Profil en montre le flame
-  graph, à côté des logs et des traces de la même période. Lancé depuis Loginu (**Profiler
-  .NET**) ou en ligne de commande vers un `loginu-server`.
-- **Requêtes SQL d'Entity Framework, sans modifier l'application** : l'assistant
-  **Application .NET** lance une application .NET 6+ (projet, DLL ou exécutable) avec le
-  startup hook livré avec Loginu — ses requêtes EF Core et EF6, sa sortie console et, au besoin,
-  son profil CPU arrivent dans des flux —, donne les variables d'environnement à poser pour
-  Visual Studio, IIS ou un service, et installe l'intercepteur EF6 d'une application .NET
-  Framework (deux DLL sans dépendance, déclarées dans son `web.config`, avec sauvegarde). Loginu
-  exécute lui-même les commandes du compagnon `loginu-dotnet`, livré avec l'application. Dans le
-  code, les bibliothèques `Loginu.EntityFrameworkCore` et `Loginu.EntityFramework6`
-  ([dotnet/](dotnet/README.md)) font de même. Chaque requête porte son SQL, ses paramètres
-  (masquables), sa durée, ses lignes, son erreur et son `traceId` ; requêtes lentes mises en
-  évidence, SQL mis en forme et coloré dans le panneau Détail.
-- **Requêtes SQL des logs** : une requête est reconnue dans les évènements SQL et dans les
-  messages ordinaires (`Executing command: SELECT …`, paramètres d'EF Core puis requête,
-  Hibernate) ; le panneau Détail la met en forme, la copie avec ou sans les valeurs de ses
-  paramètres, et l'**exécute** sur SQL Server, PostgreSQL ou Oracle (connexions dans Réglages →
-  Bases de données, `loginu-dotnet sql`, pilotes managés) : paramètres préremplis, transaction
-  annulée par défaut, résultats copiables pour un tableur.
-- **Aides IA, facultatives** (désactivées par défaut, Réglages → IA) : **expliquer** un
-  évènement (panneau Détail), **chercher en langage naturel** (« les erreurs de PaymentService
-  depuis 9 h, sauf les timeouts » → filtres vérifiés, à appliquer), **analyser** une sélection
-  ou les erreurs de la vue (résumé, chronologie, cause probable, pistes, puis questions). Avec
-  Claude, ChatGPT, Gemini (clé d'API au trousseau), GitHub Copilot (sa CLI) ou un modèle local
-  (LM Studio, Ollama) ; secrets masqués avant l'envoi. Voir [docs/AI.md](docs/AI.md).
-- **Espaces de travail** : les onglets (sources, formats, décalages, filtres, regroupement,
-  groupes d'onglets) sont rouverts au démarrage, et s'enregistrent dans un fichier
-  `.loginu.json` (⌘S / Ctrl+S) aux chemins relatifs, à partager avec l'équipe. Dès qu'un
-  espace de travail a été enregistré, l'accueil s'affiche au démarrage : d'un côté, l'ouverture
-  de fichiers ou d'un dossier ; de l'autre, les espaces de travail et la dernière session, les
-  favoris, puis les fichiers récents (ceux qui n'existent plus sont signalés). Une étoile met un
-  fichier, un dossier ou un espace de travail en favori : il n'est jamais retiré de l'accueil.
-  Une ouverture longue affiche son avancement et s'annule (bouton **Annuler** ou Échap) :
-  les onglets déjà rouverts restent, la surveillance des vues ouvertes continue.
-- **Filtres** par colonne (contient, égal, regex, liste de valeurs, comparaisons…), recherche
-  plein texte ou regex avec surlignage, puces de niveau avec compteurs. Les niveaux de tous
-  les formats sont harmonisés (TRACE, DEBUG, INFO, WARN, ERROR, FATAL) : `INF`, `Information`,
-  `info` ou `fail` se filtrent et se comptent ensemble ; le texte garde le nom d'origine.
-- **Menus contextuels** sur les cellules (filtrer, exclure, fenêtre de temps, suivre un
-  identifiant, copier, grouper) et sur les en-têtes de colonnes (filtrer, grouper, ajuster la
-  largeur au contenu — aussi par double-clic sur le bord —, masquer ou réafficher une colonne).
-- **Colonnes regex** : extrayez une valeur (utilisateur, durée, identifiant…) de l'évènement
-  complet ou d'une autre colonne, puis filtrez dessus.
-- **Mise en forme conditionnelle** : couleur, fond, barre latérale, gras, italique, barré,
-  atténué ; sur la ligne ou la cellule, selon une condition sur une colonne.
-- **Thèmes complets** : Loginu, Darcula et IntelliJ (JetBrains), One Dark, Nord, Solarized et
-  GitHub, en clair et en sombre (surfaces, texte, niveaux, coloration syntaxique) ; mode
-  système, clair ou sombre, avec un thème de chaque famille au choix ; couleur d'accent
-  (par défaut la sarcelle de l'icône), densité, police, taille.
-- **Contraste élevé** (accessibilité) : un thème clair et un thème sombre aux contrastes
-  WCAG AAA (texte, niveaux, coloration syntaxique), bordures et focus clavier marqués ; choisis
-  aussi d'eux-mêmes quand Windows ou macOS demande plus de contraste (réglage désactivable).
-- **Coloration syntaxique** du panneau Détail : JSON, piles d'appels .NET, Java, JavaScript et
-  Python (cadres des bibliothèques atténués, méthodes de l'application en évidence),
-  exceptions, niveaux, dates, GUID, nombres, chemins et URL — une passe linéaire, bornée, sans
-  effet sur la grille.
-- **Raccourcis clavier adaptés au système** : ⌘ sur macOS (⌘O, ⌘T, ⌘F, ⌘,), Ctrl sous
-  Windows et Linux.
-- **Multilingue** : français et anglais (langue du système par défaut, choix dans les
-  réglages) ; ajouter une langue se résume à un fichier de traductions.
-- **Aide intégrée** (F1, ou « ? » dans la barre de titre) : prise en main, raccourcis, et un
-  guide par technologie pour envoyer ses logs à Loginu (Serilog, ILogger, OpenTelemetry,
-  NLog, log4net, Java, Node.js, Python, syslog, journald, Docker, Kubernetes, IIS, SQL
-  Server), avec des extraits à copier qui reprennent les ports réglés.
+- **Fast**: Rust engine, incremental reading and parallel processing; the interface only
+  renders visible rows. Order of magnitude: ~150 MB/s when loading, search across 3 million
+  lines in ~0.2 s (measurements and benchmark: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
+- **Auto-refresh**: only appended bytes are read again; file rotation and truncation are
+  detected. Optional auto-scroll, pause per view.
+- **Folder following**: follow a folder (patterns `*.log;*.txt`, subfolders optional); files
+  that appear in it (rotation, one file per day…) are added to the view automatically, with
+  their format detected. Dropping a folder onto the window follows it.
+- **Logs by URL** (desktop app): “Open a URL” (Ctrl+L, globe in the title bar) downloads a log
+  served over HTTP(S), detects its format and follows it like a file: fetched again every 5 s,
+  only the end is requested when the server accepts `Range` requests; a replaced document is
+  read again in full. A server that ignores `Range` sends back the whole document: it is then
+  fetched less often (depending on its size, and less and less often, up to 1 min, as long as
+  it does not change). Servers that require signing in (Bamboo, Jenkins, GitLab…): personal
+  token or username and password, kept in the system keychain for that host, never in the
+  address.
+- **Multi-source views**: open several files together (including different formats); they are
+  merged and sorted by time. A right-click or the Details panel filters **±5 s / ±30 s /
+  ±2 min around an event** across all sources. A per-source time offset corrects mismatched
+  clocks or time zones.
+- **Automatically detected formats**:
+  - text split by regex: log4j/logback, log4net, ASP.NET Core console (indented message, `=>`
+    scopes, `info`/`fail`… levels), SQL Server ERRORLOG (error number and severity as
+    columns), Spring Boot, Python `logging`, Serilog, NLog, HTTP access, Nginx and Apache
+    errors, PostgreSQL (DETAIL, HINT, STATEMENT attached), MySQL 8, CBS / DISM (Windows), BSD
+    syslog…;
+  - files in UTF-8, UTF-16 (detected by its BOM, like the SQL Server ERRORLOG) or
+    Windows-1252 (older Windows applications: each line that is not valid UTF-8 is read as
+    Windows-1252);
+  - **log4j / log4net XML** (`<log4j:event>`), including properties (`log4net:HostName`, `correlationId`…);
+  - **JSON, one event per line** (or per indented object spanning several lines, starting with
+    a line holding only `{`): Serilog CLEF (`@t`, `@mt`…), Serilog.Sinks.Http, pino and bunyan
+    (numeric levels), GELF (Graylog), **Docker json-file** (the application's line, often
+    itself JSON or logfmt, is decoded; lines split beyond 16 KB are joined back), **journald**
+    (`journalctl -o json`, `-o json-pretty` or `-o json-seq`: priority, program, systemd unit;
+    add `--all` to keep fields larger than 4 KB); other keys become properties;
+  - **journalctl -o short-iso** (and `short-iso-precise`), and rsyslog files with ISO dates:
+    `date host program[pid]: message`, including continuation lines and `-- Boot … --`
+    markers; the level is read from the start of the message when present (`fail: …`,
+    `[WARN] …`);
+  - **systemd journal export** (`journalctl -o export`, the `systemd-journal-remote` format):
+    same columns as journald JSON, including binary fields (multi-line message, ANSI colors
+    stripped);
+  - **Kubernetes CRI** (containerd, CRI-O: `timestamp stdout F …`, partial lines joined back,
+    JSON or logfmt content decoded) and **logfmt** (`time=… level=info msg="…"`);
+  - **W3C extended**: IIS (level derived from the HTTP status), HTTPERR (rejection reason) and
+    Windows Firewall (`pfirewall.log`: local times, blocked connections as warnings);
+  - **Syslog RFC 5424** (`<165>1 2026-10-19T09:41:02Z host app …`): level and facility derived
+    from the priority, structured data `[id param="value"]` as `id:param` columns (a `traceId`
+    there is recognized by correlation);
+  - **.NET Exception Management** (`------- Exception Log Entry -------` blocks);
+  - **CPU profiles**: speedscope (`dotnet-trace convert --format speedscope`, py-spy, rbspy),
+    Chrome trace (`traceEvents`) and V8 profile (`.cpuprofile`, `node --cpu-prof`). Stacks are
+    aggregated per 100 ms window and per thread, and are shown in the Profile panel (flame
+    graph, call tree); a timestamped profile is placed on the timeline.
+  - **browser network traces (HAR)**: the export of the DevTools Network tab (Chrome, Edge,
+    Firefox, Safari), Fiddler or Playwright; one request per row, with its duration, its status
+    (4xx as warnings, 5xx and blocked requests as errors), its headers, its timings and its text
+    bodies. A `traceparent` or an `X-Correlation-Id` links it to the server logs.
+- **Tabs and dockable panels**: a **+** button opens an empty tab to fill (double-click to
+  rename it, right-click for its menu). Tabs are reordered by drag and drop and arranged into
+  named, colored, collapsible **tab groups**, as in Chrome or Edge. Panels (Sources, Details,
+  Statistics, Trace) dock on the left, on the right, below the grid or at the bottom of the
+  window (full width, as in Visual Studio) by drag and drop: as a tab of another panel, or
+  stacked in the same area (for example Details and Statistics one above the other on the
+  right). They resize without a fixed limit (the grid keeps enough room to stay readable) and
+  collapse; the layout is remembered. **Focus mode** (⇧⌘F / Ctrl+Shift+F, or the toolbar
+  button) shows the event list alone across the whole window; Esc or the same button restores
+  the layout.
+- **Sources panel**: files of the view grouped by format, add/remove, format and time offset
+  per file, hiding a source or **a whole format (filter by parser)**.
+- **Statistics panel**: key figures of the filtered view (events, errors, warnings, period),
+  event **timeline** (a click or a drag filters the period), breakdown by level, by source and
+  most frequent values of a column.
+- **Multi-line events**: stack traces and long messages attached to their event.
+- **Timeline above the grid**: histogram of events (errors and warnings highlighted); a drag
+  filters the period and the timeline zooms in on it. Can be hidden from the toolbar.
+- **Grouping entries** by a column (level, source, logger…): collapsible groups with their
+  event count, sorted by count, value or first occurrence; they follow filters and new lines.
+- **Multiple selection and export**: Shift + click selects a range, ⌘ / Ctrl + click adds or
+  removes a row (Shift + arrows, ⌘A / Ctrl+A); ⌘C / Ctrl+C copies the full text of the events.
+  The filtered view, or the selected rows, can be exported as plain text or CSV (displayed
+  columns, readable by Excel).
+- **Correlation identifiers**: right-clicking a value → “Follow this identifier” filters the
+  events of all sources that contain it (properties included). Equivalent columns
+  (`correlationId`, `X-Correlation-Id`, `traceId`…, configurable) are merged into a
+  “Correlation” column, and an event's details list the other events with the same identifier
+  along with their time offset.
+- **Receiving logs over the network** (settings → Network): HTTP `POST /ingest` (JSON, JSON
+  lines, arrays) and `/api/events/raw`, compatible with the Serilog Seq sink (port 5341 by
+  default); UDP as log4j XML (log4net `UdpAppender`, NLog); **syslog** over UDP and TCP on the
+  same port (514 by default; RFC 5424 and RFC 3164: rsyslog, syslog-ng, network devices, Linux
+  servers). Each sender becomes a stream, opened in a view like a file and mergeable with local
+  files; memory is bounded per stream.
+- **OpenTelemetry traces and logs** (OTLP/HTTP, port 4318, protobuf or JSON): a .NET
+  application with `AddOtlpExporter` sends its requests, HTTP calls, SQL queries and logs to
+  Loginu, one stream per service. Each span becomes an event with its duration (bar and
+  readable unit, “> 500 ms” filter), its status and its `traceId`, linked to the logs through
+  correlation; built-in “Slow spans” and “HTTP errors” rules. The **Trace** panel shows a
+  request's waterfall: nested spans on a timeline, logs at their point in time, critical path,
+  zoom. The **Profile** panel aggregates the spans of the view's period and filters: flame
+  graph (zoom, search, colors by type or by service), call tree (total time, self time, p95)
+  and per-endpoint statistics (mean, p50, p95, errors, slowest requests). See
+  [docs/OPENTELEMETRY.md](docs/OPENTELEMETRY.md).
+- **Live .NET profiler**: the `loginu-dotnet` companion ([dotnet/](dotnet/README.md)) attaches
+  to a .NET application without restarting it (EventPipe, no administrator rights) and sends
+  its call stacks to Loginu; the Profile panel shows their flame graph, next to the logs and
+  traces of the same period. Started from Loginu (**Profile .NET**) or from the command line
+  towards a `loginu-server`.
+- **Entity Framework SQL queries, without changing the application**: the **.NET
+  application** wizard launches a .NET 6+ application (project, DLL or executable) with the
+  startup hook shipped with Loginu — its EF Core and EF6 queries, its console output and, if
+  needed, its CPU profile arrive in streams —, gives the environment variables to set for
+  Visual Studio, IIS or a service, and installs the EF6 interceptor of a .NET Framework
+  application (two dependency-free DLLs, declared in its `web.config`, with a backup). Loginu
+  runs the commands of the `loginu-dotnet` companion itself, shipped with the application. In
+  code, the `Loginu.EntityFrameworkCore` and `Loginu.EntityFramework6` libraries
+  ([dotnet/](dotnet/README.md)) do the same. Each query carries its SQL, its parameters
+  (maskable), its duration, its rows, its error and its `traceId`; slow queries are
+  highlighted, SQL is formatted and highlighted in the Details panel.
+- **SQL queries from logs**: a query is recognized in SQL events and in ordinary messages
+  (`Executing command: SELECT …`, EF Core parameters followed by the query, Hibernate); the
+  Details panel formats it, copies it with or without its parameter values, and **runs** it on
+  SQL Server, PostgreSQL or Oracle (connections in Settings → Databases, `loginu-dotnet sql`,
+  managed drivers): parameters prefilled, transaction rolled back by default, results ready to
+  copy into a spreadsheet.
+- **Optional AI assistance** (off by default, Settings → AI): **explain** an event (Details
+  panel), **search in natural language** (“PaymentService errors since 9 am, except timeouts”
+  → checked filters, to apply), **analyze** a selection or the view's errors (summary,
+  timeline, likely cause, leads, then questions). With Claude, ChatGPT, Gemini (API key in the
+  keychain), GitHub Copilot (its CLI) or a local model (LM Studio, Ollama); secrets are masked
+  before sending. See [docs/AI.md](docs/AI.md).
+- **Workspaces**: tabs (sources, formats, offsets, filters, grouping, tab groups) are reopened
+  at startup, and can be saved to a `.loginu.json` file (⌘S / Ctrl+S) with relative paths, to
+  share with your team. Once a workspace has been saved, the home screen shows at startup: on
+  one side, opening files or a folder; on the other, workspaces and the last session,
+  favorites, then recent files (those that no longer exist are flagged). A star makes a file,
+  a folder or a workspace a favorite: it is never removed from the home screen. A long opening
+  shows its progress and can be canceled (**Cancel** button or Esc): tabs already reopened
+  stay, and monitoring of open views continues.
+- **Filters** per column (contains, equals, regex, list of values, comparisons…), full-text or
+  regex search with highlighting, level chips with counters. Levels of all formats are
+  normalized (TRACE, DEBUG, INFO, WARN, ERROR, FATAL): `INF`, `Information`, `info` or `fail`
+  are filtered and counted together; the text keeps the original name.
+- **Context menus** on cells (filter, exclude, time window, follow an identifier, copy, group)
+  and on column headers (filter, group, fit width to content — also by double-clicking the
+  edge —, hide or show a column).
+- **Regex columns**: extract a value (user, duration, identifier…) from the whole event or
+  from another column, then filter on it.
+- **Conditional formatting**: color, background, side bar, bold, italic, strikethrough,
+  dimmed; on the row or the cell, based on a condition on a column.
+- **Complete themes**: Loginu, Darcula and IntelliJ (JetBrains), One Dark, Nord, Solarized and
+  GitHub, in light and dark (surfaces, text, levels, syntax highlighting); system, light or
+  dark mode, with a theme of your choice from each family; accent color (by default the
+  icon's teal), density, font, size.
+- **High contrast** (accessibility): a light theme and a dark theme with WCAG AAA contrast
+  (text, levels, syntax highlighting), strong borders and keyboard focus; also chosen
+  automatically when Windows or macOS asks for more contrast (setting can be turned off).
+- **Syntax highlighting** in the Details panel: JSON, .NET, Java, JavaScript and Python stack
+  traces (library frames dimmed, application methods highlighted), exceptions, levels, dates,
+  GUIDs, numbers, paths and URLs — a single linear, bounded pass, with no effect on the grid.
+- **Platform-aware keyboard shortcuts**: ⌘ on macOS (⌘O, ⌘T, ⌘F, ⌘,), Ctrl on Windows and
+  Linux.
+- **Multilingual**: French and English (system language by default, selectable in the
+  settings); adding a language comes down to a single translation file.
+- **Built-in help** (F1, or “?” in the title bar): getting started, shortcuts, and a guide per
+  technology to send your logs to Loginu (Serilog, ILogger, OpenTelemetry, NLog, log4net,
+  Java, Node.js, Python, syslog, journald, Docker, Kubernetes, IIS, SQL Server), with snippets
+  to copy that use the configured ports.
 
 ## Installation
 
-Téléchargez l'installateur de votre système dans les
+Download the installer for your system from the
 [releases](https://github.com/MrBiggleux/loginu/releases) (`.msi`/`.exe`, `.dmg`, `.deb`/`.rpm`/`.AppImage`).
 
-> Les binaires ne sont pas encore signés : Windows SmartScreen et macOS Gatekeeper afficheront
-> un avertissement à la première ouverture.
+> The binaries are not signed yet: Windows SmartScreen and macOS Gatekeeper will show a
+> warning the first time they are opened. On macOS (Apple Silicon), the application is signed
+> ad hoc but not notarized by Apple: allow its first launch in **System Settings › Privacy &
+> Security › Open Anyway**.
 
-## Serveur Loginu (interface web)
+## Loginu server (web interface)
 
-`loginu-server` publie Loginu sur un serveur (VM, conteneur) : l'équipe le consulte depuis un
-navigateur, sans installer l'application. Il lit les fichiers des dossiers autorisés, reçoit
-les logs envoyés par les applications (mêmes points d'entrée que l'application de bureau) et
-pousse les nouvelles lignes en direct.
+`loginu-server` publishes Loginu on a server (VM, container): the team uses it from a browser,
+without installing the application. It reads files from the allowed folders, receives the logs
+sent by applications (same endpoints as the desktop app) and pushes new lines live.
 
 ```bash
-# HTTP sur un port choisi, fichiers de /var/log, accès protégé par un jeton
+# HTTP on a chosen port, files from /var/log, access protected by a token
 loginu-server --listen 0.0.0.0:8080 --root /var/log --token "$LOGINU_TOKEN"
 
-# HTTPS (certificat et clé PEM), réception UDP log4j XML et syslog (UDP et TCP) en plus
+# HTTPS (PEM certificate and key), plus UDP log4j XML and syslog (UDP and TCP) reception
 loginu-server --listen 0.0.0.0:8443 --tls-cert cert.pem --tls-key key.pem \
   --root /var/log --token "$LOGINU_TOKEN" --udp 0.0.0.0:7071 --syslog 0.0.0.0:514
 
-# Docker : les logs à lire sont montés dans /logs ; syslog reçu sur 5514, publié sur 514
+# Docker: logs to read are mounted in /logs; syslog received on 5514, published on 514
 docker run -p 8080:8080 -p 514:5514/udp -p 514:5514/tcp -v /var/log:/logs:ro \
   -e LOGINU_TOKEN=… ghcr.io/mrbiggleux/loginu-server
 
-# Côté serveurs Linux (rsyslog, /etc/rsyslog.d/loginu.conf) : @@ en TCP, @ en UDP
-*.* @@serveur-loginu:514
+# On Linux servers (rsyslog, /etc/rsyslog.d/loginu.conf): @@ for TCP, @ for UDP
+*.* @@loginu-host:514
 ```
 
-- **Écoute** : `--listen adresse:port` (`127.0.0.1:8080` par défaut) ; HTTPS avec
-  `--tls-cert` et `--tls-key`, HTTP sinon.
-- **Accès** : seuls les dossiers `--root` sont lisibles (navigateur de fichiers du serveur à
-  la place des dialogues) ; avec `--token`, l'interface (`https://serveur/?token=…`), l'API
-  et la réception HTTP exigent le jeton (`Authorization: Bearer`, ou `X-Seq-ApiKey` pour
-  Serilog). UDP et syslog n'ont pas d'authentification (le protocole n'en prévoit pas) : à
-  réserver à un réseau de confiance ou à protéger par le pare-feu.
-- **OpenTelemetry** : `POST /v1/traces` et `POST /v1/logs` sur le port principal, avec le
-  jeton (`OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <jeton>`).
-- **Syslog** : `--syslog adresse:port` écoute en UDP et en TCP (découpage RFC 6587 :
-  comptage d'octets ou fin de ligne). Un port inférieur à 1024 (514) demande des droits
-  d'administrateur hors conteneur.
-- Chaque option a sa variable d'environnement (`LOGINU_LISTEN`, `LOGINU_ROOTS`, `LOGINU_TOKEN`…) :
-  `loginu-server --help`. Les archives par système (exécutable + interface) sont attachées aux
+- **Listening**: `--listen address:port` (`127.0.0.1:8080` by default); HTTPS with
+  `--tls-cert` and `--tls-key`, HTTP otherwise.
+- **Access**: only the `--root` folders can be read (the server's file browser replaces the
+  dialogs); with `--token`, the interface (`https://server/?token=…`), the API and HTTP
+  reception require the token (`Authorization: Bearer`, or `X-Seq-ApiKey` for Serilog). UDP and
+  syslog have no authentication (the protocol does not provide any): keep them to a trusted
+  network or protect them with the firewall.
+- **OpenTelemetry**: `POST /v1/traces` and `POST /v1/logs` on the main port, with the token
+  (`OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <token>`).
+- **Syslog**: `--syslog address:port` listens over UDP and TCP (RFC 6587 framing: octet
+  counting or end of line). A port below 1024 (514) requires administrator rights outside a
+  container.
+- Each option has its environment variable (`LOGINU_LISTEN`, `LOGINU_ROOTS`, `LOGINU_TOKEN`…):
+  `loginu-server --help`. Per-system archives (executable + interface) are attached to the
   releases.
-- **Venant de Loggy (≤ 0.2)** : tout porte désormais le nom Loginu (`loginu-server`,
-  `loginu-dotnet`, `LOGINU_*`, `.loginu.json`, `Loginu.*` en .NET). Les anciens noms restent
-  compris : variables `LOGGY_*` (le serveur signale celles à renommer), option `--loggy`,
-  espaces de travail `.loggy.json`, intercepteur EF6 installé par Loggy (remplacé par
-  `loginu-dotnet ef6 install`, retiré par `uninstall`). Réglages et données de l'application
-  sont gardés.
+- **Coming from Loggy (≤ 0.2)**: everything is now named Loginu (`loginu-server`,
+  `loginu-dotnet`, `LOGINU_*`, `.loginu.json`, `Loginu.*` in .NET). The old names are still
+  understood: `LOGGY_*` variables (the server reports those to rename), the `--loggy` option,
+  `.loggy.json` workspaces, the EF6 interceptor installed by Loggy (replaced by
+  `loginu-dotnet ef6 install`, removed by `uninstall`). Application settings and data are
+  kept.
 
-## Développement
+## Development
 
-Prérequis : [Node.js 22+](https://nodejs.org), [Rust](https://rustup.rs) (via rustup), et les
-[dépendances système de Tauri](https://tauri.app/start/prerequisites/) : sous Windows, les
-« Build Tools for Visual Studio » (charge de travail « Développement Desktop en C++ ») et
-WebView2 ; Xcode CLT sous macOS ; `libwebkit2gtk-4.1-dev` sous Linux.
+Prerequisites: [Node.js 22+](https://nodejs.org), [Rust](https://rustup.rs) (via rustup), and
+the [Tauri system dependencies](https://tauri.app/start/prerequisites/): on Windows, the “Build
+Tools for Visual Studio” (“Desktop development with C++” workload) and WebView2; Xcode CLT on
+macOS; `libwebkit2gtk-4.1-dev` on Linux.
 
-La version de Rust est fixée par [`rust-toolchain.toml`](rust-toolchain.toml) : rustup
-l'installe tout seul au premier lancement. `npm run app` vérifie d'abord les prérequis
-(`npm run doctor`) et indique quoi faire s'il en manque un. Par exemple, avec un rustup
-installé par winget sans toolchain : `rustup default stable`.
+The Rust version is pinned by [`rust-toolchain.toml`](rust-toolchain.toml): rustup installs it
+on its own at first launch. `npm run app` first checks the prerequisites (`npm run doctor`) and
+tells you what to do if one is missing. For example, with a rustup installed by winget without
+a toolchain: `rustup default stable`.
 
-Le moteur d'analyse et le rendu des logs viennent du kit du Bestiaire, en sous-module
-(`vendor/bestiaire`, dépôt privé `MrBiggleux/bestiaire`) : cloner avec
-`git clone --recurse-submodules`, ou après un clone `git submodule update --init`.
+The log parsing engine and log rendering come from the Bestiaire kit, as a submodule
+(`vendor/bestiaire`, public repository [`MrBiggleux/bestiaire`](https://github.com/MrBiggleux/bestiaire)): clone with
+`git clone --recurse-submodules`, or after a clone `git submodule update --init`.
 
 ```bash
 npm install
-npm run app          # application de bureau, rechargement à chaud
-npm run dev          # interface seule dans le navigateur, avec un moteur de démonstration
-npm run gen:log -- samples/live.log 5   # écrit 5 lignes/s pour tester le suivi
-npm run app:build    # installateur pour le système courant
+npm run app          # desktop app, hot reload
+npm run dev          # interface only in the browser, with a demo engine
+npm run gen:log -- samples/live.log 5   # writes 5 lines/s to test tailing
+npm run app:build    # installer for the current system
 ```
 
-Vérifications (à lancer avant de pousser ; la CI ne tourne qu'à la main) :
+Checks (run them before pushing; the CI runs them again on every pull request, on Windows,
+Linux and macOS):
 
 ```bash
 npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-dotnet test dotnet/Loginu.sln   # compagnons .NET (SDK .NET 8)
+dotnet test dotnet/Loginu.sln   # .NET companions (.NET 8 SDK)
 ```
 
-Mesurer le moteur sur vos propres fichiers, sans interface :
+Benchmark the engine on your own files, without the interface:
 
 ```bash
 cargo run --release -p loginu-core --example inspect -- app.log iis.log events.xml
 ```
 
-Le dossier [`samples/`](samples) contient un exemple de chaque format.
+The [`samples/`](samples) folder contains an example of each format.
 
-### Publier une version soi-même (site du Bestiaire)
+### Release notes
 
-Sans compilation sur GitHub Actions (ni minutes consommées) : `npm run publication` compile
-les installateurs sur ce poste et prépare le dossier attendu par le site du Bestiaire
-(`public/telechargements/loginu/`) ; `--release` les publie aussi sur GitHub.
+`CHANGELOG.md`, in English, is written by release-please from the commit messages and pull
+request titles (Conventional Commits): it is the text of the GitHub releases and of the
+Bestiaire site. The application shows the notes in the user's language, translated in
+[`src/help/changelog/fr.md`](src/help/changelog/fr.md) (same versions, sections and items in
+the same order, checked by `src/lib/releaseNotes.test.ts`); a version not translated yet shows
+in English. A visible change therefore needs a line in `CHANGELOG.md` (its `feat:`, `fix:`…
+title) and in `src/help/changelog/fr.md`.
+
+Issue, pull request and commit links of versions up to 0.4.0 point at
+`MrBiggleux/loginu-archive`, the repository that keeps the history from before Loginu went
+public (the tags were kept, so the compare links did not change).
+
+### Publishing a release yourself (Bestiaire site)
+
+Without building on GitHub Actions: `npm run publication` builds
+the installers on this machine and prepares the folder expected by the Bestiaire site
+(`public/telechargements/loginu/`); `--release` also publishes them on GitHub.
 
 ```sh
-npm run publication                                  # version de package.json
-npm run publication -- --version 0.5.0-beta.1        # préversion
-npm run publication -- --release                     # + release GitHub, puis le site se republie
+npm run publication                                  # version from package.json
+npm run publication -- --version 0.5.0-beta.1        # pre-release
+npm run publication -- --release                     # + GitHub release, then the site is republished
 npm run publication -- --sortie ../bestiaire/public/telechargements/loginu
 npm run publication -- --notes-seules
 ```
 
-- **Résultat** : `publication/<version>/notes.md` et les installateurs (`*-setup.exe`,
-  `*.msi`, `*.dmg`, `*.AppImage`, `*.deb`, `*.rpm`), plus `publication/historique.json`, les
-  notes de toutes les versions publiées au format du site (complété à chaque publication,
-  versions de `CHANGELOG.md` comprises).
-- **Notes** : section de la version dans `CHANGELOG.md` s'il existe, sinon commits
-  (Conventional Commits) depuis le tag précédent, rangés comme le changelog des autres
-  applications (✨ Nouveautés, 🐛 Corrections…).
-- **Version** : `--version` est écrite le temps de la compilation dans `package.json` et
-  `Cargo.toml` (version vue par l'interface et par le moteur), puis ces fichiers sont remis en
-  l'état, même après une erreur ou un Ctrl+C.
-- **Signatures** : avec la clé privée des mises à jour (`TAURI_SIGNING_PRIVATE_KEY_PATH`, son
-  chemin, ou `TAURI_SIGNING_PRIVATE_KEY`, son contenu, et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`),
-  chaque installateur reçoit son `.sig`, publié à côté ; sans clé, simple avertissement.
-- **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
-  puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
-  (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.
-- **`--release`** (GitHub CLI `gh` connecté, commit déjà poussé) : release créée avec les
-  installateurs et les notes (préversion si la version en est une), ou installateurs ajoutés
-  à une release existante ; le site du Bestiaire est prévenu et se republie (`--sans-site`
-  pour s'en passer). Avec la variable de dépôt `PUBLICATION_LOCALE` à `true` (Settings → Secrets and variables → Actions → Variables), la release créée par release-please n'est plus compilée sur Actions : `npm run publication -- --release` lui ajoute les installateurs compilés sur le poste (le serveur se publie alors par une exécution manuelle) ; les exécutions manuelles du workflow restent possibles.
-- `--sans-compilation` reprend les installateurs déjà compilés ; réglages propres à
-  l'application dans la section `publication` de `package.json` ;
-  `npm run publication -- -h` pour tout le détail. Script commun aux applications de la
-  suite (repris de Datanuki).
+- **Output**: `publication/<version>/notes.md` and the installers (`*-setup.exe`, `*.msi`,
+  `*.dmg`, `*.AppImage`, `*.deb`, `*.rpm`), plus `publication/historique.json`, the notes of
+  every published version in the site's format (completed at each publication, including the
+  versions from `CHANGELOG.md`).
+- **Notes**: the version's section in `CHANGELOG.md` if it exists, otherwise the commits
+  (Conventional Commits) since the previous tag, arranged like the other applications'
+  changelog (✨ Nouveautés, 🐛 Corrections…: headings of the script shared by the suite).
+- **Version**: `--version` is written into `package.json` and `Cargo.toml` for the duration of
+  the build (version seen by the interface and by the engine), then these files are restored,
+  even after an error or a Ctrl+C.
+- **Signatures**: with the updater private key (`TAURI_SIGNING_PRIVATE_KEY_PATH`, its path, or
+  `TAURI_SIGNING_PRIVATE_KEY`, its content, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), each
+  installer gets its `.sig`, published next to it; without a key, just a warning.
+- **Systems**: each machine only produces its own installers; build on each system then merge
+  the folders (an existing folder is completed). A non-numeric pre-release (`-beta.1`) has no
+  MSI installer: WiX rejects it, only the NSIS installer is produced.
+- **`--release`** (GitHub CLI `gh` signed in, commit already pushed): a release is created with
+  the installers and the notes (a pre-release if the version is one), or the installers are
+  added to an existing release; the Bestiaire site is notified and republishes itself
+  (`--sans-site` to skip it). With the `PUBLICATION_LOCALE` repository variable set to `true`
+  (Settings → Secrets and variables → Actions → Variables), the release created by
+  release-please is no longer built on Actions: `npm run publication -- --release` adds the
+  installers built on the machine to it (the server is then published by a manual run); manual
+  runs of the workflow remain possible.
+- `--sans-compilation` reuses the installers already built; application-specific settings are
+  in the `publication` section of `package.json`; `npm run publication -- -h` for full
+  details. Script shared by the applications of the suite (taken from Datanuki).
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md) : moteur Rust, couche Tauri, serveur, interface React.
-- [Organisation GitHub](docs/GITHUB.md) : issues, Projects, versions et releases.
-- [OpenTelemetry](docs/OPENTELEMETRY.md) : traces et logs des applications .NET.
-- [Aides IA](docs/AI.md) : fournisseurs, ce qui est envoyé, secrets masqués, poste géré.
-- [Astuces React](docs/REACT.md) : les notions React utilisées dans le code, pour progresser.
-- [Contribuer](CONTRIBUTING.md)
+- [Architecture](docs/ARCHITECTURE.md): Rust engine, Tauri layer, server, React interface.
+- [GitHub organization](docs/GITHUB.md): issues, Projects, versions and releases.
+- [OpenTelemetry](docs/OPENTELEMETRY.md): traces and logs of .NET applications.
+- [AI assistance](docs/AI.md): providers, what is sent, masked secrets, managed machines.
+- [React tips](docs/REACT.md): the React concepts used in the code, to learn as you go.
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-## Licence
+## License
 
-[MIT](LICENSE)
+[GNU GPL v3.0 or later](LICENSE) (`GPL-3.0-or-later`), © 2026 MrBiggleux. Loginu may be used,
+studied, modified and redistributed; a modified version that is distributed must be distributed
+under the same license, with its source code. Versions up to 0.4.0 were released under the MIT
+license.
+
+The .NET libraries and companion in [`dotnet/`](dotnet/) (`Loginu.Sql`,
+`Loginu.EntityFrameworkCore`, `Loginu.EntityFramework6`, the startup hook and `loginu-dotnet`)
+stay under the [MIT license](dotnet/LICENSE): they run inside your own applications, which keep
+their license.

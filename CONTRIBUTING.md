@@ -1,55 +1,71 @@
-# Contribuer à Loginu
+**English** · [Français](CONTRIBUTING.fr.md)
 
-## Mise en route
+# Contributing to Loginu
 
-Voir la section « Développement » du [README](README.md). En bref :
-`git submodule update --init` (kit du Bestiaire, `vendor/bestiaire`), `npm install` puis
-`npm run app`. Pour travailler sur l'interface seule, `npm run dev` l'ouvre dans le navigateur
-avec un moteur de démonstration (logs générés).
+Loginu is public to be read and reused (GPL-3.0-or-later license, see [LICENSE](LICENSE); the
+.NET libraries of `dotnet/` are under the MIT license), but it is maintained by its author
+alone: **outside pull requests are not merged**.
 
-## Organisation
+- A bug, an idea or a log format to support: open an issue (templates provided). Remove
+  anything sensitive from the logs you paste first (host names, addresses, users, tokens).
+- A security vulnerability: see [SECURITY.md](SECURITY.md), never a public issue.
+- You are free to fork the repository and adapt the code under the terms of the license.
 
-- Une issue par sujet ; le flux complet (projet, versions, releases) est décrit dans
+The rest of this page describes how the project is worked on, for the author and for forks.
+
+## Getting started
+
+See the “Development” section of the [README](README.md). In short:
+`git submodule update --init` (Bestiaire kit, `vendor/bestiaire`), `npm install` then
+`npm run app`. To work on the interface alone, `npm run dev` opens it in the browser with a
+demo engine (generated logs).
+
+## Organization
+
+- One issue per topic; the full flow (project, versions, releases) is described in
   [docs/GITHUB.md](docs/GITHUB.md).
-- Une branche par issue, une PR par branche, fusion en _squash_.
-- Le **titre de la PR** suit [Conventional Commits](https://www.conventionalcommits.org/fr/) :
-  `feat(formats): prise en charge de Serilog JSON`, `fix: tri des sources sans horodatage`…
-  Il devient le message du commit et alimente le CHANGELOG.
+- One branch per issue, one PR per branch, _squash_ merge.
+- The **PR title** follows [Conventional Commits](https://www.conventionalcommits.org/en/):
+  `feat(formats): support Serilog JSON`, `fix: sorting of sources without timestamps`…
+  It becomes the commit message and feeds the CHANGELOG.
 
 ## Conventions
 
-- **Rust** : `cargo fmt`, `cargo clippy -- -D warnings`. Le moteur (`crates/loginu-core`) ne
-  dépend pas de Tauri : ajoutez-y les tests (fichiers temporaires avec `tempfile`).
-- **TypeScript** : Prettier + ESLint (`npm run format`, `npm run lint`), mode `strict`.
-- Textes de l'interface et commentaires en français.
-- **Données réelles** : n'ajoutez jamais de logs de production au dépôt (noms, e-mails,
-  machines…). Les exemples de `samples/` sont fictifs.
+- **Rust**: `cargo fmt`, `cargo clippy -- -D warnings`. The engine (`crates/loginu-core`) does
+  not depend on Tauri: add tests there (temporary files with `tempfile`).
+- **TypeScript**: Prettier + ESLint (`npm run format`, `npm run lint`), `strict` mode.
+- **Languages**: documentation, commit messages, pull requests and the CHANGELOG in English.
+  UI texts: French is the typed reference, the English translation is mandatory
+  (`src/i18n/locales/`). Code comments are in French so far: follow the language of the
+  surrounding file.
+- **Real data**: never add production logs to the repository (names, e-mails, machines…). The
+  examples in `samples/` are fictitious.
 
-## Ajouter un format
+## Adding a format
 
-Le moteur d'analyse est partagé avec les autres applications de la suite : il vit dans le
-dépôt `bestiaire` (`crates/bestiaire-logparse`, sous-module `vendor/bestiaire`). Un format se
-corrige ou s'ajoute **là-bas** (PR sur `bestiaire`), puis le sous-module est monté ici
-(`git -C vendor/bestiaire checkout <commit>` et `git add vendor/bestiaire`).
+The parsing engine is shared with the other applications of the suite: it lives in the
+`bestiaire` repository (`crates/bestiaire-logparse`, submodule `vendor/bestiaire`). A format is
+fixed or added **there** (PR on `bestiaire`), then the submodule is bumped here
+(`git -C vendor/bestiaire checkout <commit>` and `git add vendor/bestiaire`).
 
-- **Format texte** : souvent un simple profil regex suffit, dans `builtin_profiles` de
-  `crates/bestiaire-logparse/src/profiles.rs`, puis
-  `BESTIAIRE_BLESS=1 cargo test -p bestiaire-logparse` pour régénérer sa copie lue par les
-  interfaces (`packages/log-render/src/builtin.json`) ; testable dans _Réglages → Formats_.
-- **Format structuré** (JSON, XML…) : un décodeur dans `formats.rs` du même crate, une
-  variante de `FormatKind`, sa détection dans `detect.rs`, et un exemple fictif dans
-  `fixtures/` (et dans `samples/` ici).
+- **Text format**: a simple regex profile is often enough, in `builtin_profiles` of
+  `crates/bestiaire-logparse/src/profiles.rs`, then
+  `BESTIAIRE_BLESS=1 cargo test -p bestiaire-logparse` to regenerate its copy read by the
+  interfaces (`packages/log-render/src/builtin.json`); can be tested in _Settings → Formats_.
+- **Structured format** (JSON, XML…): a decoder in `formats.rs` of the same crate, a
+  `FormatKind` variant, its detection in `detect.rs`, and a fictitious example in `fixtures/`
+  (and in `samples/` here).
 
-## Ajouter une langue
+## Adding a language
 
-1. Copier `src/i18n/locales/en.ts` en `src/i18n/locales/xx.ts` et traduire les textes. Le type
-   `Messages` garantit qu'aucune clé ne manque : TypeScript refuse de compiler sinon.
-2. Ajouter la langue dans `LANGUAGES` (`src/i18n/languages.ts`) avec sa locale (formats de
-   nombres et de dates) et son drapeau, importé de `country-flag-icons/react/3x2` (SVG :
-   rendu identique sous Windows, macOS et Linux, contrairement aux drapeaux emoji).
-3. `npm test` vérifie que toutes les clés sont présentes et non vides.
+1. Copy `src/i18n/locales/en.ts` to `src/i18n/locales/xx.ts` and translate the texts. The
+   `Messages` type guarantees that no key is missing: TypeScript refuses to compile otherwise.
+2. Add the language to `LANGUAGES` (`src/i18n/languages.ts`) with its locale (number and date
+   formats) and its flag, imported from `country-flag-icons/react/3x2` (SVG: identical
+   rendering on Windows, macOS and Linux, unlike emoji flags).
+3. `npm test` checks that all keys are present and non-empty.
 
-Dans le code, les textes passent par `const t = useT()` puis `t('section.cle', { variable })`
-(clés autocomplétées). Les pluriels s'écrivent `{ one: '…', other: '…' }` avec un paramètre
-`count`. Les erreurs du moteur Rust arrivent sous forme de codes (`errors.*`), traduits par
+In code, texts go through `const t = useT()` then `t('section.key', { variable })`
+(autocompleted keys). Plurals are written `{ one: '…', other: '…' }` with a `count`
+parameter. Errors from the Rust engine arrive as codes (`errors.*`), translated by
 `describeError`.
