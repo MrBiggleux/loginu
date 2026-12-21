@@ -213,6 +213,14 @@ Téléchargez l'installateur de votre système dans les
 > ad hoc mais pas notarisée par Apple : autorisez son premier lancement dans **Réglages Système ›
 > Confidentialité et sécurité › Ouvrir quand même**.
 
+**Mises à jour** : à partir de la 0.5.0, l'application de bureau recherche une nouvelle version
+au lancement puis toutes les six heures (**Réglages › Mises à jour** ; `LOGINU_UPDATES=off` les
+coupe pour tout un poste), montre ses notes dans la langue de l'interface, la télécharge, vérifie
+sa signature et l'installe au redémarrage — Windows (NSIS ou MSI), macOS, AppImage Linux, `.deb`
+et `.rpm` (ces deux derniers demandent le mot de passe administrateur). Les versions jusqu'à la
+0.4.0 n'ont pas de mise à jour automatique : installer la 0.5.0 une fois à la main. Le serveur
+Loginu se met à jour par son image Docker ou son archive.
+
 ## Serveur Loginu (interface web)
 
 `loginu-server` publie Loginu sur un serveur (VM, conteneur) : l'équipe le consulte depuis un
@@ -339,7 +347,10 @@ npm run publication -- --notes-seules
   l'état, même après une erreur ou un Ctrl+C.
 - **Signatures** : avec la clé privée des mises à jour (`TAURI_SIGNING_PRIVATE_KEY_PATH`, son
   chemin, ou `TAURI_SIGNING_PRIVATE_KEY`, son contenu, et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`),
-  chaque installateur reçoit son `.sig`, publié à côté ; sans clé, simple avertissement.
+  chaque installateur reçoit son `.sig`, publié à côté ; sans clé, simple avertissement. Aucun
+  `latest.json` n'est écrit : les copies installées ne se voient pas proposer une release publiée
+  ainsi et, tant qu'elle est la plus récente, les mises à jour automatiques restent muettes.
+  Préférer le workflow Release pour toute version destinée aux installations existantes.
 - **Systèmes** : chaque poste ne produit que ses installateurs ; compiler sur chaque système
   puis réunir les dossiers (un dossier existant est complété). Une préversion non numérique
   (`-beta.1`) n'a pas d'installateur MSI : WiX la refuse, seul l'installateur NSIS est produit.

@@ -346,11 +346,22 @@ export const fr: HelpContent = {
     releases: {
       title: 'Notes de version',
       summary: 'Ce qui a changé dans chaque version de Loginu.',
-      keywords: 'nouveautés version changelog mise à jour corrections historique',
+      keywords:
+        'nouveautés version changelog mise à jour automatique installer corrections historique',
       blocks: [
         {
           type: 'p',
           text: 'Les notes s’affichent dans la langue de l’interface ; une version pas encore traduite reste en anglais.',
+        },
+        { type: 'h', text: 'Mises à jour automatiques' },
+        {
+          type: 'list',
+          items: [
+            '**Recherche** : au lancement puis toutes les six heures, l’application de bureau regarde la dernière version publiée sur GitHub. Une nouvelle version s’annonce par une notification et une pastille dans la barre de titre.',
+            '**Installation** : un clic sur la pastille montre les nouveautés de chaque version sautée ; « Télécharger » récupère le paquet et vérifie sa signature, puis « Redémarrer et installer » le met en place. Rien n’est téléchargé ni installé sans votre accord ; « Ignorer cette version » la fait taire jusqu’à la suivante.',
+            '**Réglages › Mises à jour** : version installée, recherche automatique à couper, « Rechercher maintenant ». Sur un poste géré, `LOGINU_UPDATES=off` les désactive (le service informatique déploie les versions).',
+            '**Selon le système** : sous Windows, l’installateur montre son avancement puis relance Loginu ; sous Linux, une installation `.deb` ou `.rpm` demande le mot de passe administrateur, l’AppImage se remplace elle-même ; sous macOS, l’application est remplacée sur place. Le serveur Loginu, lui, se met à jour par son image Docker ou son archive.',
+          ],
         },
         { type: 'releases' },
       ],

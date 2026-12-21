@@ -94,6 +94,20 @@ pub enum ErrorCode {
     Timeout,
     /// Hôte injoignable : réseau, proxy, pare-feu (sujet : l'hôte).
     Network,
+    /* Mises à jour automatiques (application de bureau : src-tauri/src/updates.rs) */
+    /// Mises à jour automatiques interdites sur ce poste (`LOGINU_UPDATES=off`).
+    UpdatesDisabled,
+    /// Vérification impossible : réseau, réponse illisible (sujet : le site).
+    UpdateCheck,
+    /// La dernière release ne propose pas de mise à jour automatique pour ce type
+    /// d'installation (publiée sans `latest.json`, ou sans paquet pour ce système).
+    UpdateUnavailable,
+    /// Paquet téléchargé qui ne correspond pas à sa signature : jamais installé.
+    UpdateSignature,
+    /// Installation annulée (mot de passe administrateur refusé ou fenêtre fermée).
+    UpdateCancelled,
+    /// Téléchargement ou installation impossible.
+    UpdateInstall,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -211,6 +225,12 @@ impl fmt::Display for Error {
             ErrorCode::Blocked => "address refused (local or private network)",
             ErrorCode::Timeout => "timed out",
             ErrorCode::Network => "host unreachable",
+            ErrorCode::UpdatesDisabled => "automatic updates are disabled on this computer",
+            ErrorCode::UpdateCheck => "cannot check for updates",
+            ErrorCode::UpdateUnavailable => "no automatic update available for this installation",
+            ErrorCode::UpdateSignature => "the update does not match its signature",
+            ErrorCode::UpdateCancelled => "update cancelled",
+            ErrorCode::UpdateInstall => "cannot install the update",
         };
         f.write_str(message)?;
         if let Some(subject) = &self.subject {

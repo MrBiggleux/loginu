@@ -10,6 +10,12 @@
 # Except for a local publication (`npm run publication -- --release`): when the repository
 # variable PUBLICATION_LOCALE is `true`, nothing is built for a new release.
 #
+# Automatic updates (src-tauri/src/updates.rs): with the TAURI_SIGNING_PRIVATE_KEY secret (and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD), each installer is signed (`.sig`, macOS `.app.tar.gz`)
+# and tauri-action attaches `latest.json`, read by the application at
+# releases/latest/download/latest.json. Without the secret (a fork), plain installers: the
+# updater files are only produced through src-tauri/tauri.updater.conf.json.
+#
 # Manual run: Actions → Release → Run workflow, tick the systems and give the tag of the
 # release to complete (`v0.5.0`); without a tag nothing is published and the built files stay
 # in the workflow's artifacts.
@@ -178,20 +184,47 @@ jobs:
       - name: .NET companion
         run: npm run dotnet:bundle
 
+      # Updater files (signatures, macOS .app.tar.gz, latest.json) only when the signing key is
+      # there: without it, `tauri build` would refuse to produce them.
+      - name: Build options
+        id: options
+        env:
+          SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          args="$ARGS"
+          if [ "$SIGNING" = true ]; then
+            args="$args --config src-tauri/tauri.updater.conf.json"
+          else
+            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret: installers without automatic updates."
+          fi
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+        shell: bash
+
       - name: Build and publish
         if: needs.plan.outputs.publish == 'true'
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ needs.plan.outputs.tag }}
           releaseName: 'Loginu ${{ needs.plan.outputs.tag }}'
           releaseDraft: false
-          args: ${{ matrix.args }}
+          args: ${{ steps.options.outputs.args }}
+          # Windows entry of latest.json without a bundle suffix: the NSIS installer (the
+          # `-setup.exe` offered for download); MSI installations get their own entry.
+          updaterJsonPreferNsis: true
 
       - name: Build only
         if: needs.plan.outputs.publish != 'true'
-        run: npx tauri build ${{ matrix.args }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ARGS: ${{ steps.options.outputs.args }}
+        run: npx tauri build $ARGS
+        shell: bash
 
       - name: Artifacts
         if: needs.plan.outputs.publish != 'true'
@@ -205,6 +238,8 @@ jobs:
             target/**/release/bundle/**/*.deb
             target/**/release/bundle/**/*.rpm
             target/**/release/bundle/**/*.AppImage
+            target/**/release/bundle/**/*.sig
+            target/**/release/bundle/**/*.app.tar.gz
           if-no-files-found: ignore
 
   server:

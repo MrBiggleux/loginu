@@ -25,6 +25,9 @@ import { useLayout } from './store/layout';
 import { watchCompanions } from './store/notifications';
 import { useOnboarding } from './store/onboarding';
 import { useSettingsDialog } from './store/settingsDialog';
+import { closeUpdateDialog, useUpdates } from './store/updates';
+import { startUpdateChecks } from './lib/updateActions';
+import { UpdateDialog } from './components/updates/UpdateDialog';
 import { useOpenUrl } from './store/openUrl';
 import { OpenUrlDialog } from './components/OpenUrlDialog';
 
@@ -34,6 +37,7 @@ export function App() {
   const animate = useSettings((s) => s.animateNewLines);
   const pollInterval = useSettings((s) => s.pollInterval);
   const settingsOpen = useSettingsDialog((s) => s.open);
+  const updateOpen = useUpdates((s) => s.dialogOpen);
   const helpOpen = useHelp((s) => s.open);
   const tourOpen = useOnboarding((s) => s.tourOpen);
   const sqlOpen = useSql((s) => s.draft !== null);
@@ -68,6 +72,14 @@ export function App() {
   useEffect(() => {
     void startSession().finally(() => useOnboarding.getState().greet());
     watchCompanions();
+  }, []);
+
+  // Mises à jour automatiques (application de bureau) : recherche au lancement puis toutes
+  // les six heures. Astuce React : la fonction renvoyée par l'effet arrête les minuteries au
+  // démontage (et au double montage du mode strict, en développement).
+  useEffect(() => {
+    const stop = startUpdateChecks();
+    return stop;
   }, []);
 
   useEffect(() => {
@@ -144,6 +156,11 @@ export function App() {
         <EmptyState />
       )}
       {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      {updateOpen && (
+        <ErrorBoundary what="help" onDismiss={closeUpdateDialog}>
+          <UpdateDialog />
+        </ErrorBoundary>
+      )}
       {helpOpen && (
         <ErrorBoundary what="help" onDismiss={closeBrokenHelp}>
           <HelpDialog />

@@ -877,6 +877,7 @@ export const fr = {
       columns: 'Colonnes affichées',
       sql: 'Bases de données',
       ai: 'IA',
+      updates: 'Mises à jour',
     },
     language: {
       title: 'Langue',
@@ -1306,6 +1307,45 @@ export const fr = {
     },
   },
 
+  updates: {
+    availableTitle:
+      'Loginu {version} est disponible : cliquez sur la pastille de mise à jour, dans la barre de titre, pour lire les nouveautés et l’installer.',
+    dialogTitle: 'Mise à jour de Loginu',
+    versions: 'Version {current} → {version}',
+    published: 'publiée le {date}',
+    whatsNew: 'Nouveautés',
+    noNotes: 'Pas de notes pour cette version : voir la page de la version.',
+    download: 'Télécharger',
+    downloading: 'Téléchargement…',
+    received: '{received} sur {total}',
+    receivedUnknown: '{received} reçus',
+    verified: 'Paquet téléchargé et signature vérifiée.',
+    restartNote:
+      'Loginu redémarre pour installer la mise à jour : les onglets ouverts sont rouverts au démarrage suivant (selon le réglage).',
+    install: 'Redémarrer et installer',
+    installing: 'Installation…',
+    later: 'Plus tard',
+    skip: 'Ignorer cette version',
+    releasePage: 'Page de la version',
+    badgeAvailable: 'Loginu {version} est disponible',
+    badgeDownloading: 'Téléchargement de Loginu {version}…',
+    badgeReady: 'Loginu {version} est prête à installer',
+    settingsTitle: 'Mises à jour',
+    installed: 'Version installée : {version}',
+    check: 'Rechercher automatiquement',
+    checkDesc:
+      'Au lancement puis toutes les six heures, parmi les versions de Loginu publiées sur GitHub. Rien n’est téléchargé ni installé sans votre accord.',
+    checkNow: 'Rechercher maintenant',
+    checking: 'Recherche…',
+    upToDate: 'Loginu est à jour.',
+    available: 'Version {version} disponible.',
+    show: 'Voir',
+    allReleases: 'Toutes les versions',
+    disabled:
+      'Mises à jour automatiques désactivées sur ce poste (LOGINU_UPDATES) : votre service informatique les déploie.',
+    server:
+      'Le serveur Loginu se met à jour par son image Docker ou son archive : les mises à jour automatiques concernent l’application de bureau.',
+  },
   errors: {
     sqlUnavailable:
       'L’exécution des requêtes SQL se fait depuis l’application de bureau (compagnon .NET du poste).',
@@ -1357,6 +1397,15 @@ export const fr = {
     aiRefused: 'Le modèle a refusé de répondre ({subject})',
     aiProvider: 'Réponse inattendue de {subject}',
     network: '{subject} injoignable : vérifiez la connexion à Internet ou le proxy',
+    updatesDisabled:
+      'Mises à jour automatiques désactivées sur ce poste (LOGINU_UPDATES) : votre service informatique les déploie',
+    updateCheck: 'Impossible de rechercher les mises à jour ({subject})',
+    updateUnavailable:
+      'Pas de mise à jour automatique pour cette installation : téléchargez la nouvelle version depuis la page des versions',
+    updateSignature:
+      'Le paquet téléchargé ne correspond pas à sa signature : il n’a pas été installé',
+    updateCancelled: 'Installation annulée',
+    updateInstall: 'Impossible de télécharger ou d’installer la mise à jour',
     timeout: 'Pas de réponse de {subject} dans le délai',
     aiServerUnreachable:
       'Serveur de modèles injoignable ({subject}) : est-il démarré, et l’adresse est-elle juste ? (Réglages › IA)',

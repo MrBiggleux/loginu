@@ -1,5 +1,8 @@
 import type {
   AiChunk,
+  AppUpdateInfo,
+  AppUpdateProgress,
+  AppUpdateStatus,
   CopilotDeviceCode,
   AiExplainRequest,
   AiFilterRequest,
@@ -244,6 +247,21 @@ export interface Backend {
   aiCancel(opId: string): Promise<void>;
   onAiChunk(handler: (chunk: AiChunk) => void): () => void;
   onFileDrop(handler: (paths: string[]) => void): Promise<() => void>;
+
+  /* Mises à jour automatiques depuis les releases GitHub (application de bureau,
+  src-tauri/src/updates.rs) ; le serveur Loginu et la démo n'en installent pas. */
+  /** Mises à jour possibles sur ce poste (`LOGINU_UPDATES`), version en cours. */
+  appUpdateStatus(): Promise<AppUpdateStatus>;
+  /**
+   * Release plus récente que la version en cours (`null` : à jour), avec le changelog de son
+   * tag dans `language`. Erreur `updateUnavailable` : la dernière release n'a pas de mise à
+   * jour pour cette installation.
+   */
+  appUpdateCheck(language: string): Promise<AppUpdateInfo | null>;
+  /** Télécharge le paquet trouvé et vérifie sa signature ; rien n'est installé. */
+  appUpdateDownload(onProgress: (progress: AppUpdateProgress) => void): Promise<void>;
+  /** Installe le paquet téléchargé et redémarre (ne revient qu'en cas d'échec). */
+  appUpdateInstall(): Promise<void>;
 }
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

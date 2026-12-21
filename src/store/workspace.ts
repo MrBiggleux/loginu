@@ -113,6 +113,11 @@ export async function closeWorkspace() {
 }
 
 let started = false;
+/** Enregistrement immédiat de la session (posé par `startSession`). */
+let flushSession: (() => void) | null = null;
+
+/** Enregistre la session tout de suite (avant le redémarrage d'une mise à jour). */
+export const saveSessionNow = () => flushSession?.();
 
 /**
  * Au démarrage : rouvre les onglets de la session précédente (selon le réglage), puis
@@ -159,4 +164,5 @@ export async function startSession() {
     if (changed && !timer) timer = setTimeout(save, 1000);
   });
   window.addEventListener('beforeunload', save);
+  flushSession = save;
 }

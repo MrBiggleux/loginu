@@ -345,11 +345,21 @@ export const en: HelpContent = {
     releases: {
       title: 'Release notes',
       summary: 'What changed in each version of Loginu.',
-      keywords: 'new version changelog update fixes history what’s new',
+      keywords: 'new version changelog update automatic install fixes history what’s new',
       blocks: [
         {
           type: 'p',
           text: 'Release notes are shown in the language of the interface; a version not translated yet stays in English.',
+        },
+        { type: 'h', text: 'Automatic updates' },
+        {
+          type: 'list',
+          items: [
+            '**Check**: at startup, then every six hours, the desktop application looks at the latest version published on GitHub. A new version is announced by a notification and a badge in the title bar.',
+            '**Installation**: clicking the badge shows what’s new in each skipped version; “Download” fetches the package and verifies its signature, then “Restart and install” puts it in place. Nothing is downloaded or installed without your consent; “Skip this version” silences it until the next one.',
+            '**Settings › Updates**: installed version, automatic check to turn off, “Check now”. On a managed computer, `LOGINU_UPDATES=off` disables them (IT deploys the versions).',
+            '**Depending on the system**: on Windows, the installer shows its progress, then starts Loginu again; on Linux, a `.deb` or `.rpm` installation asks for the administrator password, the AppImage replaces itself; on macOS, the application is replaced in place. The Loginu server is updated through its Docker image or archive.',
+          ],
         },
         { type: 'releases' },
       ],

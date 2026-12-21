@@ -858,6 +858,7 @@ export const en: Messages = {
       columns: 'Visible columns',
       sql: 'Databases',
       ai: 'AI',
+      updates: 'Updates',
     },
     language: {
       title: 'Language',
@@ -1280,6 +1281,45 @@ export const en: Messages = {
     },
   },
 
+  updates: {
+    availableTitle:
+      'Loginu {version} is available: click the update badge in the title bar to read what’s new and install it.',
+    dialogTitle: 'Loginu update',
+    versions: 'Version {current} → {version}',
+    published: 'published on {date}',
+    whatsNew: 'What’s new',
+    noNotes: 'No notes for this version: see its release page.',
+    download: 'Download',
+    downloading: 'Downloading…',
+    received: '{received} of {total}',
+    receivedUnknown: '{received} received',
+    verified: 'Package downloaded and signature verified.',
+    restartNote:
+      'Loginu restarts to install the update: the open tabs come back on the next start (depending on the setting).',
+    install: 'Restart and install',
+    installing: 'Installing…',
+    later: 'Later',
+    skip: 'Skip this version',
+    releasePage: 'Release page',
+    badgeAvailable: 'Loginu {version} is available',
+    badgeDownloading: 'Downloading Loginu {version}…',
+    badgeReady: 'Loginu {version} is ready to install',
+    settingsTitle: 'Updates',
+    installed: 'Installed version: {version}',
+    check: 'Check automatically',
+    checkDesc:
+      'At startup, then every six hours, among the versions of Loginu published on GitHub. Nothing is downloaded or installed without your consent.',
+    checkNow: 'Check now',
+    checking: 'Checking…',
+    upToDate: 'Loginu is up to date.',
+    available: 'Version {version} available.',
+    show: 'Show',
+    allReleases: 'All versions',
+    disabled:
+      'Automatic updates are disabled on this computer (LOGINU_UPDATES): your IT department deploys them.',
+    server:
+      'The Loginu server is updated through its Docker image or archive: automatic updates are for the desktop application.',
+  },
   errors: {
     sqlUnavailable: 'SQL queries run from the desktop application (.NET companion of the machine).',
     invalidPattern: 'Invalid main pattern',
@@ -1327,6 +1367,14 @@ export const en: Messages = {
     aiRefused: 'The model declined to answer ({subject})',
     aiProvider: 'Unexpected answer from {subject}',
     network: '{subject} unreachable: check the Internet connection or the proxy',
+    updatesDisabled:
+      'Automatic updates are disabled on this computer (LOGINU_UPDATES): your IT department deploys them',
+    updateCheck: 'Cannot check for updates ({subject})',
+    updateUnavailable:
+      'No automatic update for this installation: download the new version from the releases page',
+    updateSignature: 'The downloaded package does not match its signature: it was not installed',
+    updateCancelled: 'Installation cancelled',
+    updateInstall: 'Cannot download or install the update',
     timeout: 'No answer from {subject} in time',
     aiServerUnreachable:
       'Model server unreachable ({subject}): is it started, and is the address right? (Settings › AI)',

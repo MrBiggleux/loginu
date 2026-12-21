@@ -35,8 +35,11 @@ keyring = "3"
 # clés d'API au trousseau du système (`bestiaire-secrets`).
 bestiaire-ai.workspace = true
 bestiaire-secrets.workspace = true
-# Logs ouverts par URL (`fetch.rs`).
+# Logs ouverts par URL (`fetch.rs`) ; changelog d'une mise à jour (`updates.rs`).
 bestiaire-net.workspace = true
+# Mise à jour automatique depuis les releases GitHub (`updates.rs`) : `latest.json` et
+# installateurs signés (clé publique dans tauri.conf.json).
+tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

@@ -59,8 +59,8 @@ Commit messages, pull request titles and descriptions, and the CHANGELOG are wri
 - **Settings → Advanced Security**: Dependabot alerts and security updates, secret scanning and
   push protection, private vulnerability reporting, CodeQL (default setup).
 
-No secret is needed: the Bestiaire kit (`vendor/bestiaire`, public repository) is read without
-a token. Every release is built by `release.yml` (public repository: Actions minutes are free).
+The Bestiaire kit (`vendor/bestiaire`, public repository) is read without a token. The only
+secrets are the updater signing key (see "Automatic updates" below). Every release is built by `release.yml` (public repository: Actions minutes are free).
 The repository variable `PUBLICATION_LOCALE` is not set; set to `true`, it would make
 `release.yml` build nothing for a new release, the installers then coming from a workstation
 (`npm run publication -- --release`).
@@ -68,6 +68,25 @@ The repository variable `PUBLICATION_LOCALE` is not set; set to `true`, it would
 The Bestiaire site is not notified by `release.yml`: after a release, republish it from the
 `bestiaire` repository (_Actions → Publication → Run workflow_). Only a local publication with
 `--release` notifies it (`release-publiee` event).
+
+#### Automatic updates (signing key)
+
+The application updates itself from the latest published release
+(`releases/latest/download/latest.json`, `src-tauri/src/updates.rs`). `release.yml` signs the
+installers and attaches `latest.json` only with these **Settings → Secrets and variables →
+Actions → Secrets**:
+
+- `TAURI_SIGNING_PRIVATE_KEY`: content of the private key;
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: its password.
+
+The key pair is generated once, on the author's computer (never in a workflow nor in the
+repository): `npx tauri signer generate -w ~/.tauri/loginu.key`. The public key
+(`~/.tauri/loginu.key.pub`) goes into `plugins.updater.pubkey` of `src-tauri/tauri.conf.json`;
+keep the private key and its password in a password manager as well: a lost key means installed
+copies can no longer be updated (a new key needs a manual install). Without the secret (a fork),
+`release.yml` builds plain installers with a warning. The updater files (`.sig`, macOS
+`.app.tar.gz`, `latest.json`) come from `src-tauri/tauri.updater.conf.json`, merged into the
+configuration only when the key is there.
 
 ### 2. Labels
 

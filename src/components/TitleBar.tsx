@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import { shortcutLabel } from '../lib/shortcuts';
 import { PanelsMenu } from './dock/PanelsMenu';
 import { NotificationCenter } from './NotificationCenter';
+import { UpdateBadge } from './updates/UpdateBadge';
 import { TabStrip } from './TabStrip';
 import { WorkspaceMenu } from './WorkspaceMenu';
 
@@ -62,6 +63,7 @@ export function TitleBar({
         >
           <CircleHelp size={16} />
         </button>
+        <UpdateBadge />
         <NotificationCenter />
         <button
           className="icon-btn"

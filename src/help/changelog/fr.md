@@ -8,6 +8,12 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
+## 0.5.0
+
+### ✨ Nouveautés
+
+* mises à jour automatiques depuis les releases GitHub
+
 ## [0.4.0](https://github.com/MrBiggleux/loginu/compare/v0.3.0...v0.4.0) (2026-11-25)
 
 

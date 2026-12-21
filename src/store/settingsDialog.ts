@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 /** Sections de la fenêtre Réglages (voir `SettingsDialog`). */
 export type SettingsTabId =
-  'appearance' | 'rules' | 'formats' | 'columns' | 'network' | 'sql' | 'ai';
+  'appearance' | 'rules' | 'formats' | 'columns' | 'network' | 'sql' | 'ai' | 'updates';
 
 interface SettingsDialogState {
   open: boolean;
