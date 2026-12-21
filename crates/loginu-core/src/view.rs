@@ -1085,9 +1085,8 @@ impl View {
         let mut added = Vec::new();
         for &(src, c) in &changes {
             let len = self.slots[src].source.entries().len();
-            for idx in c.first_changed..c.old_len.min(len) {
-                modified.push(self.pos_of[src][idx]);
-            }
+            let kept = c.old_len.min(len);
+            modified.extend(self.pos_of[src].iter().take(kept).skip(c.first_changed));
             for idx in c.first_changed.max(c.old_len)..len {
                 added.push(Ref {
                     src: src as u16,
