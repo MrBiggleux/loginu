@@ -346,7 +346,8 @@ npm run publication -- --notes-seules
 - **`--release`** (GitHub CLI `gh` connecté, commit déjà poussé) : release créée avec les
   installateurs et les notes (préversion si la version en est une), ou installateurs ajoutés
   à une release existante ; le site du Bestiaire est prévenu et se republie (`--sans-site`
-  pour s'en passer). Avec la variable de dépôt `PUBLICATION_LOCALE` à `true` (Settings → Secrets and variables → Actions → Variables), la release créée par release-please n'est plus compilée sur Actions : `npm run publication -- --release` lui ajoute les installateurs compilés sur le poste (le serveur se publie alors par une exécution manuelle) ; les exécutions manuelles du workflow restent possibles.
+  pour s'en passer). Depuis que le dépôt est public, chaque release est compilée sur Actions et
+  cette publication est facultative. Avec la variable de dépôt `PUBLICATION_LOCALE` (non définie) à `true` (Settings → Secrets and variables → Actions → Variables), la release créée par release-please n'est plus compilée sur Actions : `npm run publication -- --release` lui ajoute les installateurs compilés sur le poste (le serveur se publie alors par une exécution manuelle) ; les exécutions manuelles du workflow restent possibles.
 - `--sans-compilation` reprend les installateurs déjà compilés ; réglages propres à
   l'application dans la section `publication` de `package.json` ;
   `npm run publication -- -h` pour tout le détail. Script commun aux applications de la

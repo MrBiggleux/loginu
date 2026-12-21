@@ -339,7 +339,9 @@ npm run publication -- --notes-seules
 - **`--release`** (GitHub CLI `gh` signed in, commit already pushed): a release is created with
   the installers and the notes (a pre-release if the version is one), or the installers are
   added to an existing release; the Bestiaire site is notified and republishes itself
-  (`--sans-site` to skip it). With the `PUBLICATION_LOCALE` repository variable set to `true`
+  (`--sans-site` to skip it). Since the repository is public, every release is built on Actions
+  and this publication is optional. With the `PUBLICATION_LOCALE` repository variable (not set)
+  set to `true`
   (Settings → Secrets and variables → Actions → Variables), the release created by
   release-please is no longer built on Actions: `npm run publication -- --release` adds the
   installers built on the machine to it (the server is then published by a manual run); manual
