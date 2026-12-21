@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.0](https://github.com/MrBiggleux/loginu/compare/v0.4.0...v0.5.0) (2026-12-21)
+
+
+### ✨ New features
+
+* **help:** release notes in English, translated into French (archive-85) ([1a060da](https://github.com/MrBiggleux/loginu/commit/1a060da1a3614fcb997d83aacae336fad222382b))
+* **url:** avertir quand une authentification partirait en clair (http://) ([a5b2960](https://github.com/MrBiggleux/loginu/commit/a5b29606fc2cc8d8b26a3a89c5338468e1042e44))
+* **url:** avertir quand une authentification partirait en clair (http://) ([6c4fd09](https://github.com/MrBiggleux/loginu/commit/6c4fd092191d45cb2d10e6dc0f4b1bb9385ce67a))
+
+
+### ⚡ Performance
+
+* **url:** relectures espacées quand le serveur ignore Range ([90ccd67](https://github.com/MrBiggleux/loginu/commit/90ccd67598d1a4a5307ae7dc0a8aa8d7089c07dd))
+* **url:** relectures espacées quand le serveur ignore Range (archive-79) ([b0e4280](https://github.com/MrBiggleux/loginu/commit/b0e42801b5626ff25a29620360d8d64c8fe82fc8))
+
+
+### 📚 Documentation
+
+* releases built on Actions, PUBLICATION_LOCALE optional ([#19](https://github.com/MrBiggleux/loginu/issues/19)) ([352db67](https://github.com/MrBiggleux/loginu/commit/352db679775939a33dca42adb8a2840eaa91196a))
+
+
+### 📦 Build and dependencies
+
+* **deps:** security updates of cookie, vite, eslint and typescript-eslint ([#21](https://github.com/MrBiggleux/loginu/issues/21)) ([da9634d](https://github.com/MrBiggleux/loginu/commit/da9634dfc7fded49d9394b2c176767914848476c))
+* **publication:** script de publication commun à toute la suite ([00d1213](https://github.com/MrBiggleux/loginu/commit/00d121350a02bb8ba1fbf4ae200b01889459c585))
+
 ## [0.4.0](https://github.com/MrBiggleux/loginu/compare/v0.3.0...v0.4.0) (2026-11-25)
 
 
