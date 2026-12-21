@@ -103,6 +103,7 @@ See docs/ARCHITECTURE.md.
 - Local publication (without compiling on Actions) for the Bestiaire site: `npm run
 publication` (`scripts/publication.mjs`, logic tested in `scripts/lib/publication.mjs`) →
   `publication/historique.json` + `publication/<version>/notes.md` + installers; `--release`
-  publishes the GitHub release and notifies the site. Variable `PUBLICATION_LOCALE`:
-  release-please no longer starts the build. Script shared by the applications of the suite
+  publishes the GitHub release and notifies the site. Optional since the repository is public
+  (Actions builds every release, and does not notify the site); repository variable
+  `PUBLICATION_LOCALE` (`true`, not set): release-please no longer starts the build. Script shared by the applications of the suite
   (byte-for-byte identical) (own settings: `publication` in package.json): fix it in all of them.

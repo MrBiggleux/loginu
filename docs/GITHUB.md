@@ -60,8 +60,14 @@ Commit messages, pull request titles and descriptions, and the CHANGELOG are wri
   push protection, private vulnerability reporting, CodeQL (default setup).
 
 No secret is needed: the Bestiaire kit (`vendor/bestiaire`, public repository) is read without
-a token. Repository variable `PUBLICATION_LOCALE` (`true`): installers are built on a workstation
-(`npm run publication -- --release`) and `release.yml` builds nothing for a new release.
+a token. Every release is built by `release.yml` (public repository: Actions minutes are free).
+The repository variable `PUBLICATION_LOCALE` is not set; set to `true`, it would make
+`release.yml` build nothing for a new release, the installers then coming from a workstation
+(`npm run publication -- --release`).
+
+The Bestiaire site is not notified by `release.yml`: after a release, republish it from the
+`bestiaire` repository (_Actions → Publication → Run workflow_). Only a local publication with
+`--release` notifies it (`release-publiee` event).
 
 ### 2. Labels
 
