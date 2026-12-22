@@ -8,12 +8,12 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
-## [0.6.1](https://github.com/MrBiggleux/loginu/compare/v0.6.0...v0.6.1)
+## [0.6.1](https://github.com/MrBiggleux/loginu/compare/v0.6.0...v0.6.1) (2026-12-22)
 
 
 ### 🐛 Corrections
 
-* **sql:** la détection des requêtes ne fige plus l'interface sur certains messages
+* **sql:** la détection des requêtes ne fige plus l'interface sur certains messages ([#30](https://github.com/MrBiggleux/loginu/issues/30)) ([36edc50](https://github.com/MrBiggleux/loginu/commit/36edc500f3407ae9cb459ed34d0a4410f8afb44c))
 
 ## [0.6.0](https://github.com/MrBiggleux/loginu/compare/v0.5.0...v0.6.0) (2026-12-22)
 
