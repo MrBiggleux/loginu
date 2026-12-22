@@ -59,10 +59,14 @@ const STATEMENT_START =
 /**
  * Forme de chaque instruction, après son premier mot : un mot-clé seul (« Begin
  * MyClass.MyMethod », « Select a file ») n'en est pas une.
+ *
+ * Dans une répétition, chaque élément va jusqu'au bout de son mot ou de son nombre (`\b`,
+ * `(?!\d)`) : s'il pouvait être coupé de plusieurs façons, un message bien choisi ferait
+ * essayer un nombre exponentiel de découpages et figerait l'interface.
  */
 const STATEMENTS: Record<string, RegExp> = {
   select:
-    /^select\s+(?:top\s*\(?\d+\)?\s+|distinct\s+|all\s+)?[\s\S]+?\bfrom\s+[\w"[`@#(]|^select\s+(?:@@\w+|\d+(?:\.\d+)?|'[^']*'|\w+\s*\([^)]*\)|\*)(?:\s*(?:,|as\s+\w+|\w+\s*\([^)]*\)|\d+|'[^']*'|@@\w+))*\s*(?:\)|;|$)/i,
+    /^select\s+(?:top\s*\(?\d+\)?\s+|distinct\s+|all\s+)?[\s\S]+?\bfrom\s+[\w"[`@#(]|^select\s+(?:@@\w+\b|\d+(?:\.\d+)?(?!\d)|'[^']*'|\w+\s*\([^)]*\)|\*)(?:\s*(?:,|as\s+\w+\b|[a-z_]\w*\s*\([^)]*\)|\d+(?!\d)|'[^']*'|@@\w+\b))*\s*(?:\)|;|$)/i,
   insert:
     /^insert\s+(?:all\s+)?(?:into\s+)?[\w"[\]`.#@]+[\s\S]*?\b(?:values|select|default\s+values|output|returning)\b/i,
   update: /^update\s+(?:top\s*\(\d+\)\s+)?[\w"[\]`.#@]+(?:\s+(?:as\s+)?\w+)?\s+set\s+[\s\S]*?=/i,
