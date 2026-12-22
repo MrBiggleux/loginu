@@ -95,9 +95,10 @@ See docs/ARCHITECTURE.md.
   Windows and macOS, .NET on Linux and Windows; Rust caches written by main only. Still run the
   checks above locally before pushing: one push, never an empty commit.
 - Release (`.github/workflows/release.yml`): release-please on `main`; a new release builds
-  the installers and the server of Windows, macOS (Apple Silicon, ad-hoc signature
-  `bundle.macOS.signingIdentity` `-`, not notarized) and Linux (ubuntu-22.04), and the server's
-  Docker image (GHCR). Manual run: systems to choose, tag to complete a release.
+  the installers and the server of Windows, macOS (Apple Silicon, signed and
+  notarized by `scripts/macos-signing.sh` with the `APPLE_*` secrets, docs/SIGNATURE.md; ad-hoc
+  signature `bundle.macOS.signingIdentity` `-` without them) and Linux (ubuntu-22.04), and the
+  server's Docker image (GHCR). Manual run: systems to choose, tag to complete a release.
 - Automatic updates (GitHub releases, taken from Datanuki: fix them together):
   `tauri-plugin-updater`, public key and endpoint `releases/latest/download/latest.json` in
   `tauri.conf.json` (`plugins.updater`); updater files (`.sig`, macOS `.app.tar.gz`,

@@ -4,8 +4,8 @@
 # 2. when that pull request is merged, it creates the tag and the GitHub release;
 # 3. the installers and the server of every system (Windows, macOS Apple Silicon, Linux) and
 #    the server's Docker image are then built and attached (public repository: standard
-#    runners cost nothing). macOS builds are not signed by Apple: Gatekeeper asks for a
-#    confirmation on the first launch.
+#    runners cost nothing). macOS builds are signed (Developer ID) and notarized by Apple
+#    when the APPLE_* secrets are set (scripts/macos-signing.sh, docs/SIGNATURE.md).
 #
 # Except for a local publication (`npm run publication -- --release`): when the repository
 # variable PUBLICATION_LOCALE is `true`, nothing is built for a new release.
@@ -185,7 +185,8 @@ jobs:
         run: npm run dotnet:bundle
 
       # Updater files (signatures, macOS .app.tar.gz, latest.json) only when the signing key is
-      # there: without it, `tauri build` would refuse to produce them.
+      # there: without it, `tauri build` would refuse to produce them. Not for a tag older than
+      # the updater (no configuration file) either.
       - name: Build options
         id: options
         env:
@@ -193,13 +194,27 @@ jobs:
           ARGS: ${{ matrix.args }}
         run: |
           args="$ARGS"
-          if [ "$SIGNING" = true ]; then
+          if [ ! -f src-tauri/tauri.updater.conf.json ]; then
+            echo "Version without automatic updates."
+          elif [ "$SIGNING" = true ]; then
             args="$args --config src-tauri/tauri.updater.conf.json"
           else
             echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret: installers without automatic updates."
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
         shell: bash
+
+      # Without the APPLE_CERTIFICATE secret (fork), or for a tag older than the script: ad-hoc
+      # signature.
+      - name: macOS signing (certificate, notarization key)
+        if: matrix.platform == 'macos-latest' && hashFiles('scripts/macos-signing.sh') != ''
+        run: bash scripts/macos-signing.sh setup
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
 
       - name: Build and publish
         if: needs.plan.outputs.publish == 'true'
@@ -225,6 +240,14 @@ jobs:
           ARGS: ${{ steps.options.outputs.args }}
         run: npx tauri build $ARGS
         shell: bash
+
+      - name: Check the macOS signature
+        if: matrix.platform == 'macos-latest' && hashFiles('scripts/macos-signing.sh') != ''
+        run: bash scripts/macos-signing.sh verify target/aarch64-apple-darwin/release/bundle/macos/Loginu.app
+
+      - name: macOS signing cleanup
+        if: always() && matrix.platform == 'macos-latest' && hashFiles('scripts/macos-signing.sh') != ''
+        run: bash scripts/macos-signing.sh cleanup
 
       - name: Artifacts
         if: needs.plan.outputs.publish != 'true'
@@ -269,6 +292,26 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: cargo build --release --locked -p loginu-server --target ${{ matrix.target }}
+
+      # Without the APPLE_CERTIFICATE secret (fork), or for a tag older than the script: ad-hoc
+      # signature.
+      - name: macOS signing (certificate, notarization key)
+        if: matrix.platform == 'macos-latest' && hashFiles('scripts/macos-signing.sh') != ''
+        run: bash scripts/macos-signing.sh setup
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+
+      - name: Sign and notarize the server (macOS)
+        if: matrix.platform == 'macos-latest' && hashFiles('scripts/macos-signing.sh') != ''
+        run: bash scripts/macos-signing.sh binary target/${{ matrix.target }}/release/loginu-server
+
+      - name: macOS signing cleanup
+        if: always() && matrix.platform == 'macos-latest' && hashFiles('scripts/macos-signing.sh') != ''
+        run: bash scripts/macos-signing.sh cleanup
 
       # Archive: the executable and the UI (`web` folder, found automatically).
       - name: Archive

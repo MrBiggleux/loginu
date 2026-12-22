@@ -208,10 +208,10 @@
 Téléchargez l'installateur de votre système dans les
 [releases](https://github.com/MrBiggleux/loginu/releases) (`.msi`/`.exe`, `.dmg`, `.deb`/`.rpm`/`.AppImage`).
 
-> Les binaires ne sont pas encore signés : Windows SmartScreen et macOS Gatekeeper afficheront
-> un avertissement à la première ouverture. Sous macOS (Apple Silicon), l'application est signée
-> ad hoc mais pas notarisée par Apple : autorisez son premier lancement dans **Réglages Système ›
-> Confidentialité et sécurité › Ouvrir quand même**.
+> Sous macOS (Apple Silicon), l'application est signée et notarisée par Apple après la version
+> 0.5.0 ; jusqu'à la 0.5.0, autorisez son premier lancement dans **Réglages Système ›
+> Confidentialité et sécurité › Ouvrir quand même**. Les installateurs Windows ne sont pas encore
+> signés : SmartScreen affichera un avertissement à la première ouverture.
 
 **Mises à jour** : à partir de la 0.6.0, l'application de bureau recherche une nouvelle version
 au lancement puis toutes les six heures (**Réglages › Mises à jour** ; `LOGINU_UPDATES=off` les
@@ -368,6 +368,7 @@ npm run publication -- --notes-seules
 
 - [Architecture](docs/ARCHITECTURE.md) : moteur Rust, couche Tauri, serveur, interface React.
 - [Organisation GitHub](docs/GITHUB.md) : issues, Projects, versions et releases.
+- [Signature macOS](docs/SIGNATURE.md) : certificat, notarisation, secrets.
 - [OpenTelemetry](docs/OPENTELEMETRY.md) : traces et logs des applications .NET.
 - [Aides IA](docs/AI.md) : fournisseurs, ce qui est envoyé, secrets masqués, poste géré.
 - [Astuces React](docs/REACT.md) : les notions React utilisées dans le code, pour progresser.
