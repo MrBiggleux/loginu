@@ -72,7 +72,7 @@
 * **ai:** history of analyses in a panel of its own ([5f0748d](https://github.com/MrBiggleux/loginu-archive/commit/5f0748d9f164334d4a84d7d2dff6c03f45899065))
 * Loginu icon on a teal background, lighter CI (no Intel macOS) ([#58](https://github.com/MrBiggleux/loginu-archive/issues/58)) ([dc87baf](https://github.com/MrBiggleux/loginu-archive/commit/dc87bafd4e17a98c93a1bd89767df1e65401b4c7))
 
-## [0.2.0](https://github.com/MrBiggleux/loggy/compare/v0.1.0...v0.2.0) (2026-10-20)
+## [0.2.0](https://github.com/MrBiggleux/loginu/compare/loggy-v0.1.0...v0.2.0) (2026-10-20)
 
 
 ### ✨ New features
