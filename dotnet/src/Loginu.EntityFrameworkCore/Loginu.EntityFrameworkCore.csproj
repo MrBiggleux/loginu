@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <!-- EF Core 8 au minimum : l'intercepteur fonctionne aussi avec les versions suivantes. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.33" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.34" />
   </ItemGroup>
 
   <ItemGroup>
