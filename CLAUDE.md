@@ -95,9 +95,10 @@ See docs/ARCHITECTURE.md.
   Windows and macOS, .NET on Linux and Windows; Rust caches written by main only. Still run the
   checks above locally before pushing: one push, never an empty commit.
 - Release (`.github/workflows/release.yml`): release-please on `main`; a new release builds
-  the installers and the server of Windows, macOS (Apple Silicon, ad-hoc signature
-  `bundle.macOS.signingIdentity` `-`, not notarized) and Linux (ubuntu-22.04), and the server's
-  Docker image (GHCR). Manual run: systems to choose, tag to complete a release.
+  the installers and the server of Windows, macOS (Apple Silicon, signed and
+  notarized by `scripts/macos-signing.sh` with the `APPLE_*` secrets, docs/SIGNATURE.md; ad-hoc
+  signature `bundle.macOS.signingIdentity` `-` without them) and Linux (ubuntu-22.04), and the
+  server's Docker image (GHCR). Manual run: systems to choose, tag to complete a release.
 - Never add real logs to the repository; `samples/` holds fictitious examples. Same for tests:
   no real host, user name, path or address (documentation ranges, `example.com`, `jane.doe`).
 - Local publication (without compiling on Actions) for the Bestiaire site: `npm run
