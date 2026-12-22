@@ -202,10 +202,10 @@
 Download the installer for your system from the
 [releases](https://github.com/MrBiggleux/loginu/releases) (`.msi`/`.exe`, `.dmg`, `.deb`/`.rpm`/`.AppImage`).
 
-> The binaries are not signed yet: Windows SmartScreen and macOS Gatekeeper will show a
-> warning the first time they are opened. On macOS (Apple Silicon), the application is signed
-> ad hoc but not notarized by Apple: allow its first launch in **System Settings › Privacy &
-> Security › Open Anyway**.
+> On macOS (Apple Silicon), the application is signed and notarized by Apple after version
+> 0.5.0; up to 0.5.0, allow its first launch in **System Settings › Privacy & Security › Open
+> Anyway**. The Windows installers are not signed yet: SmartScreen will show a warning the first
+> time they are opened.
 
 ## Loginu server (web interface)
 
@@ -354,6 +354,7 @@ npm run publication -- --notes-seules
 
 - [Architecture](docs/ARCHITECTURE.md): Rust engine, Tauri layer, server, React interface.
 - [GitHub organization](docs/GITHUB.md): issues, Projects, versions and releases.
+- [macOS signing](docs/SIGNATURE.md): certificate, notarization, secrets.
 - [OpenTelemetry](docs/OPENTELEMETRY.md): traces and logs of .NET applications.
 - [AI assistance](docs/AI.md): providers, what is sent, masked secrets, managed machines.
 - [React tips](docs/REACT.md): the React concepts used in the code, to learn as you go.

@@ -8,6 +8,13 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
+## [0.6.0](https://github.com/MrBiggleux/loginu/compare/v0.5.0...v0.6.0)
+
+
+### ✨ Nouveautés
+
+* **macos:** application et serveur signés et notarisés par Apple
+
 ## [0.5.0](https://github.com/MrBiggleux/loginu/compare/v0.4.0...v0.5.0) (2026-12-21)
 
 

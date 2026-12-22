@@ -59,8 +59,9 @@ Commit messages, pull request titles and descriptions, and the CHANGELOG are wri
 - **Settings → Advanced Security**: Dependabot alerts and security updates, secret scanning and
   push protection, private vulnerability reporting, CodeQL (default setup).
 
-No secret is needed: the Bestiaire kit (`vendor/bestiaire`, public repository) is read without
-a token. Every release is built by `release.yml` (public repository: Actions minutes are free).
+The only secrets are Apple's, to sign and notarize the macOS builds
+([SIGNATURE.md](SIGNATURE.md)); without them the builds still work. The Bestiaire kit
+(`vendor/bestiaire`, public repository) is read without a token. Every release is built by `release.yml` (public repository: Actions minutes are free).
 The repository variable `PUBLICATION_LOCALE` is not set; set to `true`, it would make
 `release.yml` build nothing for a new release, the installers then coming from a workstation
 (`npm run publication -- --release`).
