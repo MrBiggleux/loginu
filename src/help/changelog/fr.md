@@ -8,6 +8,30 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
+## [0.5.0](https://github.com/MrBiggleux/loginu/compare/v0.4.0...v0.5.0) (2026-12-21)
+
+
+### ✨ Nouveautés
+
+* **aide:** notes de version en anglais, traduites en français ([1a060da](https://github.com/MrBiggleux/loginu/commit/1a060da1a3614fcb997d83aacae336fad222382b))
+* **url:** avertissement quand une authentification partirait en clair (http://) ([6c4fd09](https://github.com/MrBiggleux/loginu/commit/6c4fd092191d45cb2d10e6dc0f4b1bb9385ce67a))
+
+
+### ⚡ Performances
+
+* **url:** relectures espacées quand le serveur ignore Range ([b0e4280](https://github.com/MrBiggleux/loginu/commit/b0e42801b5626ff25a29620360d8d64c8fe82fc8))
+
+
+### 📚 Documentation
+
+* releases compilées sur Actions, PUBLICATION_LOCALE facultative ([#19](https://github.com/MrBiggleux/loginu/issues/19)) ([352db67](https://github.com/MrBiggleux/loginu/commit/352db679775939a33dca42adb8a2840eaa91196a))
+
+
+### 📦 Build et dépendances
+
+* **deps:** mises à jour de sécurité de cookie, vite, eslint et typescript-eslint ([#21](https://github.com/MrBiggleux/loginu/issues/21)) ([da9634d](https://github.com/MrBiggleux/loginu/commit/da9634dfc7fded49d9394b2c176767914848476c))
+* **publication:** script de publication commun à toute la suite ([00d1213](https://github.com/MrBiggleux/loginu/commit/00d121350a02bb8ba1fbf4ae200b01889459c585))
+
 ## [0.4.0](https://github.com/MrBiggleux/loginu/compare/v0.3.0...v0.4.0) (2026-11-25)
 
 
