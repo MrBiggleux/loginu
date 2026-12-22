@@ -1,6 +1,6 @@
 [package]
 name = "loginu-server"
-version = "0.5.0" # x-release-please-version
+version = "0.6.0" # x-release-please-version
 description = "Serveur Loginu : interface web, lecture des logs du serveur et réception réseau"
 edition.workspace = true
 license.workspace = true
