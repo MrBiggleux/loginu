@@ -69,6 +69,16 @@ setup() {
   local key="$KEYS/AuthKey_${APPLE_API_KEY}.p8"
   mkdir -p "$KEYS"
   printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$key"
+  # Contrôles avant la compilation : clé lisible, puis identifiants acceptés par Apple (sans
+  # afficher l'historique des notarisations, les journaux sont publics).
+  if ! openssl pkey -in "$key" -noout 2> /dev/null; then
+    echo "::error::APPLE_API_PRIVATE_KEY n'est pas une clé lisible : y mettre tout le texte du fichier .p8, lignes BEGIN et END comprises."
+    exit 1
+  fi
+  if ! xcrun notarytool history --key "$key" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" > /dev/null; then
+    echo "::error::Identifiants de notarisation refusés par Apple : vérifier que APPLE_API_KEY et APPLE_API_ISSUER vont avec la clé."
+    exit 1
+  fi
   export_env APPLE_API_ISSUER "$APPLE_API_ISSUER"
   export_env APPLE_API_KEY "$APPLE_API_KEY"
   export_env APPLE_API_KEY_PATH "$key"
