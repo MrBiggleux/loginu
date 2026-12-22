@@ -8,13 +8,13 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
-## [0.6.0](https://github.com/MrBiggleux/loginu/compare/v0.5.0...v0.6.0)
+## [0.6.0](https://github.com/MrBiggleux/loginu/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
 ### ✨ Nouveautés
 
-* mises à jour automatiques depuis les releases GitHub
-* **macos:** application et serveur signés et notarisés par Apple
+* mises à jour automatiques depuis les releases GitHub ([#23](https://github.com/MrBiggleux/loginu/issues/23)) ([3080e79](https://github.com/MrBiggleux/loginu/commit/3080e791c5213d855c2b117a6a1ebaadb519c8c3))
+* **macos:** application et serveur signés et notarisés par Apple ([#24](https://github.com/MrBiggleux/loginu/issues/24)) ([eb21767](https://github.com/MrBiggleux/loginu/commit/eb217670582f0624f9a3bd69c014dc5ffcbced83))
 
 ## [0.5.0](https://github.com/MrBiggleux/loginu/compare/v0.4.0...v0.5.0) (2026-12-21)
 
