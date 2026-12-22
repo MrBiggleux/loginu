@@ -89,6 +89,34 @@ describe('requêtes SQL', () => {
     ).toBeNull();
   });
 
+  it('reconnaît un SELECT sans FROM', () => {
+    for (const sql of [
+      'SELECT 1',
+      'SELECT 1.5, 20 AS total;',
+      "SELECT 'a', 'b' AS x",
+      'SELECT @@VERSION',
+      'SELECT @@ROWCOUNT AS n, @@SPID',
+      "SELECT NOW(), 3 AS n, UPPER('x') AS y",
+      'SELECT 1, 2as x',
+    ]) {
+      expect(findSql(sql)?.sql, sql).toBe(sql);
+    }
+  });
+
+  it('reste rapide sur un texte construit pour la ralentir (ReDoS)', () => {
+    for (const text of [
+      `SELECT *${'9'.repeat(5000)}!`,
+      `SELECT ${'9'.repeat(5000)}!`,
+      `SELECT *as ${'a0as '.repeat(2000)}!`,
+      `SELECT *@@${'a0@@'.repeat(2000)}!`,
+      `SELECT *${'9a()'.repeat(2000)}!`,
+    ]) {
+      const start = performance.now();
+      expect(findSql(text)).toBeNull();
+      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(500);
+    }
+  });
+
   it('découpe une requête en jetons', () => {
     expect(
       kinds(`SELECT [o].[Id], N'l''été' -- note\nFROM "Orders" WHERE Total > 12.5 AND Id = @p0`),
