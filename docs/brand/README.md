@@ -5,12 +5,13 @@ Same family and same style as Gitsune, Makeneko and Datanuki: a diagonal gradien
 specific to each application (teal for Loginu), flat shapes with a slight vertical gradient,
 dark violet ink and a brightly colored accessory (the flame, the bell, the leaf; here the hat).
 
-| File                                           | Use                                                       |
-| ---------------------------------------------- | --------------------------------------------------------- |
-| [`public/loginu.svg`](../../public/loginu.svg) | Application icon (title bar, favicon)                     |
-| [`loginu-epure.svg`](loginu-epure.svg)         | Simple variant: the shiba's head, without the hat         |
-| [`loginu-loupe.svg`](loginu-loupe.svg)         | Simple variant: a magnifying glass with ears and a tongue |
-| [`loginu-chapeau.svg`](loginu-chapeau.svg)     | Simple variant: the hat above the lines                   |
+| File                                           | Use                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [`public/loginu.svg`](../../public/loginu.svg) | Application icon (title bar, favicon)                                               |
+| [`loginu-epure.svg`](loginu-epure.svg)         | Simple variant: the shiba's head, without the hat                                   |
+| [`loginu-loupe.svg`](loginu-loupe.svg)         | Simple variant: a magnifying glass with ears and a tongue                           |
+| [`loginu-chapeau.svg`](loginu-chapeau.svg)     | Simple variant: the hat above the lines                                             |
+| [`social-preview.png`](social-preview.png)     | GitHub social preview (1280×640), from [`social-preview.html`](social-preview.html) |
 
 Colors: teal background `#22b3c9` → `#0d5e73` (diagonal, from top left to bottom right), fur
 `#f3a964` → `#d77f3b`, cream mask `#fbf3e6`, ink `#2a2238`, tongue `#ec7f8b`, cheeks
