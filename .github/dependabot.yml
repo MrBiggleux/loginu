@@ -53,9 +53,3 @@ updates:
     groups:
       actions:
         patterns: ['*']
-    ignore:
-      # tauri-action v1 rewrites the name and body of existing releases: without
-      # `releaseBody`, it would erase the notes written by release-please. To revisit
-      # together with the publishing of the installers.
-      - dependency-name: tauri-apps/tauri-action
-        update-types: ['version-update:semver-major']
