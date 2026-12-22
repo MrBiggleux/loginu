@@ -1,4 +1,5 @@
 import {
+  CircleArrowDown,
   Columns3,
   Database,
   Highlighter,
@@ -19,6 +20,7 @@ import { FormatsTab } from './FormatsTab';
 import { NetworkTab } from './NetworkTab';
 import { RulesTab } from './RulesTab';
 import { SqlTab } from './SqlTab';
+import { UpdatesTab } from './UpdatesTab';
 
 interface Section {
   id: SettingsTabId;
@@ -44,7 +46,15 @@ const GROUPS: Section[][] = [
     { id: 'network', label: 'ingest.tab', icon: RadioTower, Component: NetworkTab },
     { id: 'sql', label: 'settings.tabs.sql', icon: Database, Component: SqlTab },
   ],
-  [{ id: 'ai', label: 'settings.tabs.ai', icon: Sparkles, Component: AiTab }],
+  [
+    { id: 'ai', label: 'settings.tabs.ai', icon: Sparkles, Component: AiTab },
+    {
+      id: 'updates',
+      label: 'settings.tabs.updates',
+      icon: CircleArrowDown,
+      Component: UpdatesTab,
+    },
+  ],
 ];
 const SECTIONS = GROUPS.flat();
 

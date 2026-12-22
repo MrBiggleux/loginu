@@ -99,6 +99,22 @@ See docs/ARCHITECTURE.md.
   notarized by `scripts/macos-signing.sh` with the `APPLE_*` secrets, docs/SIGNATURE.md; ad-hoc
   signature `bundle.macOS.signingIdentity` `-` without them) and Linux (ubuntu-22.04), and the
   server's Docker image (GHCR). Manual run: systems to choose, tag to complete a release.
+- Automatic updates (GitHub releases, taken from Datanuki: fix them together):
+  `tauri-plugin-updater`, public key and endpoint `releases/latest/download/latest.json` in
+  `tauri.conf.json` (`plugins.updater`); updater files (`.sig`, macOS `.app.tar.gz`,
+  `latest.json`) produced only by `release.yml` with the `TAURI_SIGNING_PRIVATE_KEY` secret,
+  through `src-tauri/tauri.updater.conf.json` (never in the main config: local builds have no
+  key; the private key never leaves the secrets). Engine `src-tauri/src/updates.rs` (commands
+  `update_status`, `update_check` with the changelog and its translation at the release's tag,
+  `update_download`: package verified and kept in memory, `update_install`: install then
+  restart; machine policy `LOGINU_UPDATES=off`, error codes `update*`); UI `lib/updates.ts`
+  (tested: due checks, progress, badge, notes of the skipped versions through
+  `lib/releaseNotes.ts`), `lib/updateActions.ts` (`startUpdateChecks` in `App.tsx`, automatic
+  failures silent, `saveSessionNow` before installing), `store/updates.ts` (skipped version
+  persisted `loginu-updates`), `components/updates/` (`UpdateBadge` in the title bar,
+  `UpdateDialog` with `ReleaseCard` of the help), Settings › Updates (`UpdatesTab`), setting
+  `updateCheck`; desktop only (`noUpdates` for the server); demo: `localStorage['loginu-demo-update']`
+  simulates one (`demoUpdates.ts`).
 - Never add real logs to the repository; `samples/` holds fictitious examples. Same for tests:
   no real host, user name, path or address (documentation ranges, `example.com`, `jane.doe`).
 - Local publication (without compiling on Actions) for the Bestiaire site: `npm run

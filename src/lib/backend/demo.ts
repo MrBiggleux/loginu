@@ -4,6 +4,7 @@
 // Le vrai moteur, utilisé par l'application, est en Rust.
 
 import type { Backend } from './index';
+import { demoUpdates } from './demoUpdates';
 import { demoAi } from './demoAi';
 import type {
   UrlAuthKind,
@@ -1822,6 +1823,7 @@ export const demoBackend: Backend = {
   },
   urlAuthKinds: async (hosts) => hosts.map((h) => demoUrlAuth.get(h.toLowerCase()) ?? null),
   ...demoAi,
+  ...demoUpdates,
 };
 
 /** Plan d'exécution fictif (Explain) : une jointure dont un parcours complet coûte cher. */

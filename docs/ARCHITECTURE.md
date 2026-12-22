@@ -114,6 +114,16 @@ address is typed by the user), `Range` requests. Per-host authentication (`set_u
 to that host; an HTML response obtained after a redirect (Bamboo or Jenkins login page…) or a
 401/403 yields `urlUnauthorized`.
 
+`updates.rs` holds the automatic updates (`tauri-plugin-updater`, taken from Datanuki): commands
+`update_status`, `update_check` (latest published release, `latest.json` of
+`releases/latest/download/`; plus `CHANGELOG.md` and its translation at the release's tag, read
+on raw.githubusercontent.com and returned as is, so the interface splits them by version like
+the help's release notes), `update_download` (package downloaded, signature checked against the
+public key of `tauri.conf.json`, kept in memory) and `update_install` (install, then restart).
+Machine policy `LOGINU_UPDATES=off`; error codes `update*`. Interface: `lib/updates.ts`
+(tested), `lib/updateActions.ts`, `store/updates.ts`, `components/updates/`, Settings ›
+Updates (`UpdatesTab`).
+
 `datanuki.rs` reads Datanuki's connections (`datanuki_connections`): the `connections.json` file
 in its configuration folder (`io.github.mrbiggleux.datanuki`), read-only, and the passwords in
 the system keychain (`keyring` crate, same options as Datanuki). `sql_execute` completes a

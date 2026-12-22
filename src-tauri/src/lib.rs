@@ -6,6 +6,7 @@ mod assist;
 mod datanuki;
 mod fetch;
 mod profiler;
+mod updates;
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -610,6 +611,10 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Mises à jour depuis les releases GitHub (`updates.rs`) : vérifiées et installées à
+        // la demande de l'interface, jamais d'elles-mêmes.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::UpdateState::new())
         .manage(AppState {
             engine: Engine::default(),
             ingest: tauri::async_runtime::Mutex::default(),
@@ -691,6 +696,10 @@ pub fn run() {
             set_poll_interval,
             fetch::set_url_auth,
             fetch::url_auth_kinds,
+            updates::update_status,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
             assist::ai_policy,
             assist::ai_status,
             assist::set_ai_key,

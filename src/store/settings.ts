@@ -172,6 +172,11 @@ export interface SettingsState {
   aiRedact: boolean;
   /** Rouvrir les onglets de la dernière session au démarrage. */
   restoreSession: boolean;
+  /**
+   * Rechercher les mises à jour au lancement puis toutes les six heures (application de
+   * bureau : `lib/updateActions.ts`) ; la recherche à la demande reste possible.
+   */
+  updateCheck: boolean;
   /** Intervalle de vérification des fichiers, en millisecondes. */
   pollInterval: number;
   /** Profils de format, dans l'ordre de détection. */
@@ -276,6 +281,7 @@ export const useSettings = create<SettingsState>()(
       showTimeline: true,
       pollInterval: 500,
       restoreSession: true,
+      updateCheck: true,
       ingest: DEFAULT_INGEST,
       profilerPath: '',
       sqlConnections: [],

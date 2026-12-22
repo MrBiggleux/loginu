@@ -13,6 +13,7 @@
 
 ### ✨ Nouveautés
 
+* mises à jour automatiques depuis les releases GitHub
 * **macos:** application et serveur signés et notarisés par Apple
 
 ## [0.5.0](https://github.com/MrBiggleux/loginu/compare/v0.4.0...v0.5.0) (2026-12-21)

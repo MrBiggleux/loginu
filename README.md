@@ -207,6 +207,13 @@ Download the installer for your system from the
 > Anyway**. The Windows installers are not signed yet: SmartScreen will show a warning the first
 > time they are opened.
 
+**Updates**: from 0.6.0, the desktop application looks for a new release at startup and then
+every six hours (**Settings › Updates**; `LOGINU_UPDATES=off` turns it off for a whole
+computer), shows its notes in the interface's language, downloads it, checks its signature and
+installs it on restart — Windows (NSIS or MSI), macOS, Linux AppImage, `.deb` and `.rpm` (the
+last two ask for the administrator password). Versions up to 0.5.0 have no updater: install
+0.6.0 once by hand. The Loginu server is updated through its Docker image or archive.
+
 ## Loginu server (web interface)
 
 `loginu-server` publishes Loginu on a server (VM, container): the team uses it from a browser,
@@ -332,7 +339,10 @@ npm run publication -- --notes-seules
   even after an error or a Ctrl+C.
 - **Signatures**: with the updater private key (`TAURI_SIGNING_PRIVATE_KEY_PATH`, its path, or
   `TAURI_SIGNING_PRIVATE_KEY`, its content, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), each
-  installer gets its `.sig`, published next to it; without a key, just a warning.
+  installer gets its `.sig`, published next to it; without a key, just a warning. No
+  `latest.json` is written: installed copies are not offered a release published this way, and
+  while it is the latest release, automatic updates stay silent. Prefer the Release workflow for
+  any version meant to reach existing installations.
 - **Systems**: each machine only produces its own installers; build on each system then merge
   the folders (an existing folder is completed). A non-numeric pre-release (`-beta.1`) has no
   MSI installer: WiX rejects it, only the NSIS installer is produced.

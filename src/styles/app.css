@@ -5623,6 +5623,124 @@ body.dragging-column * {
   text-transform: uppercase;
 }
 
+/* Mises à jour automatiques : pastille de la barre de titre, fenêtre, section des réglages. */
+.update-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.update-badge:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg-elev));
+}
+.update-badge.ready {
+  border-color: color-mix(in srgb, var(--ok) 50%, var(--border));
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg-elev));
+  color: var(--ok);
+}
+.update-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.update-version {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.update-version strong {
+  font-size: 16px;
+}
+.update-notes {
+  max-height: 50vh;
+  overflow: auto;
+}
+/* Fenêtre agrandie ou redimensionnée : les notes prennent la hauteur, le corps défile. */
+.update-dialog.sized .update-notes,
+.update-dialog.maximized .update-notes {
+  max-height: none;
+}
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+.update-progress .progress {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+}
+.update-progress .progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  transition: width 0.2s linear;
+}
+.update-progress .progress.indeterminate span {
+  width: 35%;
+  animation: busy 1.2s infinite var(--ease);
+}
+.update-ready,
+.update-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  animation: fade-up 0.25s var(--ease) both;
+}
+.update-ready {
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.update-ready > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ok);
+}
+.update-error {
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid color-mix(in srgb, var(--error) 40%, var(--border));
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: var(--error);
+}
+.update-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.update-settings-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.update-settings-state.ok {
+  color: var(--ok);
+}
+.update-settings-state.error {
+  color: var(--error);
+}
+
 /* Prise en main rapide : un assistant de quelques étapes. */
 .tour-backdrop {
   position: fixed;

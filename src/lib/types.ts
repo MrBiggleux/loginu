@@ -679,3 +679,38 @@ export interface AiSummaryRequest extends AiOptions {
   total: number;
   question: string;
 }
+
+/* Mises à jour automatiques de l'application de bureau (src-tauri/src/updates.rs) */
+
+/** Règle du poste (`LOGINU_UPDATES`). */
+export interface AppUpdatePolicy {
+  /** Aucune mise à jour automatique, quels que soient les réglages. */
+  disabled: boolean;
+}
+
+/** Ce que le moteur permet sur ce poste. */
+export interface AppUpdateStatus {
+  allowed: boolean;
+  policy: AppUpdatePolicy;
+  currentVersion: string;
+}
+
+/** Release plus récente que la version en cours. */
+export interface AppUpdateInfo {
+  version: string;
+  currentVersion: string;
+  /** Date de publication (RFC 3339), telle que `latest.json` la donne. */
+  date: string | null;
+  /** Texte de la release (Markdown), à défaut du changelog. */
+  notes: string | null;
+  /** `CHANGELOG.md` du tag de la release (anglais), s'il a pu être lu. */
+  changelog: string | null;
+  /** Sa traduction dans la langue de l'interface, si elle existe. */
+  translation: string | null;
+}
+
+/** Avancement du téléchargement ; `total` absent : taille inconnue. */
+export interface AppUpdateProgress {
+  received: number;
+  total: number | null;
+}

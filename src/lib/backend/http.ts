@@ -3,6 +3,7 @@ import type { UpdateEvent } from '../types';
 import { engineCommands } from './commands';
 import type { Backend } from './index';
 import { noAi } from './demoAi';
+import { noUpdates } from './demoUpdates';
 
 /** Ce que le serveur dit de lui-même (`GET /api/info`). */
 export interface ServerInfo {
@@ -200,5 +201,6 @@ export function httpBackend(info: ServerInfo): Backend {
     // Aides IA : celles de l'application de bureau (clés dans le trousseau du poste) ; le
     // serveur n'en propose pas, rien n'apparaît.
     ...noAi,
+    ...noUpdates,
   };
 }

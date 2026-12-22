@@ -1,11 +1,11 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { engineCommands } from './commands';
 import type { Backend } from './index';
-import type { AiChunk, CopilotDeviceCode, UpdateEvent } from '../types';
+import type { AiChunk, AppUpdateProgress, CopilotDeviceCode, UpdateEvent } from '../types';
 
 export const tauriBackend: Backend = {
   kind: 'tauri',
@@ -117,4 +117,15 @@ export const tauriBackend: Backend = {
         handler(event.payload.paths);
       }
     }),
+
+  appUpdateStatus: () => invoke('update_status'),
+  appUpdateCheck: (language) => invoke('update_check', { language }),
+  appUpdateDownload(onProgress) {
+    // Astuce React (et Tauri) : un `Channel` reçoit les messages d'une commande en cours,
+    // dans l'ordre, sans évènement global à écouter puis à retirer.
+    const onProgressChannel = new Channel<AppUpdateProgress>();
+    onProgressChannel.onmessage = onProgress;
+    return invoke('update_download', { onProgress: onProgressChannel });
+  },
+  appUpdateInstall: () => invoke('update_install'),
 };
