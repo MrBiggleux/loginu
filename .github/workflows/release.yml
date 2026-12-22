@@ -78,6 +78,8 @@ jobs:
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
       publish: ${{ steps.plan.outputs.publish }}
+      release_id: ${{ steps.release.outputs.id }}
+      release_notes: ${{ steps.release.outputs.notes }}
       installers: ${{ steps.plan.outputs.installers }}
       servers: ${{ steps.plan.outputs.servers }}
       docker: ${{ steps.plan.outputs.docker }}
@@ -137,6 +139,25 @@ jobs:
             echo "docker=$DOCKER"
           } >> "$GITHUB_OUTPUT"
           echo "Tag: ${tag:-none (artifacts only)} — installers: $installers — Docker: $DOCKER"
+
+      # The release the installers are attached to, and its notes, copied into `latest.json`.
+      - id: release
+        if: steps.plan.outputs.publish == 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          # Checked here: without an id, tauri-action would skip every upload without failing.
+          id=$(jq -er .id release.json)
+          delimiter="END_OF_NOTES_$(openssl rand -hex 16)"
+          {
+            echo "id=$id"
+            echo "notes<<$delimiter"
+            jq -r '.body // ""' release.json
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -218,15 +239,16 @@ jobs:
 
       - name: Build and publish
         if: needs.plan.outputs.publish == 'true'
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ needs.plan.outputs.tag }}
-          releaseName: 'Loginu ${{ needs.plan.outputs.tag }}'
-          releaseDraft: false
+          # By id, never by `tagName`: v1 would then replace the name and the notes written by
+          # release-please. `releaseBody` only fills the notes of latest.json.
+          releaseId: ${{ needs.plan.outputs.release_id }}
+          releaseBody: ${{ needs.plan.outputs.release_notes }}
           args: ${{ steps.options.outputs.args }}
           # Windows entry of latest.json without a bundle suffix: the NSIS installer (the
           # `-setup.exe` offered for download); MSI installations get their own entry.
