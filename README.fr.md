@@ -213,12 +213,12 @@ Téléchargez l'installateur de votre système dans les
 > ad hoc mais pas notarisée par Apple : autorisez son premier lancement dans **Réglages Système ›
 > Confidentialité et sécurité › Ouvrir quand même**.
 
-**Mises à jour** : à partir de la 0.5.0, l'application de bureau recherche une nouvelle version
+**Mises à jour** : à partir de la 0.6.0, l'application de bureau recherche une nouvelle version
 au lancement puis toutes les six heures (**Réglages › Mises à jour** ; `LOGINU_UPDATES=off` les
 coupe pour tout un poste), montre ses notes dans la langue de l'interface, la télécharge, vérifie
 sa signature et l'installe au redémarrage — Windows (NSIS ou MSI), macOS, AppImage Linux, `.deb`
 et `.rpm` (ces deux derniers demandent le mot de passe administrateur). Les versions jusqu'à la
-0.4.0 n'ont pas de mise à jour automatique : installer la 0.5.0 une fois à la main. Le serveur
+0.5.0 n'ont pas de mise à jour automatique : installer la 0.6.0 une fois à la main. Le serveur
 Loginu se met à jour par son image Docker ou son archive.
 
 ## Serveur Loginu (interface web)

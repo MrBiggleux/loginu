@@ -207,12 +207,12 @@ Download the installer for your system from the
 > ad hoc but not notarized by Apple: allow its first launch in **System Settings › Privacy &
 > Security › Open Anyway**.
 
-**Updates**: from 0.5.0, the desktop application looks for a new release at startup and then
+**Updates**: from 0.6.0, the desktop application looks for a new release at startup and then
 every six hours (**Settings › Updates**; `LOGINU_UPDATES=off` turns it off for a whole
 computer), shows its notes in the interface's language, downloads it, checks its signature and
 installs it on restart — Windows (NSIS or MSI), macOS, Linux AppImage, `.deb` and `.rpm` (the
-last two ask for the administrator password). Versions up to 0.4.0 have no updater: install
-0.5.0 once by hand. The Loginu server is updated through its Docker image or archive.
+last two ask for the administrator password). Versions up to 0.5.0 have no updater: install
+0.6.0 once by hand. The Loginu server is updated through its Docker image or archive.
 
 ## Loginu server (web interface)
 

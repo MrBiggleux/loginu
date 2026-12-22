@@ -49,7 +49,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PUBKEY_PENDING",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4OEQ4NkMwMDI1QzMwNjgKUldSb01Gd0N3SWFOS0Jtczd4bnJUdVgySEZxK0V2WXVIOGUyeWpPa0NYTHd3MjZMWjhueDFuUVcK",
       "endpoints": ["https://github.com/MrBiggleux/loginu/releases/latest/download/latest.json"],
       "windows": {
         "installMode": "passive"
