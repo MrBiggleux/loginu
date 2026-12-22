@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/MrBiggleux/loginu/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### ✨ New features
+
+* automatic updates from the GitHub releases ([#23](https://github.com/MrBiggleux/loginu/issues/23)) ([3080e79](https://github.com/MrBiggleux/loginu/commit/3080e791c5213d855c2b117a6a1ebaadb519c8c3))
+* **macos:** application and server signed and notarized by Apple ([#24](https://github.com/MrBiggleux/loginu/issues/24)) ([eb21767](https://github.com/MrBiggleux/loginu/commit/eb217670582f0624f9a3bd69c014dc5ffcbced83))
+
 ## [0.5.0](https://github.com/MrBiggleux/loginu/compare/v0.4.0...v0.5.0) (2026-12-21)
 
 
