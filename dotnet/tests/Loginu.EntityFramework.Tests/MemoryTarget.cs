@@ -23,7 +23,7 @@ internal sealed class MemoryTarget : ISqlEventTarget
         {
             lock (_lines)
             {
-                return _lines.Select(l => JsonDocument.Parse(l).RootElement).ToList();
+                return _lines.Select(l => JsonElement.Parse(l)).ToList();
             }
         }
     }
