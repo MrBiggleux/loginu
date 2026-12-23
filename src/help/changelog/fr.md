@@ -8,12 +8,18 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
-## [0.7.0](https://github.com/MrBiggleux/loginu/compare/v0.6.1...v0.7.0)
+## [0.7.0](https://github.com/MrBiggleux/loginu/compare/v0.6.1...v0.7.0) (2026-12-23)
 
 
 ### ✨ Nouveautés
 
-* **dotnet:** le compagnon .NET passe à .NET 10 et demande le runtime .NET 10 ou plus récent
+* **dotnet:** le compagnon .NET passe à .NET 10 et demande le runtime .NET 10 ou plus récent ([#33](https://github.com/MrBiggleux/loginu/issues/33)) ([606a6f3](https://github.com/MrBiggleux/loginu/commit/606a6f34892bb22869b5471cca223636d35f3fd1))
+
+
+### 📦 Build et dépendances
+
+* mise à jour de 15 dépendances npm ([#22](https://github.com/MrBiggleux/loginu/issues/22)) ([c640ed3](https://github.com/MrBiggleux/loginu/commit/c640ed3851489bbd46340f5149b2c506607354ac))
+* mise à jour de 9 dépendances NuGet ([#28](https://github.com/MrBiggleux/loginu/issues/28)) ([cfc55db](https://github.com/MrBiggleux/loginu/commit/cfc55db3c6e05261f731b686dba4e896c166f496))
 
 ## [0.6.1](https://github.com/MrBiggleux/loginu/compare/v0.6.0...v0.6.1) (2026-12-22)
 
