@@ -8,6 +8,13 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
+## [0.7.1](https://github.com/MrBiggleux/loginu/compare/v0.7.0...v0.7.1)
+
+
+### 🐛 Corrections
+
+* **tauri:** installateurs de nouveau publiés (absents de la 0.7.0)
+
 ## [0.7.0](https://github.com/MrBiggleux/loginu/compare/v0.6.1...v0.7.0) (2026-12-23)
 
 

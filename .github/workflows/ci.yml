@@ -62,6 +62,7 @@ jobs:
               - *workflow
               - 'dotnet/**'
       # UI: any file that is not Rust nor .NET (Prettier also checks docs and YAML).
+      # Cargo.lock counts: the tests compare the versions of Tauri on the npm and Rust sides.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: frontend
         if: github.event_name != 'workflow_dispatch'
@@ -72,7 +73,6 @@ jobs:
               - '**'
               - '!**/*.rs'
               - '!**/Cargo.toml'
-              - '!Cargo.lock'
               - '!dotnet/**'
 
   frontend:
