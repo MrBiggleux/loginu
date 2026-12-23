@@ -94,6 +94,10 @@ See docs/ARCHITECTURE.md.
   chosen from the changed files (`changes`): UI on Linux, Rust engine and application on Linux,
   Windows and macOS, .NET on Linux and Windows; Rust caches written by main only. Still run the
   checks above locally before pushing: one push, never an empty commit.
+- Tauri: npm packages and crates on the same major/minor version (`@tauri-apps/api` ↔ `tauri`,
+  `@tauri-apps/plugin-x` ↔ `tauri-plugin-x`), otherwise `tauri build` refuses to build the
+  installers, which the CI does not do (0.7.0 was released without them). Checked by
+  `scripts/lib/tauriVersions.test.mjs`: update both sides in the same pull request.
 - Release (`.github/workflows/release.yml`): release-please on `main`; a new release builds
   the installers and the server of Windows, macOS (Apple Silicon, signed and
   notarized by `scripts/macos-signing.sh` with the `APPLE_*` secrets, docs/SIGNATURE.md; ad-hoc
