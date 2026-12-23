@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RollForward>Major</RollForward>
     <AssemblyName>loginu-dotnet</AssemblyName>
     <RootNamespace>Loginu.Profiler</RootNamespace>
@@ -17,7 +17,10 @@
     <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" Version="0.2.756701" />
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
     <!-- `loginu-dotnet sql` : pilotes 100 % managés, aucun client de base à installer. -->
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- Dépendance de SqlClient 8.0.0, qui se contente de la 10.0.15 (faille GHSA-jhxf-6qff-p2jg) :
+         à retirer quand SqlClient demandera la 10.0.16 ou plus. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
     <PackageReference Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
   </ItemGroup>
@@ -32,10 +35,12 @@
       ef6/  : intercepteur EF6 pour .NET Framework, copié par `loginu-dotnet ef6 install`.
     Construits avant (références de projet sans référence d'assembly), puis copiés à la
     sortie et à la publication : la liste est faite une fois qu'ils existent.
+    EF6 vise plusieurs plateformes : `dotnet pack` ne doit pas lui transmettre la nôtre, ni
+    l'interroger une fois qu'il est construit (BuildProjectReferences=false).
   -->
   <ItemGroup>
     <ProjectReference Include="..\Loginu.StartupHook\Loginu.StartupHook.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\Loginu.EntityFramework6\Loginu.EntityFramework6.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\Loginu.EntityFramework6\Loginu.EntityFramework6.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" Condition="'$(BuildProjectReferences)' != 'false'" />
   </ItemGroup>
 
   <Target Name="LoginuCompanions" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">

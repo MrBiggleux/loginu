@@ -279,7 +279,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: 'Queries run through the Loginu .NET companion (`loginu-dotnet sql`, shipped with the application; it needs the .NET 8 runtime or later). The drivers are Microsoft’s (SqlClient), Npgsql and Oracle’s (Managed Data Access): no client to install. Passwords are saved only if you ask, in plain text in the settings of this machine; otherwise they are forgotten on exit.',
+          text: 'Queries run through the Loginu .NET companion (`loginu-dotnet sql`, shipped with the application; it needs the .NET 10 runtime or later). The drivers are Microsoft’s (SqlClient), Npgsql and Oracle’s (Managed Data Access): no client to install. Passwords are saved only if you ask, in plain text in the settings of this machine; otherwise they are forgotten on exit.',
         },
         { type: 'h', text: 'Datanuki connections' },
         {
@@ -547,7 +547,7 @@ activity?.SetTag("order.id", id);`,
         },
         {
           type: 'tip',
-          text: 'The companion ships with Loginu: the machine only needs the .NET 8 runtime or later. To use it elsewhere (server): `dotnet pack dotnet/src/Loginu.Profiler -c Release`, then `dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg`.',
+          text: 'The companion ships with Loginu: the machine only needs the .NET 10 runtime or later. To use it elsewhere (server): `dotnet pack dotnet/src/Loginu.Profiler -c Release`, then `dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg`.',
         },
         { type: 'h', text: 'Profiling from Loginu' },
         {

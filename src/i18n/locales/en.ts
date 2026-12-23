@@ -493,7 +493,7 @@ export const en: Messages = {
     passwordMissing: 'No password for this connection: type it if the database asks for one.',
     settingsTitle: 'Database connections',
     settingsHint:
-      'To run the SQL queries found in the logs (Detail panel → Run…). Queries run through the Loginu .NET companion (.NET 8 runtime or later).',
+      'To run the SQL queries found in the logs (Detail panel → Run…). Queries run through the Loginu .NET companion (.NET 10 runtime or later).',
     learnMore: 'Learn more',
     noConnection: 'No connection yet.',
     addConnection: 'Add a connection',
@@ -1353,7 +1353,7 @@ export const en: Messages = {
       'This connection no longer exists in Datanuki, or its database is not supported',
     keyringFailed: 'System keyring unavailable: type the password',
     dotnetNotFound:
-      '.NET runtime not found: install the .NET 8 runtime or later (https://dot.net) for the .NET features',
+      '.NET runtime not found: install the .NET 10 runtime or later (https://dot.net) for the .NET features',
     ingestDisabled:
       'Turn on HTTP reception (Settings → Network reception): the .NET data arrives there',
     profilerUnavailable:

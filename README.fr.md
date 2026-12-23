@@ -296,7 +296,7 @@ Windows, Linux et macOS) :
 ```bash
 npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-dotnet test dotnet/Loginu.sln   # compagnons .NET (SDK .NET 8)
+dotnet test dotnet/Loginu.sln   # compagnons .NET (SDK .NET 10)
 ```
 
 Mesurer le moteur sur vos propres fichiers, sans interface :

@@ -404,7 +404,7 @@ internal static partial class SqlRunner
     }
 
     /// <summary>Connexion selon la base, mot de passe ajouté à la chaîne ; messages du serveur (PRINT, NOTICE) gardés.</summary>
-    private static DbConnection Connect(SqlRequest request, List<string> messages)
+    internal static DbConnection Connect(SqlRequest request, List<string> messages)
     {
         switch (request.Provider)
         {
@@ -415,6 +415,9 @@ internal static partial class SqlRunner
                 {
                     builder.Password = request.Password;
                 }
+                // Vecteurs en texte JSON : le résultat est du texte, et les types natifs de
+                // SqlClient (`SqlVector<T>`) n'ont pas de représentation lisible.
+                builder.VectorTypeSupport = SqlVectorTypeSupport.Off;
                 var connection = new SqlConnection(builder.ConnectionString);
                 connection.InfoMessage += (_, e) => messages.Add(e.Message);
                 return connection;

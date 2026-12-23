@@ -506,7 +506,7 @@ export const fr = {
     passwordMissing: 'Pas de mot de passe pour cette connexion : saisissez-le s’il est demandé.',
     settingsTitle: 'Connexions aux bases de données',
     settingsHint:
-      'Pour exécuter les requêtes SQL trouvées dans les logs (panneau Détail → Exécuter…). L’exécution passe par le compagnon .NET de Loginu (runtime .NET 8 ou plus récent).',
+      'Pour exécuter les requêtes SQL trouvées dans les logs (panneau Détail → Exécuter…). L’exécution passe par le compagnon .NET de Loginu (runtime .NET 10 ou plus récent).',
     learnMore: 'En savoir plus',
     noConnection: 'Aucune connexion pour le moment.',
     addConnection: 'Ajouter une connexion',
@@ -1381,7 +1381,7 @@ export const fr = {
     keyringFailed: 'Trousseau du système inaccessible : saisissez le mot de passe',
     profilerFailed: 'Le compagnon .NET a échoué',
     dotnetNotFound:
-      'Runtime .NET introuvable : installez le runtime .NET 8 ou plus (https://dot.net) pour les fonctions .NET',
+      'Runtime .NET introuvable : installez le runtime .NET 10 ou plus (https://dot.net) pour les fonctions .NET',
     ingestDisabled:
       'Activez la réception HTTP (Réglages → Réception réseau) : les données .NET y arrivent',
     profilerUnavailable:

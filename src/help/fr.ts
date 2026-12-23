@@ -280,7 +280,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'p',
-          text: 'L’exécution passe par le compagnon .NET de Loginu (`loginu-dotnet sql`, livré avec l’application ; il demande le runtime .NET 8 ou plus récent). Les pilotes sont ceux de Microsoft (SqlClient), Npgsql et Oracle (Managed Data Access) : aucun client à installer. Les mots de passe ne sont enregistrés que si vous le demandez, en clair dans les réglages de ce poste ; sinon ils sont oubliés à la fermeture.',
+          text: 'L’exécution passe par le compagnon .NET de Loginu (`loginu-dotnet sql`, livré avec l’application ; il demande le runtime .NET 10 ou plus récent). Les pilotes sont ceux de Microsoft (SqlClient), Npgsql et Oracle (Managed Data Access) : aucun client à installer. Les mots de passe ne sont enregistrés que si vous le demandez, en clair dans les réglages de ce poste ; sinon ils sont oubliés à la fermeture.',
         },
         { type: 'h', text: 'Connexions de Datanuki' },
         {
@@ -550,7 +550,7 @@ activity?.SetTag("commande.id", id);`,
         },
         {
           type: 'tip',
-          text: 'Le compagnon est livré avec Loginu : il suffit du runtime .NET 8 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loginu.Profiler -c Release`, puis `dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg`.',
+          text: 'Le compagnon est livré avec Loginu : il suffit du runtime .NET 10 ou plus sur la machine. Pour l’utiliser ailleurs (serveur) : `dotnet pack dotnet/src/Loginu.Profiler -c Release`, puis `dotnet tool install --global loginu-dotnet --add-source dotnet/nupkg`.',
         },
         { type: 'h', text: 'Profiler depuis Loginu' },
         {
