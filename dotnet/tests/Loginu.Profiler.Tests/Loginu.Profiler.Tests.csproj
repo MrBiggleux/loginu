@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <!-- Noms de tests en français (soulignés) et `ConfigureAwait` superflus dans les tests. -->
     <NoWarn>$(NoWarn);CA1707;CA2007</NoWarn>

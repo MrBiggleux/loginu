@@ -11,8 +11,8 @@
 | [`src/Loginu.Sql`](src/Loginu.Sql)                                 | Shared core (no dependencies): SQL event, masking, sending                |
 
 The companion ships with the desktop application (`dotnet/` resources): the machine only needs
-the .NET 8 runtime or later, and Loginu runs its commands itself (**.NET application** wizard,
-profiler). For development: .NET 8 SDK. Checks:
+the .NET 10 runtime or later, and Loginu runs its commands itself (**.NET application** wizard,
+profiler). For development: .NET 10 SDK. Checks:
 
 ```bash
 dotnet test dotnet/Loginu.sln
@@ -174,3 +174,6 @@ XML, `DBMS_XPLAN` text for Oracle). The values come from a log, so they are text
 infers their type from the query, SQL Server converts them according to the compared column,
 Oracle receives ISO dates as dates; `NULL` gives a null value. `rollback` (the default) runs
 inside a transaction that is rolled back.
+
+SQL Server connections over the network use TCP only: for a server reachable through Named
+Pipes, write `np:` before its name in the connection string (`Server=np:srv-sql`).

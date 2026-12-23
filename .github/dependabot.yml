@@ -43,10 +43,6 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'System.*'
         update-types: ['version-update:semver-major']
-      # SqlClient 8 dropped .NET 8 (net10.0 only): the net8.0 companion would get its
-      # netstandard2.0 stub, which throws. Remove once loginu-dotnet targets .NET 10.
-      - dependency-name: 'Microsoft.Data.SqlClient'
-        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

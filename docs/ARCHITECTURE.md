@@ -155,7 +155,7 @@ closes. `npm run dotnet:bundle` publishes the companion into `src-tauri/resource
 
 ## .NET companions (`dotnet/`)
 
-`Loginu.Profiler` (`loginu-dotnet` tool, .NET 8): live CPU profiler through EventPipe
+`Loginu.Profiler` (`loginu-dotnet` tool, .NET 10): live CPU profiler through EventPipe
 (`Microsoft.Diagnostics.NETCore.Client`), recorded in 2 s windows, each ending with the runtime
 rundown; TraceEvent resolves the `SampleProfiler` stacks into method names, aggregated per
 100 ms, thread and stack (`frames`) before sending. See [dotnet/README.md](../dotnet/README.md).

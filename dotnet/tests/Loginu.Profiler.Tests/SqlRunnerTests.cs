@@ -75,4 +75,31 @@ public sealed class SqlRunnerTests
         }));
         Assert.False(string.IsNullOrEmpty(unreachable.GetProperty("error").GetString()));
     }
+
+    [Fact]
+    public async Task Sql_server_vecteurs_en_texte_et_reglages_reseau_du_pilote()
+    {
+        SqlRequest Request(string connectionString) => new()
+        {
+            Provider = "sqlserver",
+            ConnectionString = connectionString,
+            Password = "x",
+            Sql = "SELECT 1",
+        };
+        await using (var connection = SqlRunner.Connect(Request(@"Server=(localdb)\Test;User Id=x"), []))
+        {
+            var used = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = connection.ConnectionString };
+            Assert.Equal("Off", (string)used["Vector Type Support"], ignoreCase: true);
+            // Valeur par défaut de SqlClient 8, à ne pas rendre explicite : elle échouerait avec
+            // les canaux nommés, LocalDB ou un partenaire de basculement.
+            Assert.False(used.ContainsKey("Multi Subnet Failover"));
+            Assert.False(used.ContainsKey("MultiSubnetFailover"));
+        }
+
+        // Le vrai pilote répond (pas la version netstandard2.0, qui refuse la plateforme).
+        var unreachable = JsonElement.Parse(await SqlRunner.RunAsync(Request("Server=tcp:127.0.0.1,1;User Id=x;Connect Timeout=2")));
+        var error = unreachable.GetProperty("error").GetString();
+        Assert.False(string.IsNullOrEmpty(error));
+        Assert.DoesNotContain("not supported on this platform", error, StringComparison.OrdinalIgnoreCase);
+    }
 }

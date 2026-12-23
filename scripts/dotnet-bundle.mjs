@@ -17,7 +17,7 @@ const sdk = spawnSync('dotnet', ['--list-sdks'], { encoding: 'utf8' });
 if (sdk.error || sdk.status !== 0 || !sdk.stdout.trim()) {
   console.warn(
     '⚠ SDK .NET introuvable : le compagnon .NET (profileur, requêtes SQL d’EF) ne sera pas livré.\n' +
-      '  Installez le SDK .NET 8 ou plus (https://dot.net), puis : npm run dotnet:bundle',
+      '  Installez le SDK .NET 10 ou plus (https://dot.net), puis : npm run dotnet:bundle',
   );
   process.exit(0);
 }

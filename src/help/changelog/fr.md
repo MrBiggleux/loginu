@@ -8,6 +8,13 @@
   (historique réécrit à la publication du dépôt ; les tags, eux, sont restés).
 -->
 
+## [0.7.0](https://github.com/MrBiggleux/loginu/compare/v0.6.1...v0.7.0)
+
+
+### ✨ Nouveautés
+
+* **dotnet:** le compagnon .NET passe à .NET 10 et demande le runtime .NET 10 ou plus récent
+
 ## [0.6.1](https://github.com/MrBiggleux/loginu/compare/v0.6.0...v0.6.1) (2026-12-22)
 
 

@@ -288,7 +288,7 @@ Linux and macOS):
 ```bash
 npm run lint && npm run typecheck && npm test
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-dotnet test dotnet/Loginu.sln   # .NET companions (.NET 8 SDK)
+dotnet test dotnet/Loginu.sln   # .NET companions (.NET 10 SDK)
 ```
 
 Benchmark the engine on your own files, without the interface:
