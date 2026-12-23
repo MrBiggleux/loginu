@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/MrBiggleux/loginu/compare/v0.7.0...v0.7.1) (2026-12-23)
+
+
+### 🐛 Fixes
+
+* **tauri:** installers published again (missing from 0.7.0) ([#36](https://github.com/MrBiggleux/loginu/issues/36)) ([37bcde5](https://github.com/MrBiggleux/loginu/commit/37bcde54bade1133134137d5698c3a01ffabe54e))
+
 ## [0.7.0](https://github.com/MrBiggleux/loginu/compare/v0.6.1...v0.7.0) (2026-12-23)
 
 
