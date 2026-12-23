@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/MrBiggleux/loginu/compare/v0.6.1...v0.7.0) (2026-12-23)
+
+
+### ✨ New features
+
+* **dotnet:** the .NET companion runs on .NET 10 and needs the .NET 10 runtime or later ([#33](https://github.com/MrBiggleux/loginu/issues/33)) ([606a6f3](https://github.com/MrBiggleux/loginu/commit/606a6f34892bb22869b5471cca223636d35f3fd1))
+
+
+### 📦 Build and dependencies
+
+* Bump the npm group across 1 directory with 15 updates ([#22](https://github.com/MrBiggleux/loginu/issues/22)) ([c640ed3](https://github.com/MrBiggleux/loginu/commit/c640ed3851489bbd46340f5149b2c506607354ac))
+* Bump the nuget group with 9 updates ([#28](https://github.com/MrBiggleux/loginu/issues/28)) ([cfc55db](https://github.com/MrBiggleux/loginu/commit/cfc55db3c6e05261f731b686dba4e896c166f496))
+
 ## [0.6.1](https://github.com/MrBiggleux/loginu/compare/v0.6.0...v0.6.1) (2026-12-22)
 
 
